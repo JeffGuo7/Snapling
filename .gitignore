@@ -1,0 +1,17 @@
+/target/
+/dist/
+/portable/models/
+/portable/*.dll
+/portable/*.exe
+*.zip
+*.msi
+*.pdb
+*.log
+*.pyc
+__pycache__/
+.env*
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+/previews/translation.png

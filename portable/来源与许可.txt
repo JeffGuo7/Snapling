@@ -1,0 +1,19 @@
+轻划使用本地模型、词库和运行库。以下链接用于说明来源，运行时不需要访问。
+
+英译中   Helsinki-NLP / OPUS-MT，Apache-2.0，见 Apache-2.0.txt
+https://huggingface.co/Helsinki-NLP/opus-mt-en-zh
+https://huggingface.co/Xenova/opus-mt-en-zh/tree/046f55aec303cdee3e0318604406d4df20f1e8ea
+
+中译英   Helsinki-NLP / OPUS-MT，CC BY 4.0，见 CC-BY-4.0.txt
+https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
+https://huggingface.co/Xenova/opus-mt-zh-en/tree/39d480d52a9ea3065a1f117adfe4dbc55de10e6f
+https://creativecommons.org/licenses/by/4.0/
+两套模型均采用 Xenova 的 ONNX 量化版本，保留原权重和分词文件，本地调整了存放目录。
+Jörg Tiedemann and Santhosh Thottingal. OPUS-MT – Building open translation services for the World. EAMT, 2020.
+
+英汉词典   ECDICT，MIT，见 ECDICT-LICENSE.txt
+https://github.com/skywind3000/ECDICT
+本地选取英文词条和简短释义，建立索引，手工补充常见界面用词。
+
+推理运行库   Microsoft ONNX Runtime 1.31.1，见 ONNXRuntime-LICENSE.txt 及 ThirdPartyNotices.txt
+https://github.com/microsoft/onnxruntime
