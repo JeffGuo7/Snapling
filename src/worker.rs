@@ -202,7 +202,12 @@ pub fn start(hwnd: usize) -> (Sender<Job>, Receiver<Reply>) {
         }
         let mut uia: Option<IUIAutomation> = None;
         loop {
-            let job = match rx.recv_timeout(Duration::from_secs(45)) {
+            let incoming = if server.is_none() && uia.is_none() {
+                rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            } else {
+                rx.recv_timeout(Duration::from_secs(45))
+            };
+            let job = match incoming {
                 Ok(j) => j,
                 Err(RecvTimeoutError::Timeout) => {
                     server = None;

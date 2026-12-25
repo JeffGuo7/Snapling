@@ -3,7 +3,9 @@
 <p align="center">Windows 上的离线中英翻译和截图工具</p>
 <p align="center"><strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">下载 Windows x64 安装程序</a></strong> · <a href="https://github.com/JeffGuo7/Snapling/releases">版本记录</a></p>
 
-选中文字，在选区附近按一下鼠标滚轮，译文就会出现在旁边。需要截图时按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd>。
+按一下鼠标中键，在鼠标旁打开「截图 / 翻译」小面板。先拖选或双击选词，再按中键，就能直接看到译文。
+
+<p align="center"><img src="previews/middle-panel.png" width="237" alt="中键小面板，截图与翻译"></p>
 
 <p align="center"><img src="previews/bar-result.png" width="540" alt="轻划输入栏和翻译结果"></p>
 
@@ -19,6 +21,7 @@
 
 | 操作 | 功能 |
 | --- | --- |
+| 按一下鼠标中键 | 打开小面板，点「截图」框选，点「翻译」输入文字。在原地再按一下中键收起 |
 | 拖选或双击选词后按鼠标中键 | 弹出译文。双击译文复制，点外部关闭 |
 | Ctrl + Alt + T | 翻译当前选区 |
 | Alt + Q 或单击托盘图标 | 打开输入栏。输入或粘贴文字后按回车翻译，再按回车复制 |
@@ -32,7 +35,7 @@
 
 - 翻译在本机完成，程序不记录翻译历史。英文单词优先查询本地词典。句子按需加载一个方向的模型，闲置 45 秒后释放。较长的内容请分段选择，专业术语和混合语言可能误译。
 - 优先通过 Windows 辅助功能读取选区。部分浏览器不提供选区时，轻划可能临时模拟 Ctrl + C，随后尝试还原原有文字剪贴板。系统剪贴板历史或第三方管理器可能保留复制内容。请勿用它翻译敏感数据。
-- 无法取词时，可复制后按 Alt + Q 粘贴翻译。中键与其他软件冲突时，右键托盘可暂停中键翻译。截图只提供框选、复制和保存。
+- 无法取词时，可复制后按 Alt + Q 粘贴翻译。按住 Alt 再按中键可临时跳过轻划。右键托盘取消「未划词时中键打开小面板」即可只保留划词翻译，取消「启用鼠标中键」可完全暂停中键功能。重启后恢复默认。
 
 ## 构建
 

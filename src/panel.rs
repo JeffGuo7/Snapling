@@ -92,18 +92,15 @@ impl Card {
         if self.hover == 2 {
             s.rounded(self.copy, z(7), MINT);
         }
-        s.label(
-            "粘贴翻译",
-            self.copy,
-            z(14),
-            if self.hover == 2 { TEAL } else { DARK },
-            true,
-        );
+        let ink = if self.hover == 2 { TEAL } else { DARK };
+        s.rounded(rect(z(119), z(17), z(20), z(20)), z(5), ink);
+        s.label("译", rect(z(119), z(16), z(20), z(21)), z(13), WHITE, true);
+        s.label("翻译", rect(z(143), z(6), z(42), z(41)), z(15), ink, true);
         if self.hover == 3 {
             s.rounded(self.close, z(7), color(0xf0f3f5));
         }
         s.label("×", self.close, z(21), MUTED, false);
-        let x = (self.point.x - z(53)).clamp(
+        let x = (self.point.x - z(102)).clamp(
             work.left + z(5),
             (work.right - w - z(5)).max(work.left + z(5)),
         );
@@ -112,6 +109,10 @@ impl Card {
         } else {
             self.point.y - h - z(11)
         };
+        let y = y.clamp(
+            work.top + z(5),
+            (work.bottom - h - z(5)).max(work.top + z(5)),
+        );
         Some((s, POINT { x, y }))
     }
     pub fn render(&mut self) -> Option<(Surface, POINT)> {
@@ -408,6 +409,38 @@ impl Shot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn panel_edges_and_actions() {
+        for scale in [96, 144, 192] {
+            let work = rect(-1080, -127, 1080, 1920);
+            for point in [POINT { x: -1080, y: -127 }, POINT { x: -1, y: 1792 }] {
+                let mut c = Card::new(point);
+                c.scale = scale;
+                c.toolbar = true;
+                let (surface, pos) = c.tools(work).unwrap();
+                assert!(pos.x >= work.left && pos.x + surface.w <= work.right);
+                assert!(pos.y >= work.top && pos.y + surface.h <= work.bottom);
+                for (r, id) in [(c.capture, 1), (c.copy, 2), (c.close, 3)] {
+                    assert_eq!(
+                        c.hit(POINT {
+                            x: (r.left + r.right) / 2,
+                            y: (r.top + r.bottom) / 2
+                        }),
+                        id
+                    );
+                }
+                if scale == 144 && point.x == -1 {
+                    save_png(
+                        "target/panel.png".as_ref(),
+                        surface.w,
+                        surface.h,
+                        surface.pixels(rect(0, 0, surface.w, surface.h)).unwrap(),
+                    )
+                    .unwrap();
+                }
+            }
+        }
+    }
     #[test]
     fn native_render() {
         let mut c = Card::new(POINT { x: 200, y: 200 });

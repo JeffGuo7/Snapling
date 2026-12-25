@@ -12,7 +12,7 @@ use draw::*;
 use input::*;
 use panel::*;
 use std::{
-    cell::RefCell,
+    cell::{OnceCell, RefCell},
     ptr::{null, null_mut},
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -36,6 +36,7 @@ const HIDE: u32 = WM_APP + 4;
 const SCROLL: u32 = WM_APP + 5;
 const QUIT: u32 = WM_APP + 6;
 const RESTORE: u32 = WM_APP + 7;
+const SHOW_PANEL: u32 = WM_APP + 11;
 static GEN: AtomicUsize = AtomicUsize::new(0);
 static TASKBAR: AtomicUsize = AtomicUsize::new(0);
 thread_local! {
@@ -126,7 +127,7 @@ unsafe fn tray(h: HWND, op: u32, icon: HICON) -> bool {
         hIcon: icon,
         ..Default::default()
     };
-    let tip = wide("轻划  ·  单击打开输入栏，右键打开菜单");
+    let tip = wide("轻划  ·  中键打开小面板，划词后中键翻译");
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(op, &n) != 0
 }
@@ -148,7 +149,7 @@ unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool) -> i32 {
     } else {
         0
     };
-    AppendMenuW(m, MF_STRING | check, 1, wide("划词后中键翻译").as_ptr());
+    AppendMenuW(m, MF_STRING | check, 1, wide("启用鼠标中键").as_ptr());
     let extra = if TOOLBAR.load(Ordering::Relaxed) {
         MF_CHECKED
     } else {
@@ -158,7 +159,7 @@ unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool) -> i32 {
         m,
         MF_STRING | extra | if check == 0 { MF_GRAYED } else { 0 },
         7,
-        wide("未划词时中键打开截图工具栏").as_ptr(),
+        wide("未划词时中键打开小面板").as_ptr(),
     );
     AppendMenuW(
         m,
@@ -225,10 +226,15 @@ struct App {
     overlay: HWND,
     card: Option<Card>,
     shot: Option<Shot>,
-    tx: Sender<Job>,
-    rx: Receiver<Reply>,
+    translator: OnceCell<(Sender<Job>, Receiver<Reply>)>,
 }
 impl App {
+    fn queue(&self, job: Job) {
+        let (tx, _) = self
+            .translator
+            .get_or_init(|| worker::start(self.host as usize));
+        let _ = tx.send(job);
+    }
     unsafe fn hide(&mut self) {
         self.bar.close();
         GEN.fetch_add(1, Ordering::AcqRel);
@@ -269,35 +275,38 @@ impl App {
         UpdateWindow(h);
     }
     unsafe fn translate(&mut self, given: Option<String>, owner: usize) {
-        self.request(given, owner, false, true)
+        self.request(given, owner, false)
     }
-    unsafe fn request(&mut self, given: Option<String>, owner: usize, middle: bool, likely: bool) {
+    unsafe fn show_panel(&mut self, p: POINT) {
+        self.hide();
+        let mut c = Card::new(p);
+        c.toolbar = true;
+        self.card = Some(c);
+        RegisterHotKey(self.host, 3, MOD_NOREPEAT, VK_ESCAPE as _);
+        self.paint();
+    }
+    unsafe fn request(&mut self, given: Option<String>, owner: usize, middle: bool) {
         self.hide();
         let p = cursor();
         let id = GEN.load(Ordering::Acquire);
         let mut c = Card::new(p);
         c.middle = middle;
-        c.toolbar = middle && !likely;
         self.card = Some(c);
         RegisterHotKey(self.host, 3, MOD_NOREPEAT, VK_ESCAPE as _);
-        if middle
-            && (owner == 0
-                || GetForegroundWindow() as usize != owner
-                || (!likely && GetAncestor(WindowFromPoint(p), GA_ROOT) as usize != owner))
-        {
+        if middle && (owner == 0 || GetForegroundWindow() as usize != owner) {
             self.card.as_mut().unwrap().toolbar = true;
             self.paint();
             return;
         }
-        let _ = self.tx.send(Job {
+        self.queue(Job {
             id,
             x: p.x,
             y: p.y,
             owner,
             given,
-            allow_copy: likely,
+            allow_copy: true,
         });
-        SetTimer(self.host, 1, if likely { 110 } else { 80 }, None);
+        SetTimer(self.host, 1, 110, None);
         SetTimer(self.host, 2, 12000, None);
     }
     unsafe fn respond(&mut self, r: Reply) {
@@ -401,7 +410,9 @@ impl App {
                     self.hide()
                 } else if contains(c.capture, p) {
                     self.capture()
-                } else if (c.toolbar || c.paste) && contains(c.copy, p) {
+                } else if c.toolbar && contains(c.copy, p) {
+                    self.open_bar()
+                } else if c.paste && contains(c.copy, p) {
                     self.translate(Some(clip_read(self.host).unwrap_or_default()), 0)
                 } else if c.valid && (contains(c.copy, p) || m == WM_LBUTTONDBLCLK) {
                     c.copied = copy_text(self.host, &c.body);
@@ -587,7 +598,6 @@ unsafe fn run() {
         SetTimer(host, 4, 1500, None);
     }
     let mut retries = 0;
-    let (tx, rx) = worker::start(host as _);
     let mut app = App {
         bar,
         host,
@@ -595,8 +605,7 @@ unsafe fn run() {
         overlay,
         card: None,
         shot: None,
-        tx,
-        rx,
+        translator: OnceCell::new(),
     };
     if !diag && !std::env::args().any(|v| v == "--background") {
         app.open_bar();
@@ -719,14 +728,27 @@ unsafe fn run() {
                     3 => app.translate(Some(clip_read(host).unwrap_or_default()), 0),
                     4 => app.capture(),
                     5 => notice(
-                        "轻划  ·  本地中英互译与截图\n\nAlt + Q 打开输入栏。回车翻译，再按回车复制。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 Ctrl + Alt + T，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\nCtrl + Alt + S 框选，回车或双击复制，S 保存，Esc 取消。\n托盘菜单中可启用空白处中键截图工具栏。按住 Alt 再按中键可跳过轻划。",
+                        "轻划  ·  本地中英互译与截图\n\nAlt + Q 打开输入栏。回车翻译，再按回车复制。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 Ctrl + Alt + T，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\nCtrl + Alt + S 框选，回车或双击复制，S 保存，Esc 取消。\n未划词时按中键打开「截图 / 翻译」面板，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
                     ),
                     6 => break,
                     _ => (),
                 }
             }
+            SHOW_PANEL if app.shot.is_none() => {
+                let p = POINT {
+                    x: w as i32,
+                    y: l as i32,
+                };
+                if app.card.as_ref().is_some_and(|c| {
+                    c.toolbar && c.point.x.abs_diff(p.x) < 12 && c.point.y.abs_diff(p.y) < 12
+                }) {
+                    app.hide()
+                } else {
+                    app.show_panel(p)
+                }
+            }
             TRANSLATE if app.shot.is_none() && !app.bar.visible => {
-                app.request(None, l as usize, true, w != 0)
+                app.request(None, l as usize, true)
             }
             WM_HOTKEY if w == 2 => {
                 if app.bar.visible {
@@ -758,7 +780,7 @@ unsafe fn run() {
                 }
             }
             READY => {
-                while let Ok(r) = app.rx.try_recv() {
+                while let Some(r) = app.translator.get().and_then(|(_, rx)| rx.try_recv().ok()) {
                     if diag {
                         println!(
                             "ready selection={} dictionary={} translated={}",

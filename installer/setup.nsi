@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.3.0"
+!define VERSION "0.3.1"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://github.com/JeffGuo7/Snapling"
@@ -18,7 +18,7 @@ CRCCheck on
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "Snapling  ${VERSION}"
-VIProductVersion "0.3.0.0"
+VIProductVersion "0.3.1.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${PRODUCT}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
@@ -34,7 +34,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "轻划已安装"
-!define MUI_FINISHPAGE_TEXT "开始使用后，按 Alt + Q 呼出输入栏。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选截图。$\r$\n$\r$\n右键点击托盘里的飞燕图标可退出。"
+!define MUI_FINISHPAGE_TEXT "按鼠标中键打开截图和翻译小面板。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选截图。$\r$\n$\r$\n右键点击托盘里的飞燕图标可退出。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\snapling.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "立即启动轻划"
 !insertmacro MUI_PAGE_FINISH

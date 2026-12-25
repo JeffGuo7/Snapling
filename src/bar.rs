@@ -415,7 +415,7 @@ impl App {
         b.busy = true;
         b.paint();
         let id = GEN.fetch_add(1, Ordering::AcqRel) + 1;
-        let _ = self.tx.send(Job {
+        self.queue(Job {
             id,
             x: 0,
             y: 0,

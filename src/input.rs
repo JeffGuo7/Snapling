@@ -9,7 +9,7 @@ struct Gesture {
 }
 thread_local! {static MOUSE:RefCell<Gesture>=RefCell::new(Gesture::default());}
 pub static ENABLED: AtomicBool = AtomicBool::new(true);
-pub static TOOLBAR: AtomicBool = AtomicBool::new(false);
+pub static TOOLBAR: AtomicBool = AtomicBool::new(true);
 pub static SHOT: AtomicBool = AtomicBool::new(false);
 pub static HOST: AtomicUsize = AtomicUsize::new(0);
 pub static POPUP: AtomicUsize = AtomicUsize::new(0);
@@ -20,6 +20,25 @@ fn near(a: POINT, b: POINT, limit: i32) -> bool {
 fn selection_hit(a: POINT, b: POINT, p: POINT) -> bool {
     (a.x.min(b.x) - 64..=a.x.max(b.x) + 64).contains(&p.x)
         && (a.y.min(b.y) - 40..=a.y.max(b.y) + 40).contains(&p.y)
+}
+
+#[derive(Debug, PartialEq)]
+enum MiddleAction {
+    Pass,
+    Translate,
+    Panel,
+}
+
+fn middle_action(enabled: bool, panel: bool, modified: bool, selected: bool) -> MiddleAction {
+    if !enabled || modified {
+        MiddleAction::Pass
+    } else if selected {
+        MiddleAction::Translate
+    } else if panel {
+        MiddleAction::Panel
+    } else {
+        MiddleAction::Pass
+    }
 }
 
 pub unsafe extern "system" fn hook(code: i32, msg: usize, data: isize) -> isize {
@@ -51,13 +70,38 @@ pub unsafe extern "system" fn hook(code: i32, msg: usize, data: isize) -> isize 
                 return false;
             }
             let launch = bar::BAR.load(Ordering::Relaxed) as HWND;
+            // Decide before the input bar or popup handles outside clicks. This
+            // also lets the first middle click work immediately after launch.
+            if event == WM_MBUTTONDOWN {
+                let modified = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN]
+                    .iter()
+                    .any(|&k| GetAsyncKeyState(k as i32) < 0);
+                let owner = GetForegroundWindow() as usize;
+                let selected = g.recent.take().is_some_and(|(t, w, a, b)| {
+                    t.elapsed().as_secs() < 15 && w == owner && selection_hit(a, b, p)
+                });
+                let action = middle_action(
+                    ENABLED.load(Ordering::Relaxed),
+                    TOOLBAR.load(Ordering::Relaxed),
+                    modified,
+                    selected,
+                );
+                g.eat_up = match action {
+                    MiddleAction::Pass => false,
+                    MiddleAction::Translate => {
+                        PostMessageW(host, TRANSLATE, 1, owner as isize) != 0
+                    }
+                    MiddleAction::Panel => {
+                        PostMessageW(host, SHOW_PANEL, p.x as usize, p.y as isize) != 0
+                    }
+                };
+                return g.eat_up;
+            }
             if IsWindowVisible(launch) != 0 {
                 g.recent = None;
                 let mut bounds = RECT::default();
                 GetWindowRect(launch, &mut bounds);
-                if !contains(bounds, p)
-                    && matches!(event, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN)
-                {
+                if !contains(bounds, p) && matches!(event, WM_LBUTTONDOWN | WM_RBUTTONDOWN) {
                     PostMessageW(launch, bar::BLUR, 1, 0);
                 }
                 return false;
@@ -77,7 +121,7 @@ pub unsafe extern "system" fn hook(code: i32, msg: usize, data: isize) -> isize 
                     }
                     return false;
                 }
-                if matches!(event, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) {
+                if matches!(event, WM_LBUTTONDOWN | WM_RBUTTONDOWN) {
                     PostMessageW(host, HIDE, 0, 0);
                 }
             }
@@ -100,24 +144,6 @@ pub unsafe extern "system" fn hook(code: i32, msg: usize, data: isize) -> isize 
                         g.recent = Some((Instant::now(), GetForegroundWindow() as usize, a, p));
                     }
                 }
-                WM_MBUTTONDOWN => {
-                    if [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN]
-                        .iter()
-                        .any(|&k| GetAsyncKeyState(k as i32) < 0)
-                    {
-                        return false;
-                    }
-                    let owner = GetForegroundWindow() as usize;
-                    // Default to preserving the browser's link and tab actions.
-                    let likely = g.recent.take().is_some_and(|(t, w, a, b)| {
-                        t.elapsed().as_secs() < 15 && w == owner && selection_hit(a, b, p)
-                    });
-                    if !likely && !TOOLBAR.load(Ordering::Relaxed) {
-                        return false;
-                    }
-                    g.eat_up = PostMessageW(host, TRANSLATE, likely as usize, owner as isize) != 0;
-                    return g.eat_up;
-                }
                 WM_RBUTTONDOWN | WM_MOUSEWHEEL => g.recent = None,
                 _ => (),
             }
@@ -129,6 +155,26 @@ pub unsafe extern "system" fn hook(code: i32, msg: usize, data: isize) -> isize 
             CallNextHookEx(null_mut(), code, msg, data)
         }
     }
+}
+
+#[test]
+fn default_middle_click_and_overrides() {
+    use MiddleAction::*;
+    assert_eq!(
+        middle_action(
+            ENABLED.load(Ordering::Relaxed),
+            TOOLBAR.load(Ordering::Relaxed),
+            false,
+            false
+        ),
+        Panel
+    );
+    assert_eq!(middle_action(true, true, false, true), Translate);
+    assert_eq!(middle_action(true, false, false, true), Translate);
+    assert_eq!(middle_action(true, false, false, false), Pass);
+    assert_eq!(middle_action(false, true, false, true), Pass);
+    assert_eq!(middle_action(true, true, true, true), Pass);
+    assert_eq!(middle_action(true, true, true, false), Pass);
 }
 
 #[test]
