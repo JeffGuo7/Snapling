@@ -1,4 +1,8 @@
-轻划使用本地模型、词库和运行库。以下链接用于说明来源，运行时不需要访问。
+主程序内置 @earendil-works/pi-ai 1.8.0 的 OpenAI Chat Completions 模块和 Node.js 24.24.0。相关许可见 kernel/PiNotices.txt。
+https://github.com/earendil-works/pi
+https://nodejs.org/
+
+以下仅用于单独安装的离线组件。
 
 英译中   Helsinki-NLP / OPUS-MT，Apache-2.0，见 Apache-2.0.txt
 https://huggingface.co/Helsinki-NLP/opus-mt-en-zh
@@ -8,7 +12,7 @@ https://huggingface.co/Xenova/opus-mt-en-zh/tree/046f55aec303cdee3e0318604406d4d
 https://huggingface.co/Helsinki-NLP/opus-mt-zh-en
 https://huggingface.co/Xenova/opus-mt-zh-en/tree/39d480d52a9ea3065a1f117adfe4dbc55de10e6f
 https://creativecommons.org/licenses/by/4.0/
-两套模型均采用 Xenova 的 ONNX 量化版本，保留原权重和分词文件，本地调整了存放目录。
+两套模型均采用 Xenova 的 ONNX 量化版本，保留原权重和分词文件。安装版把各方向编码器和解码器中完全相同的词向量表合并到各自的 shared.bin 中。
 Jörg Tiedemann and Santhosh Thottingal. OPUS-MT – Building open translation services for the World. EAMT, 2020.
 
 英汉词典   ECDICT，MIT，见 ECDICT-LICENSE.txt

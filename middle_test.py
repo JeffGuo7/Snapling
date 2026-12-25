@@ -89,7 +89,7 @@ try:
         if '--actions' in sys.argv:
             middle()
             wait(lambda:gui.IsWindowVisible(pop))
-            button(.62)
+            button(.52)
             wait(lambda:gui.IsWindowVisible(bar))
             print('Translation input visible')
             middle()

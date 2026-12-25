@@ -12,6 +12,7 @@ pub struct Card {
     pub max_scroll: i32,
     pub copy: RECT,
     pub close: RECT,
+    exit: RECT,
     pub capture: RECT,
     pub middle: bool,
     pub toolbar: bool,
@@ -31,7 +32,7 @@ impl Card {
         }
         Self {
             point,
-            title: "离线翻译".into(),
+            title: "轻划翻译".into(),
             source: "".into(),
             body: "正在翻译…".into(),
             valid: false,
@@ -42,6 +43,7 @@ impl Card {
             max_scroll: 0,
             copy: RECT::default(),
             close: RECT::default(),
+            exit: RECT::default(),
             capture: RECT::default(),
             middle: false,
             toolbar: false,
@@ -55,6 +57,8 @@ impl Card {
             2
         } else if contains(self.close, p) {
             3
+        } else if self.toolbar && contains(self.exit, p) {
+            4
         } else {
             0
         }
@@ -62,12 +66,14 @@ impl Card {
     fn tools(&mut self, work: RECT) -> Option<(Surface, POINT)> {
         let sc = self.scale;
         let z = |n: i32| (n * sc + 48) / 96;
-        let (w, h) = (z(237), z(54));
+        let (w, h) = (z(290), z(54));
         let s = Surface::new(w, h, None)?;
         s.fill(rect(0, 0, w, h), WHITE);
         self.capture = rect(z(7), z(7), z(92), z(40));
         self.copy = rect(z(105), z(7), z(89), z(40));
-        self.close = rect(z(198), z(9), z(33), z(36));
+        self.exit = rect(z(204), z(9), z(46), z(36));
+        self.close = rect(z(253), z(9), z(31), z(36));
+        bar::draw_exit(&s, self.exit, sc, self.hover == 4);
         s.rounded(
             self.capture,
             z(8),
@@ -420,7 +426,7 @@ mod tests {
                 let (surface, pos) = c.tools(work).unwrap();
                 assert!(pos.x >= work.left && pos.x + surface.w <= work.right);
                 assert!(pos.y >= work.top && pos.y + surface.h <= work.bottom);
-                for (r, id) in [(c.capture, 1), (c.copy, 2), (c.close, 3)] {
+                for (r, id) in [(c.capture, 1), (c.copy, 2), (c.close, 3), (c.exit, 4)] {
                     assert_eq!(
                         c.hit(POINT {
                             x: (r.left + r.right) / 2,

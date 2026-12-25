@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.3.1"
+!define VERSION "0.4.0"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://github.com/JeffGuo7/Snapling"
@@ -18,23 +18,23 @@ CRCCheck on
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "Snapling  ${VERSION}"
-VIProductVersion "0.3.1.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${PRODUCT}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "FileDescription" "轻划 · 离线翻译与截图安装程序"
+VIAddVersionKey /LANG=2052 "FileDescription" "轻划 · 智能翻译与截图安装程序"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 
 !define MUI_ICON "..\assets\snapling.ico"
 !define MUI_UNICON "..\assets\snapling.ico"
 !define MUI_WELCOMEPAGE_TITLE "安装轻划"
-!define MUI_WELCOMEPAGE_TEXT "划词翻译，随手截图。$\r$\n$\r$\n本次安装包含离线中英模型和英汉词典，安装后无需联网或登录。$\r$\n$\r$\n程序将安装到当前用户目录，并创建桌面和开始菜单快捷方式。更新时会先退出正在运行的轻划。"
+!define MUI_WELCOMEPAGE_TEXT "划词翻译，随手截图。$\r$\n$\r$\n内置 Pi 翻译内核。在线翻译需在轻划中配置自己的服务商密钥，所选文字会发送给该服务。截图无需联网。$\r$\n$\r$\n本安装包不含离线模型，升级会移除 0.3 版自带的模型和词典。离线用户可另装离线组件。$\r$\n$\r$\n程序将安装到当前用户目录，并创建桌面和开始菜单快捷方式。更新时会先退出正在运行的轻划。"
 !define MUI_WELCOMEPAGE_BGCOLOR "FFFFFF"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW welcome
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "轻划已安装"
-!define MUI_FINISHPAGE_TEXT "按鼠标中键打开截图和翻译小面板。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选截图。$\r$\n$\r$\n右键点击托盘里的飞燕图标可退出。"
+!define MUI_FINISHPAGE_TEXT "按 Alt + Q，点「模型」选择服务并填入密钥。也可以另装离线组件。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选截图。$\r$\n$\r$\n点小面板或 Alt + Q 输入栏右侧的「退出」即可退出轻划。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\snapling.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "立即启动轻划"
 !insertmacro MUI_PAGE_FINISH
@@ -84,7 +84,12 @@ Section "轻划"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-03.ico" 0 SW_SHOWNORMAL "" "Alt + Q 打开轻划，划词后按滚轮翻译，Ctrl + Alt + S 截图"
-  CreateShortcut "$SMPROGRAMS\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-03.ico" 0 SW_SHOWNORMAL "" "离线翻译与截图"
+  CreateShortcut "$SMPROGRAMS\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-03.ico" 0 SW_SHOWNORMAL "" "智能翻译与截图"
+  ReadRegStr $1 HKCU "${KEY}" "DisplayVersion"
+  StrCpy $0 $1 4
+  ${If} $0 == "0.3."
+    !include "..\target\offline-cleanup.nsh"
+  ${EndIf}
   WriteRegStr HKCU "${KEY}" "DisplayName" "${PRODUCT}"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\snapling.exe,0"
@@ -92,7 +97,10 @@ Section "轻划"
   WriteRegStr HKCU "${KEY}" "URLInfoAbout" "${SITE}"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
-  WriteRegDWORD HKCU "${KEY}" "EstimatedSize" ${APP_KB}
+  WriteRegDWORD HKCU "${KEY}" "CoreKB" ${APP_KB}
+  ReadRegDWORD $0 HKCU "${KEY}" "OfflineKB"
+  IntOp $0 $0 + ${APP_KB}
+  WriteRegDWORD HKCU "${KEY}" "EstimatedSize" $0
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
 SectionEnd
@@ -103,6 +111,9 @@ Section "Uninstall"
   Delete "$DESKTOP\轻划.lnk"
   Delete "$SMPROGRAMS\轻划.lnk"
   !include "..\target\uninstaller-files.nsh"
+  Delete "$INSTDIR\provider.json"
+  System::Call 'advapi32::CredDeleteW(w "Snapling/deepseek", i 1, i 0)'
+  System::Call 'advapi32::CredDeleteW(w "Snapling/opencode-go", i 1, i 0)'
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${KEY}"

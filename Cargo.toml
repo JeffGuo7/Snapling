@@ -1,6 +1,6 @@
 [package]
 name = "snapling"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 
 [dependencies]
@@ -11,7 +11,7 @@ sentencepiece-rs = "0.2.2"
 serde_json = "1"
 png = "0.18"
 windows = { version = "0.62.2", features = ["Win32_UI_Accessibility","Win32_System_Com","Win32_Foundation"] }
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation","Win32_Graphics_Gdi","Win32_Graphics_Dwm","Win32_Security","Win32_System_Com","Win32_System_LibraryLoader","Win32_System_Memory","Win32_System_DataExchange","Win32_System_Threading","Win32_UI_HiDpi","Win32_UI_Input_Ime","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation","Win32_Graphics_Gdi","Win32_Graphics_Dwm","Win32_Security","Win32_Security_Credentials","Win32_System_Com","Win32_System_LibraryLoader","Win32_System_Memory","Win32_System_DataExchange","Win32_System_Threading","Win32_UI_HiDpi","Win32_UI_Input_Ime","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs"] }
 
 [profile.release]
 opt-level = 2

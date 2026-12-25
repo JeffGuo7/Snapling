@@ -1,0 +1,31 @@
+import { build } from 'esbuild'
+import { readFileSync, mkdirSync, copyFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { models } from './translate.mjs'
+const dir = '../target/pi'
+mkdirSync(dir, {recursive:true})
+const output = await build({entryPoints:['main.mjs'], bundle:true, outfile:dir+'/pi.cjs',
+    platform:'node', target:'node24', minify:true, metafile:true, legalComments:'inline'})
+copyFileSync('node_modules/node-win-x64/bin/node.exe',dir+'/node.exe')
+writeFileSync(dir+'/models.json', JSON.stringify(models))
+const used = new Set(Object.keys(output.metafile.outputs[dir+'/pi.cjs'].inputs)
+    .filter(i => i.startsWith('node_modules/')).map(i => i.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)/)[1]))
+const notices = []
+for (const pkg of used) {
+    const meta = JSON.parse(readFileSync(pkg+'/package.json'))
+    const file = readdirSync(pkg).find(f => /^licen[cs]e(\.md|\.txt)?$/i.test(f))
+    notices.push(meta.name+' '+meta.version+' '+meta.license)
+    if (file) notices.push(readFileSync(pkg+'/'+file,'utf8'))
+    else if (!pkg.includes('@earendil-works/')) throw Error('Missing license: '+pkg)
+}
+for (const [repo, hash] of [
+    ['earendil-works/pi/v1.8.0','4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7'],
+    ['nodejs/node/v24.24.0','0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b']
+]) {
+    const url = 'https://raw.githubusercontent.com/'+repo+'/LICENSE'
+    const license = await (await fetch(url)).text()
+    if (createHash('sha256').update(license).digest('hex') !== hash) throw Error('License mismatch: '+url)
+    notices.push(url,license)
+}
+writeFileSync(dir+'/PiNotices.txt',notices.join('\n\n'))
+console.log('Pi kernel bundled with notices:', [...used])

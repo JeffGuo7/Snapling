@@ -9,6 +9,30 @@ pub const OPEN: u32 = WM_APP + 8;
 pub const CHANGED: u32 = WM_APP + 9;
 pub const BLUR: u32 = WM_APP + 10;
 
+pub fn draw_exit(s: &Surface, bounds: RECT, dpi: i32, hover: bool) {
+    let z = |n: i32| (n * dpi + 48) / 96;
+    let divider = bounds.left - z(5);
+    s.fill(
+        rect(
+            divider,
+            (bounds.top + bounds.bottom) / 2 - z(9),
+            z(1),
+            z(18),
+        ),
+        color(0xe2e9e9),
+    );
+    if hover {
+        s.rounded(bounds, z(7), color(0xffefed));
+    }
+    s.label(
+        "退出",
+        bounds,
+        z(13),
+        if hover { color(0xba3836) } else { MUTED },
+        false,
+    );
+}
+
 pub unsafe fn logo(s: &Surface, x: i32, y: i32, size: i32) {
     let icon = LoadImageW(
         GetModuleHandleW(null()),
@@ -96,6 +120,8 @@ pub struct Bar {
     dpi: i32,
     pub action: RECT,
     pub shot: RECT,
+    exit: RECT,
+    models: RECT,
     pub busy: bool,
     pub valid: bool,
     pub body: String,
@@ -173,13 +199,15 @@ impl Bar {
         let scale = self.dpi;
         let z = |n: i32| (n * scale + 48) / 96;
         let a = info.rcWork;
-        self.width = z(540).min(a.right - a.left - z(20));
+        self.width = z(584).min(a.right - a.left - z(20));
         self.origin = POINT {
             x: (a.right + a.left - self.width) / 2,
             y: a.top + (a.bottom - a.top - z(66)) / 3,
         };
-        self.action = rect(self.width - z(166), z(14), z(73), z(38));
-        self.shot = rect(self.width - z(84), z(14), z(74), z(38));
+        self.action = rect(self.width - z(271), z(14), z(73), z(38));
+        self.shot = rect(self.width - z(192), z(14), z(74), z(38));
+        self.models = rect(self.width - z(115), z(15), z(48), z(36));
+        self.exit = rect(self.width - z(55), z(15), z(46), z(36));
         let newfont = CreateFontW(
             -z(18),
             0,
@@ -222,6 +250,10 @@ impl Bar {
             1
         } else if contains(self.shot, p) {
             2
+        } else if contains(self.exit, p) {
+            3
+        } else if contains(self.models, p) {
+            4
         } else {
             0
         }
@@ -262,6 +294,17 @@ impl Bar {
         };
         s.fill(rect(0, 0, w, h), WHITE);
         logo(&s, z(16), z(15), z(36));
+        draw_exit(&s, self.exit, dpi, self.hover == 3);
+        if self.hover == 4 {
+            s.rounded(self.models, z(7), MINT);
+        }
+        s.label(
+            "模型",
+            self.models,
+            z(14),
+            if self.hover == 4 { TEAL } else { DARK },
+            false,
+        );
         let primary = if self.busy {
             "翻译中"
         } else if self.copied {
@@ -423,7 +466,7 @@ impl App {
             given: Some(src),
             allow_copy: false,
         });
-        SetTimer(self.host, 2, 12000, None);
+        SetTimer(self.host, 2, 35000, None);
     }
 }
 

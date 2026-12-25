@@ -1,4 +1,4 @@
-use super::{GEN, READY, engine};
+use super::{GEN, READY, engine, provider};
 use std::{
     io::{self, BufRead, BufReader, Write},
     os::windows::process::CommandExt,
@@ -187,7 +187,7 @@ impl Server {
         Ok(serde_json::from_str(&line)?)
     }
 }
-pub fn start(hwnd: usize) -> (Sender<Job>, Receiver<Reply>) {
+pub fn start(hwnd: usize, low_memory: bool) -> (Sender<Job>, Receiver<Reply>) {
     let (tx, rx) = channel::<Job>();
     let (back, out) = channel::<Reply>();
     std::thread::spawn(move || {
@@ -256,10 +256,16 @@ pub fn start(hwnd: usize) -> (Sender<Job>, Receiver<Reply>) {
                 continue;
             }
             let mut dict = false;
+            let choice = provider::Choice::read();
             let result = if src.is_empty() {
                 Err("未读到选区。请按 Ctrl + C 复制原文，再点上方「粘贴翻译」。".to_string())
             } else if src.chars().count() > 4096 {
                 Err("选区过长，请分段划选".to_string())
+            } else if choice.is_none() {
+                Err(provider::SETUP_TIP.into())
+            } else if let Some(online) = choice.filter(|c| !c.offline()) {
+                server = None;
+                provider::translate(&base, &online, &src, stale)
             } else if let Some(s) = engine::lookup(&base, &src) {
                 dict = true;
                 Ok(s)
@@ -275,6 +281,9 @@ pub fn start(hwnd: usize) -> (Sender<Job>, Receiver<Reply>) {
                     }
                 }
             };
+            if low_memory {
+                server = None;
+            }
             if stale() {
                 continue;
             }

@@ -55,7 +55,7 @@ def run():
     sp.run([str(app)],creationflags=0x08000000,timeout=4,check=True)
     wait(lambda:gui.IsWindowVisible(bar))
     a,b,c,d=gui.GetWindowRect(bar)
-    send(bar,wm.WM_LBUTTONDOWN,1, ((d-b)//2<<16)|int((c-a)*.92))
+    send(bar,wm.WM_LBUTTONDOWN,1, ((d-b)//2<<16)|int((c-a)*.735))
     overlay=own('框选截图')
     wait(lambda:gui.IsWindowVisible(overlay))
     try:
@@ -65,6 +65,8 @@ def run():
     wait(lambda:not gui.IsWindowVisible(overlay))
     print('clipboard unchanged',u.GetClipboardSequenceNumber()==seq)
 if __name__=='__main__':
+    import json
+    assert json.loads((app.parent/'provider.json').read_text(encoding='utf8'))['provider']=='offline', 'Select the optional offline component for this test'
     assert not gui.FindWindow('Snapling.Light.1','轻划')
     p=sp.Popen([str(app),'--diagnose'],stdout=sp.PIPE,stderr=sp.PIPE,creationflags=0x08000000)
     try:run()

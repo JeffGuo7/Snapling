@@ -6,6 +6,7 @@ mod draw;
 mod engine;
 mod input;
 mod panel;
+mod provider;
 mod worker;
 
 use draw::*;
@@ -131,7 +132,7 @@ unsafe fn tray(h: HWND, op: u32, icon: HICON) -> bool {
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(op, &n) != 0
 }
-unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool) -> i32 {
+unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool, low_memory: bool) -> i32 {
     let m = CreatePopupMenu();
     AppendMenuW(
         m,
@@ -160,6 +161,13 @@ unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool) -> i32 {
         MF_STRING | extra | if check == 0 { MF_GRAYED } else { 0 },
         7,
         wide("未划词时中键打开小面板").as_ptr(),
+    );
+    AppendMenuW(m, MF_STRING, 10, wide("翻译模型与密钥…").as_ptr());
+    AppendMenuW(
+        m,
+        MF_STRING | if low_memory { MF_CHECKED } else { 0 },
+        9,
+        wide("离线省内存模式（译完即释放）").as_ptr(),
     );
     AppendMenuW(
         m,
@@ -227,12 +235,23 @@ struct App {
     card: Option<Card>,
     shot: Option<Shot>,
     translator: OnceCell<(Sender<Job>, Receiver<Reply>)>,
+    low_memory: bool,
 }
 impl App {
+    unsafe fn settings(&mut self) {
+        let typed = self.bar.visible.then(|| self.bar.read());
+        self.hide();
+        self.translator.take();
+        provider::settings(self.host);
+        if let Some(text) = typed {
+            self.open_bar();
+            SetWindowTextW(self.bar.edit, wide(&text).as_ptr());
+        }
+    }
     fn queue(&self, job: Job) {
         let (tx, _) = self
             .translator
-            .get_or_init(|| worker::start(self.host as usize));
+            .get_or_init(|| worker::start(self.host as usize, self.low_memory));
         let _ = tx.send(job);
     }
     unsafe fn hide(&mut self) {
@@ -307,7 +326,7 @@ impl App {
             allow_copy: true,
         });
         SetTimer(self.host, 1, 110, None);
-        SetTimer(self.host, 2, 12000, None);
+        SetTimer(self.host, 2, 35000, None);
     }
     unsafe fn respond(&mut self, r: Reply) {
         if r.id != GEN.load(Ordering::Acquire) {
@@ -337,7 +356,7 @@ impl App {
         c.paste = c.source.is_empty();
         c.valid = r.result.is_ok();
         c.body = r.result.unwrap_or_else(|err| {
-            c.title = "离线翻译".into();
+            c.title = "轻划翻译".into();
             err
         });
         self.paint();
@@ -406,7 +425,9 @@ impl App {
                 return;
             }
             if let Some(c) = &mut self.card {
-                if contains(c.close, p) {
+                if c.hit(p) == 4 {
+                    PostMessageW(self.host, QUIT, 0, 0);
+                } else if contains(c.close, p) {
                     self.hide()
                 } else if contains(c.capture, p) {
                     self.capture()
@@ -606,6 +627,7 @@ unsafe fn run() {
         card: None,
         shot: None,
         translator: OnceCell::new(),
+        low_memory: false,
     };
     if !diag && !std::env::args().any(|v| v == "--background") {
         app.open_bar();
@@ -679,6 +701,10 @@ unsafe fn run() {
                     if hit != 0 {
                         SetCursor(LoadCursorW(null_mut(), IDC_HAND));
                     }
+                } else if hit == 4 {
+                    app.settings()
+                } else if hit == 3 {
+                    break;
                 } else if hit == 2 {
                     app.capture()
                 } else if hit == 1 || (m == WM_LBUTTONDBLCLK && app.bar.valid) {
@@ -712,12 +738,18 @@ unsafe fn run() {
             TRAY if l as u32 == WM_RBUTTONUP => {
                 let fg = GetForegroundWindow();
                 app.hide();
-                let cmd = menu(host, hot_t, hot_s, hot_b);
+                let cmd = menu(host, hot_t, hot_s, hot_b, app.low_memory);
                 if !fg.is_null() && fg != popup && fg != overlay && fg != launch {
                     SetForegroundWindow(fg);
                 }
                 match cmd {
                     8 => app.open_bar(),
+                    10 => app.settings(),
+                    9 => {
+                        app.low_memory = !app.low_memory;
+                        // Disconnect the old worker so an idle model is released immediately.
+                        app.translator.take();
+                    }
                     1 if !hook.is_null() => {
                         ENABLED.fetch_xor(true, Ordering::Relaxed);
                     }
@@ -728,7 +760,7 @@ unsafe fn run() {
                     3 => app.translate(Some(clip_read(host).unwrap_or_default()), 0),
                     4 => app.capture(),
                     5 => notice(
-                        "轻划  ·  本地中英互译与截图\n\nAlt + Q 打开输入栏。回车翻译，再按回车复制。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 Ctrl + Alt + T，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\nCtrl + Alt + S 框选，回车或双击复制，S 保存，Esc 取消。\n未划词时按中键打开「截图 / 翻译」面板，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
+                        "轻划  ·  中英互译与截图\n\n点输入栏的「模型」选择翻译服务并设置密钥。在线翻译会发送原文。\n\nAlt + Q 打开输入栏。回车翻译，再按回车复制。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 Ctrl + Alt + T，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\nCtrl + Alt + S 框选，回车或双击复制，S 保存，Esc 取消。\n未划词时按中键打开「截图 / 翻译」面板，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
                     ),
                     6 => break,
                     _ => (),
