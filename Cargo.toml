@@ -2,6 +2,9 @@
 name = "snapling"
 version = "0.7.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/JeffGuo7/Snapling"
+description = "Desktop Chinese–English translation and screenshot capture with in-place translation"
 
 [dependencies]
 serde_core = { version = '1', features = ['result'] }

@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml"><img src="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://github.com/JeffGuo7/Snapling/releases/latest"><img src="https://img.shields.io/github/v/release/JeffGuo7/Snapling?label=Windows%20x64&amp;color=087c71" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-42546A" alt="MIT License"></a>
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">Download for Windows x64</a></strong>
@@ -85,4 +86,7 @@ Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256
 
 - [Build, test and contribute](CONTRIBUTING.md#english) · [Platform notes (Chinese)](docs/跨平台架构.md) · [Tool registry](src/tools.rs)
 - [Report a problem](https://github.com/JeffGuo7/Snapling/issues/new/choose) with your app version, operating system and reproduction steps. Remove credentials and personal information from screenshots and logs.
-- [Third-party notices](portable/来源与许可.txt) cover provider icons, models, the dictionary and runtime dependencies.
+
+## License
+
+Snapling's own code is licensed under the [MIT License](LICENSE). Third-party software, offline models, dictionary data and provider logos retain their respective terms. See [third-party notices](portable/来源与许可.txt), the [Pi license](kernel/licenses/pi.txt) and the [Node.js license](kernel/licenses/node.txt). Provider trademarks belong to their owners.

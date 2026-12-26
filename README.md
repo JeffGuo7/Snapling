@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml"><img src="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml/badge.svg?branch=main" alt="持续集成"></a>
   <a href="https://github.com/JeffGuo7/Snapling/releases/latest"><img src="https://img.shields.io/github/v/release/JeffGuo7/Snapling?label=Windows%20x64&amp;color=087c71" alt="最新版本"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-42546A" alt="MIT License"></a>
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">下载 Windows x64 安装程序</a></strong>
@@ -85,4 +86,7 @@ Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256
 
 - [构建、测试与贡献](CONTRIBUTING.md) · [跨平台架构](docs/跨平台架构.md) · [工具扩展设计](docs/uTools-交互调研与扩展设计.md)
 - [提交问题](https://github.com/JeffGuo7/Snapling/issues/new/choose)时请附版本、系统和复现步骤，移除密钥及截图中的个人信息。
-- [第三方模型、词典、图标与依赖许可](portable/来源与许可.txt)
+
+## 许可证
+
+轻划自有代码采用 [MIT 许可证](LICENSE)。第三方软件、离线模型、词典数据和服务商图标沿用各自的许可。详见[第三方来源与许可](portable/来源与许可.txt)、[Pi 许可](kernel/licenses/pi.txt)和 [Node.js 许可](kernel/licenses/node.txt)。服务商商标归各自所有者所有。

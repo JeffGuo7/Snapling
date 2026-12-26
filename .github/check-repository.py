@@ -18,6 +18,7 @@ def check_page(name, alternate):
     targets = {md or html for md, html in links}
     required = {
         alternate,
+        "LICENSE",
         "https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe",
         "https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Offline-x64.exe",
         "previews/screenshot-translation.png",

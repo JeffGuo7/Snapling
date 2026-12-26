@@ -1,5 +1,6 @@
 {
   "name": "snapling-artwork",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "render": "node render.mjs"

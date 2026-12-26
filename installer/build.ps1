@@ -34,6 +34,7 @@ foreach ($path in $runtime){$manifest[$path]="target\redist\$path"}
 $data=$manifest
 $main=[ordered]@{
     'snapling.exe'='portable\snapling.exe'
+    'LICENSE'='LICENSE'
     '使用说明.txt'='portable\使用说明.txt'
     '来源与许可.txt'='portable\来源与许可.txt'
     'snapling-swift.ico'='target\redist\snapling-swift.ico'
