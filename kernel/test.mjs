@@ -34,6 +34,14 @@ test('reject unknown models without sending data',async()=>{
   const result = await translate({provider:'deepseek',model:'unknown'},()=>assert.fail())
   assert.deepEqual(result,{error:'model'})
 })
+test('retired local settings never fall back to an online provider', async () => {
+  assert.equal(Object.hasOwn(catalogs, 'offline'), false)
+  for (const task of [undefined, 'layout', 'vision']) {
+    const result = await translate({provider:'offline',model:'OPUS-MT',task,key:secret,text:source,target:'Chinese'},
+      () => assert.fail('No consent to send a request'))
+    assert.deepEqual(result,{error:'model'})
+  }
+})
 test('suppress API error text, no billable retries',async()=>{
   let count=0
   const result=await translate({provider:'deepseek',model:'deepseek-flash',key:secret,text:source,target:'English'},async()=>{

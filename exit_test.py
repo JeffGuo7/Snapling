@@ -60,7 +60,8 @@ def test_bar():
         gui.SendMessage(services,wm.LB_SETCURSEL,row,0)
         gui.SendMessage(dlg,wm.WM_COMMAND,(1<<16)|110,services)
     catalog=__import__('json').loads((exe.parent/'kernel'/'models.json').read_text(encoding='utf8'))
-    ids=[item['id'] for item in __import__('json').loads(pathlib.Path('kernel/providers.json').read_text(encoding='utf8'))]
+    providers=pathlib.Path(__file__).resolve().parent/'kernel/providers.json'
+    ids=[item['id'] for item in __import__('json').loads(providers.read_text(encoding='utf8'))]
     assert gui.SendMessage(services,wm.LB_GETCOUNT,0,0)==len(ids)
     if __import__("os").environ.get("SNAPLING_DESKTOP"):
         assert caption(ocr)=='自动（仅本机）',caption(ocr)
@@ -68,11 +69,11 @@ def test_bar():
     for i,provider in enumerate(ids):
         choose(i)
         current=caption(model)
-        assert current in catalog.get(provider,['OPUS-MT  ·  中英双向']),(i,current)
-        assert bool(gui.IsWindowVisible(secret))==(provider!='offline')
+        assert current in catalog[provider],(i,current)
+        assert gui.IsWindowVisible(secret)
         assert gui.GetWindowLong(secret,wm.GWL_STYLE)&wm.ES_PASSWORD
         assert gui.SendMessage(secret,wm.WM_GETTEXTLENGTH,0,0)==0
-        if provider!='offline': set_text(secret,'test-placeholder')
+        set_text(secret,'test-placeholder')
     print('Provider switching and secret isolation passed',len(ids))
     for text in ('not-a-provider', 'still-not-a-provider'):
         set_text(search,text)

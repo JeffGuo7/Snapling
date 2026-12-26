@@ -12,7 +12,7 @@ use snapling::{
     ocr::GrayImage,
     provider::{self, Choice},
     tools,
-    translation::{Context, Translator},
+    translation::{self, Context},
 };
 use std::{
     io::{self, Read},
@@ -21,7 +21,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, String>;
-const SETUP: &str = "请先打开轻划的「模型设置」选择服务商和模型。";
+const SETUP: &str = "请在「模型设置」选择在线服务商和模型并填写密钥。";
 
 fn config() -> Result<PathBuf> {
     let home = std::env::var_os("HOME").ok_or("未找到用户目录")?;
@@ -51,9 +51,7 @@ fn translate(text: String) -> Result<String> {
         missing: SETUP,
         key: native::key,
     };
-    let reply = Translator::default()
-        .translate(0, Ok(text), context, || false)
-        .ok_or("已取消")?;
+    let reply = translation::translate(0, Ok(text), context, || false).ok_or("已取消")?;
     reply.result
 }
 
@@ -64,21 +62,17 @@ fn configure(args: &[String]) -> Result<()> {
         return Err(SETUP.into());
     }
     let models = provider::models(&dir, name);
-    let model = if name == "offline" {
-        if !provider::offline_ready(&dir) {
-            return Err("请先安装当前平台的本地模型和 ONNX Runtime。".into());
-        }
-        models[0].clone()
-    } else {
-        let selected = args
-            .get(1)
-            .filter(|m| models.contains(m))
-            .ok_or_else(|| format!("请选择 kernel/models.json 中的模型。{}", models.join("、")))?;
-        if native::key(name).is_none() {
-            return Err("请先将服务密钥保存到系统钥匙串。".into());
-        }
-        selected.clone()
-    };
+    if models.is_empty() {
+        return Err("缺少当前平台的 Pi 内核，请检查 kernel 目录。".into());
+    }
+    let model = args
+        .get(1)
+        .filter(|m| models.contains(m))
+        .ok_or_else(|| format!("请选择 kernel/models.json 中的模型。{}", models.join("、")))?
+        .clone();
+    if native::key(name).is_none() {
+        return Err("请先将服务密钥保存到系统钥匙串。".into());
+    }
     let path = config()?;
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     Choice {
@@ -99,25 +93,21 @@ fn settings() -> Result<()> {
         return Ok(());
     };
     let provider = provider::PROVIDERS[index].id.as_str();
-    let mut args = vec![provider.to_string()];
-    if provider != "offline" {
-        let mut models = provider::models(&base()?, provider);
-        if models.is_empty() {
-            return Err("缺少当前平台的 Pi 内核，请检查 kernel 目录。".into());
-        }
-        let preferred = Choice::preferred(&config()?, provider, &models);
-        models[..=preferred].rotate_right(1);
-        let labels: Vec<_> = models.iter().map(String::as_str).collect();
-        let Some(model) = native::choose("选择模型（使用时会向服务商发送原文）", &labels)?
-        else {
-            return Ok(());
-        };
-        args.push(models[model].clone());
-        if !native::store_key(provider)? {
-            return Ok(());
-        }
+    let mut models = provider::models(&base()?, provider);
+    if models.is_empty() {
+        return Err("缺少当前平台的 Pi 内核，请检查 kernel 目录。".into());
     }
-    configure(&args)?;
+    let preferred = Choice::preferred(&config()?, provider, &models);
+    models[..=preferred].rotate_right(1);
+    let labels: Vec<_> = models.iter().map(String::as_str).collect();
+    let Some(model) = native::choose("选择模型（使用时会向服务商发送原文）", &labels)?
+    else {
+        return Ok(());
+    };
+    if !native::store_key(provider)? {
+        return Ok(());
+    }
+    configure(&[provider.to_string(), models[model].clone()])?;
     native::show("模型设置已保存。")
 }
 
@@ -225,7 +215,7 @@ fn run(args: &[String]) -> Result<()> {
             }
         }
         "--help" => println!(
-            "snapling [--prompt | --capture | --settings | --configure PROVIDER [MODEL]]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
+            "snapling [--prompt | --capture | --settings | --configure PROVIDER MODEL]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
             plugins::HELP
         ),
         _ => return Err("未知命令，请运行 snapling --help".into()),

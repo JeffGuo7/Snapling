@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
 LIMIT = 32 * 1024
-ICONS = "calculator units notes ocr picker package text code spark link".split()
+ICONS = "calculator units notes ocr picker package text code spark link transfer".split()
 RESERVED = set("""
 翻译 fy fanyi translate translation 英汉 中英互译
 截图 jt jietu screenshot capture snip 截屏 截图翻译 截屏翻译 ocr
@@ -137,7 +137,7 @@ def step(item, index):
 
 
 def validate(data):
-    fields(data, "schema id version name description aliases icon steps prompt example", "插件")
+    fields(data, "schema id version name description aliases icon steps prompt capability example", "插件")
     require(type(data.get("schema")) is int and data["schema"] == 1, "schema 必须是整数 1")
     slug = text(data.get("id"), "id", 3, 64)
     require("." in slug and not slug.startswith(("system.", "snapling."))
@@ -157,7 +157,12 @@ def validate(data):
         require(word.lower() not in used, f"名称或别名 {word!r} 重复或已由轻划使用")
         used.add(word.lower())
     require(data.get("icon") in ICONS, "icon 可用值为 " + ", ".join(ICONS))
-    require(("steps" in data) != ("prompt" in data), "steps 与 prompt 必须且只能选择一种")
+    require(len(data.keys() & {"steps", "prompt", "capability"}) == 1,
+            "steps、prompt 与 capability 必须且只能选择一种")
+    if "capability" in data:
+        require(data["capability"] == "lan-transfer", "仅支持 lan-transfer 宿主能力")
+        require("example" not in data, "宿主能力插件不能包含 example")
+        return "局域网传文件声明检查通过，未启动共享"
     if "prompt" in data:
         require(text(data["prompt"], "prompt", 1, 2048).strip(), "prompt 不能为空白")
         require("example" not in data, "模型插件不能包含 example")

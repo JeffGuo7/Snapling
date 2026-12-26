@@ -55,7 +55,9 @@ unsafe fn install(path: &Path) -> Result<Option<String>, String> {
     } else {
         "将这个插件加入轻划？".to_string()
     };
-    let scope = if matches!(p.kind, Kind::Model(_)) {
+    let scope = if matches!(p.kind, Kind::LanTransfer) {
+        "打开传文件小窗。开始共享后，持有链接的同网段设备都可收发文件。使用明文 HTTP，请仅在可信网络使用。"
+    } else if matches!(p.kind, Kind::Model(_)) {
         "使用时需确认将指令和输入发给所选在线模型，可能产生费用。"
     } else {
         "仅在本机处理你主动输入的文本。"
@@ -194,6 +196,11 @@ impl App {
         };
         let mut initial = String::new();
         match p.kind {
+            Kind::LanTransfer => {
+                self.hide();
+                lan::show();
+                return;
+            }
             Kind::Picker => {
                 self.pick_color();
                 return;
@@ -230,10 +237,8 @@ impl App {
         let result = match &p.kind {
             Kind::Notes => builtins::note(&note(), &src),
             Kind::Model(prompt) => {
-                let Some(choice) =
-                    snapling::provider::Choice::read(&provider::config()).filter(|c| !c.offline())
-                else {
-                    b.plugin_result(Err("请在模型设置中选择并保存一个在线模型。".into()));
+                let Some(choice) = snapling::provider::Choice::read(&provider::config()) else {
+                    b.plugin_result(Err(provider::SETUP_TIP.into()));
                     return;
                 };
                 let message = format!(

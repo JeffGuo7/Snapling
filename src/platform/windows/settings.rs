@@ -91,7 +91,7 @@ struct Form {
     ocr: Cell<OcrMode>,
     tasks: OnceCell<Tasks>,
     probe: RefCell<Probe>,
-    installed: bool,
+    configured: bool,
     vision: Cell<bool>,
     dpi: Cell<i32>,
     font: EditorFont,
@@ -164,11 +164,10 @@ impl Form {
         InvalidateRect(h, null(), 0);
     }
     unsafe fn refresh(&self, h: HWND) {
-        let offline = self.provider() == "offline";
         let service = self.service();
         // Never carry draft keys or the edit's undo history across providers.
         self.erase_input(h);
-        if !offline && service.credential.get() == Credential::Unchecked {
+        if service.credential.get() == Credential::Unchecked {
             let worker = self.tasks.get_or_init(|| Tasks::start(h));
             service
                 .credential
@@ -182,12 +181,6 @@ impl Form {
         let model = names.get(service.model.get());
         self.update_model(h, model.map(String::as_str).unwrap_or("未找到模型"));
         EnableWindow(GetDlgItem(h, MODEL), (names.len() > 1) as _);
-        for control in [KEY, TEST] {
-            ShowWindow(
-                GetDlgItem(h, control),
-                if offline { SW_HIDE } else { SW_SHOW },
-            );
-        }
         self.show_credential(h);
     }
     unsafe fn erase_input(&self, h: HWND) {
@@ -233,7 +226,7 @@ impl Form {
         InvalidateRect(h, null(), 0);
     }
     unsafe fn start_test(&self, h: HWND) {
-        if self.provider() == "offline" || *self.probe.borrow() == Probe::Testing {
+        if *self.probe.borrow() == Probe::Testing {
             return;
         }
         if self.service().names.is_empty() {
@@ -598,7 +591,6 @@ impl Form {
         s.fill(bounds, WHITE);
         if !self.picker(h) {
             let id = self.provider();
-            let offline = id == "offline";
             s.fill(area(0, 0, SIDE, HEIGHT), SOFT);
             s.fill(rect(z(SIDE), 0, 1, bounds.bottom), HAIRLINE);
             s.icon(1, z(20), z(18), z(28));
@@ -618,53 +610,29 @@ impl Form {
                 MUTED,
                 false,
             );
-            if !offline {
-                let (text, bg, ink) = if self.vision.get() {
-                    ("支持图片", MINT, TEAL)
-                } else {
-                    ("仅文字", SOFT, MUTED)
-                };
-                let badge = area(LEFT + FIELD - 70, 68, 70, 22);
-                s.rounded(badge, z(6), bg);
-                s.label(text, badge, z(12), ink, false);
-            }
-            if offline {
-                line("离线组件", area(LEFT, 143, 150, 26), 14, DARK, true);
-                line(
-                    if self.installed {
-                        "已安装，可断网使用"
-                    } else {
-                        "未安装，请从 GitHub 下载离线组件"
-                    },
-                    area(LEFT, 172, FIELD, 38),
-                    14,
-                    MUTED,
-                    false,
-                );
+            let (text, bg, ink) = if self.vision.get() {
+                ("支持图片", MINT, TEAL)
             } else {
-                line("API 密钥", area(LEFT, 143, 90, 26), 14, DARK, true);
-                let hint = match (state.typed, state.credential) {
-                    (true, Credential::Present) => "保存后替换本机密钥",
-                    (true, _) => "尚未保存，切换服务商将清空",
-                    (_, Credential::Present) => "已保存在本机",
-                    (_, Credential::Pending) => "正在检查本机密钥…",
-                    _ => "仅保存在本机",
-                };
-                line(hint, area(LEFT + 74, 143, 228, 26), 12, MUTED, false);
-                outline(area(LEFT, 172, FIELD, 38), GetFocus() == GetDlgItem(h, KEY));
-            }
+                ("仅文字", SOFT, MUTED)
+            };
+            let badge = area(LEFT + FIELD - 70, 68, 70, 22);
+            s.rounded(badge, z(6), bg);
+            s.label(text, badge, z(12), ink, false);
+            line("API 密钥", area(LEFT, 143, 90, 26), 14, DARK, true);
+            let hint = match (state.typed, state.credential) {
+                (true, Credential::Present) => "保存后替换本机密钥",
+                (true, _) => "尚未保存，切换服务商将清空",
+                (_, Credential::Present) => "已保存在本机",
+                (_, Credential::Pending) => "正在检查本机密钥…",
+                _ => "仅保存在本机",
+            };
+            line(hint, area(LEFT + 74, 143, 228, 26), 12, MUTED, false);
+            outline(area(LEFT, 172, FIELD, 38), GetFocus() == GetDlgItem(h, KEY));
             line("截图识别", area(LEFT, 219, 100, 26), 14, DARK, true);
-            let (first, second) = if offline {
-                ("文字和截图均在本机处理。", "中英双向翻译，无需 API 密钥。")
+            let first = if state.ocr == OcrMode::Vision {
+                "文字发送原文，截图选区逐次确认后才发送。"
             } else {
-                (
-                    if state.ocr == OcrMode::Vision {
-                        "文字发送原文，截图选区逐次确认后才发送。"
-                    } else {
-                        "截图在本机识别，仅将文字发送给当前服务。"
-                    },
-                    "测试只翻译 Hello，不保存设置。在线调用可能计费。",
-                )
+                "截图在本机识别，仅将文字发送给当前服务。"
             };
             s.rounded(area(LEFT, 304, FIELD, 62), z(9), color(0xf1f8f7));
             let shield = [
@@ -700,29 +668,30 @@ impl Form {
                 false,
             );
             line(
-                second,
+                "测试只翻译 Hello，不保存设置。在线调用可能计费。",
                 area(LEFT + 42, 335, FIELD - 46, 22),
                 13,
                 MUTED,
                 false,
             );
             s.fill(rect(z(SIDE), z(408), bounds.right - z(SIDE), 1), HAIRLINE);
-            if !offline {
-                let (message, ink) = match &state.probe {
-                    Probe::Testing => ("正在请求当前模型，修改配置会停止测试。", MUTED),
-                    Probe::Passed => ("文字测试通过，尚未验证截图识别。", TEAL),
-                    Probe::Failed(error) => (error.as_str(), ERROR),
-                    Probe::Idle
-                        if id.starts_with("opencode")
-                            || id.contains("coding")
-                            || id.contains("token-plan") =>
-                    {
-                        ("请确认套餐支持当前用途。", MUTED)
-                    }
-                    Probe::Idle => ("保存后，新的翻译请求将使用此配置。", MUTED),
-                };
-                line(message, area(LEFT, 370, FIELD, 32), 13, ink, false);
-            }
+            let (message, ink) = match &state.probe {
+                Probe::Testing => ("正在请求当前模型，修改配置会停止测试。", MUTED),
+                Probe::Passed => ("文字测试通过，尚未验证截图识别。", TEAL),
+                Probe::Failed(error) => (error.as_str(), ERROR),
+                Probe::Idle
+                    if id.starts_with("opencode")
+                        || id.contains("coding")
+                        || id.contains("token-plan") =>
+                {
+                    ("请确认套餐支持当前用途。", MUTED)
+                }
+                Probe::Idle if !self.configured => {
+                    ("请先选择在线服务商，填写密钥并保存以启用翻译。", MUTED)
+                }
+                Probe::Idle => ("保存后，新的翻译请求将使用此配置。", MUTED),
+            };
+            line(message, area(LEFT, 370, FIELD, 32), 13, ink, false);
         }
         let (x, y, w) = if self.picker(h) {
             (10, 9, FIELD - 20)
@@ -814,12 +783,6 @@ impl Form {
                 let y = (height - size) / 2;
                 if let Some(icon) = brand_icon(&PROVIDERS[i].id) {
                     s.icon(icon, x, y, size);
-                } else {
-                    // Local translation has no external provider.
-                    s.rounded(rect(x, y + z(2), size, z(13)), z(3), TEAL);
-                    s.rounded(rect(x + z(2), y + z(4), size - 2 * z(2), z(9)), z(1), WHITE);
-                    s.fill(rect(x + z(9), y + z(15), z(2), z(2)), TEAL);
-                    s.rounded(rect(x + z(4), y + z(17), z(12), z(2)), z(1), TEAL);
                 }
                 z(41)
             };
@@ -1031,7 +994,7 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                 0,
                 wide("BUTTON").as_ptr(),
                 wide("测试连接").as_ptr(),
-                WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS | BS_OWNERDRAW as u32,
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPSIBLINGS | BS_OWNERDRAW as u32,
                 0,
                 0,
                 0,
@@ -1239,7 +1202,7 @@ pub unsafe fn settings(parent: HWND) {
     let form = Form {
         services,
         catalog,
-        installed: snapling::provider::offline_ready(&base()),
+        configured: old.is_some(),
         ..Default::default()
     };
     if let Some(choice) = old {
@@ -1311,8 +1274,10 @@ mod tests {
             form.show_probe(h, Probe::Passed);
             SetDlgItemTextW(h, KEY, wide("changed").as_ptr());
             assert!(*form.probe.borrow() == Probe::Idle);
-            select("offline");
-            assert!(!visible(KEY) && !visible(TEST) && !visible(CLEAR));
+            for service in PROVIDERS.iter() {
+                select(&service.id);
+                assert!(visible(KEY) && visible(TEST) && !visible(CLEAR));
+            }
             DestroyWindow(h);
         }
     }
@@ -1320,10 +1285,6 @@ mod tests {
     #[test]
     fn every_online_provider_has_a_loadable_logo() {
         for service in PROVIDERS.iter() {
-            if service.id == "offline" {
-                assert_eq!(brand_icon(&service.id), None);
-                continue;
-            }
             let id = brand_icon(&service.id).unwrap();
             for size in [20, 25, 30, 35, 40, 45, 50, 55, 60] {
                 unsafe {

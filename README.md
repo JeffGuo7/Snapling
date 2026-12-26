@@ -9,24 +9,20 @@
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">下载 Windows x64 安装程序</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Offline-x64.exe">可选离线组件</a>
   · <a href="https://github.com/JeffGuo7/Snapling/releases">更新记录</a>
 </p>
 
 <p align="center"><img src="previews/screenshot-translation.png" width="608" alt="原位翻译示例，标题和正文保留各自位置、颜色和背景，底部可对照原图或复制译图"></p>
 
-轻划是用 Rust 编写的桌面中英翻译和截图工具。**截图装好就能用**。翻译可以接入自己的模型服务，也可以加装离线组件，断网使用。当前提供 Windows x64 安装包，macOS 和 Linux 的[实验性入口](docs/跨平台架构.md)需要从源码构建。
+轻划是用 Rust 编写的桌面中英翻译和截图工具。**截图装好就能用**。翻译通过内置 Pi 调用你选择的在线模型。网络不可用时仍可截图、在本机提取文字和运行本地工具。当前提供 Windows x64 安装包，macOS 和 Linux 的[实验性入口](docs/跨平台架构.md)需要从源码构建。
 
 ## 第一次使用
 
 1. 运行 [Snapling-Setup-x64.exe](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe)，完成后勾选「立即启动轻划」。主程序自带 Pi 模型调用模块和运行环境，无需另装 Pi、Node.js 或 Python。
-2. 按 **Alt + Q** 打开工具搜索，点击「模型设置」，按下表选择一种翻译方式。
+2. 按 **Alt + Q** 打开工具搜索，点击「模型设置」，选择服务商和模型，填入对应的 API 密钥并保存。
 3. 选中一句英文或中文，按一下鼠标中键。双击译文即可复制，点击窗口外部收起。
 
-| 翻译方式 | 如何设置 | 数据发送到哪里 |
-| --- | --- | --- |
-| 在线模型 | 选择服务商和模型，输入对应的 API 密钥并保存 | 原文发给所选服务，费用和权限取决于账号 |
-| 本地离线 | 安装主程序后先退出轻划，运行[离线组件](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Offline-x64.exe)。重启轻划，选择「本地离线」并保存 | 中英互译和英汉词典在本机运行，无需密钥 |
+主动翻译的原文会发给所选服务，费用和权限取决于账号。旧版本曾选本地翻译的用户，需要手动配置并保存在线服务。轻划不会自动切换服务商。
 
 内置 23 个在线入口，包括 DeepSeek、OpenCode Go、OpenAI、Gemini、Claude、Kimi、MiniMax 和 OpenRouter。可按中英文名称搜索，各入口分别保存密钥和模型选择。查看[服务商与套餐说明](docs/模型接入.md)。
 
@@ -51,6 +47,10 @@
 
 <p align="center"><img src="previews/launcher.png" width="516" alt="中键工具搜索面板"></p>
 <p align="center"><img src="previews/translation-card.png" width="388" alt="中键划词翻译小窗"></p>
+
+## 插件目录
+
+从[轻划插件仓库](https://github.com/JeffGuo7/Snapling-Plugins)下载工具，或用[制作 Skill](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/skills/snapling-plugin)开发插件。支持局域网传文件的 Windows 开发版可在导入后搜索 `lan`，打开独立小窗。公开版 0.8.0 尚不支持这项能力。
 
 ## Windows 0.8.0 新功能
 
@@ -89,12 +89,11 @@
 - **划词读不到怎么办？** 优先使用 Windows 辅助功能。部分浏览器下会临时模拟 `Ctrl + C` 并尝试恢复原文字剪贴板，剪贴板历史仍可能保留内容。可改用 `Alt + Q` 粘贴翻译。处理敏感内容前请检查翻译方式和剪贴板设置。
 - **中键与其他软件冲突？** 按住 `Alt` 再按中键可临时跳过轻划。若只需划词翻译，在托盘菜单关闭未划词时的中键面板。中键开关重启后仍会保留。
 - **如何自启或完全退出？** 默认不开机自启。工具搜索和托盘菜单均可切换当前用户的登录启动项。点「×」只收起窗口，点「退出」或托盘菜单的「退出轻划」才结束进程。
-- **离线模型占内存？** 默认闲置 45 秒后释放模型。托盘菜单的「离线省内存模式」会在翻译后立即释放，下次翻译整句时重新加载。
 
 <details>
 <summary>安装位置、升级、卸载和文件校验</summary>
 
-按当前用户安装到 `%LOCALAPPDATA%\Programs\Snapling`，创建桌面和开始菜单快捷方式。升级前请保存设置。由 0.3 版升级时会移除旧版自带的模型和词典，继续离线使用需加装离线组件。卸载时在 Windows「已安装的应用」中搜索「轻划」。
+按当前用户安装到 `%LOCALAPPDATA%\Programs\Snapling`，创建桌面和开始菜单快捷方式。升级前请保存设置。卸载时在 Windows「已安装的应用」中搜索「轻划」。
 
 安装包暂未数字签名。在下载目录运行以下命令，与[发布页](https://github.com/JeffGuo7/Snapling/releases/latest)中的 SHA-256 对照。
 
@@ -111,4 +110,4 @@ Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256
 
 ## 许可证
 
-轻划自有代码采用 [MIT 许可证](LICENSE)。第三方软件、离线模型、词典数据和服务商图标沿用各自的许可。详见[第三方来源与许可](portable/来源与许可.txt)、[Pi 许可](kernel/licenses/pi.txt)和 [Node.js 许可](kernel/licenses/node.txt)。服务商商标归各自所有者所有。
+轻划自有代码采用 [MIT 许可证](LICENSE)。第三方软件和服务商图标沿用各自的许可。详见[第三方来源与许可](portable/来源与许可.txt)、[Pi 许可](kernel/licenses/pi.txt)和 [Node.js 许可](kernel/licenses/node.txt)。服务商商标归各自所有者所有。

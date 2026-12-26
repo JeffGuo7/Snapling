@@ -1,7 +1,6 @@
 [
   {"id":"deepseek", "name":"DeepSeek", "alias":"深度求索", "first":"deepseek-flash"},
   {"id":"opencode-go", "name":"OpenCode Go", "first":"deepseek-v4.1-flash"},
-  {"id":"offline", "name":"本地离线", "alias":"OPUS-MT"},
   {"id":"openai", "name":"OpenAI", "alias":"ChatGPT", "first":"gpt-4.1-mini"},
   {"id":"google", "name":"Google Gemini", "alias":"谷歌", "first":"gemini-flash-latest"},
   {"id":"anthropic", "name":"Anthropic Claude", "first":"claude-haiku-4-5"},

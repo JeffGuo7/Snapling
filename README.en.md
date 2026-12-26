@@ -9,24 +9,20 @@
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">Download for Windows x64</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Offline-x64.exe">Optional offline add-on</a>
   · <a href="https://github.com/JeffGuo7/Snapling/releases">Release notes</a>
 </p>
 
 <p align="center"><img src="previews/screenshot-translation.png" width="608" alt="A meeting reminder translated in place, preserving the dark header, colored text and divider"></p>
 
-Snapling is a Rust desktop app for Chinese–English translation and screenshots. **Screen capture works immediately.** For translation, connect your own model provider or install the offline add-on. The Windows interface is in Chinese. This guide includes the labels to look for. Experimental macOS and Linux versions [build from source](CONTRIBUTING.md#english).
+Snapling is a Rust desktop app for Chinese–English translation and screenshots. **Screen capture works immediately.** For translation, connect an online provider through the built-in Pi client. Screen capture, local OCR and local tools also work without internet access. The Windows interface is in Chinese. This guide includes the labels to look for. Experimental macOS and Linux versions [build from source](CONTRIBUTING.md#english).
 
 ## Get started
 
 1. Run [Snapling-Setup-x64.exe](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) and leave **立即启动轻划** (launch Snapling) checked. The installer includes the Pi model client and runtime. No separate Pi, Node.js or Python installation is needed.
-2. Press **Alt + Q** and open **模型设置** (model settings). Choose a translation mode below.
+2. Press **Alt + Q** and open **模型设置** (model settings). Choose a provider and model, enter its API key and click **保存** (save).
 3. Select an English or Chinese sentence and click the mouse wheel. Double-click the translation to copy it, or click outside to dismiss it.
 
-| Mode | Setup | Where your data goes |
-| --- | --- | --- |
-| Online | Choose a provider and model, enter its API key and click **保存** (save) | The selected provider receives the source text. Access and charges depend on your account. |
-| Offline | Install the main app, exit Snapling, then run the [offline add-on](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Offline-x64.exe). Restart Snapling, select **本地离线** (local offline) and save. | Both translation directions and the English–Chinese dictionary run locally without an API key. |
+The selected provider receives the text you choose to translate. Access and fees depend on your account. If you previously selected a local translation engine, select and save an online provider before translating. Snapling never chooses one automatically.
 
 The [catalog](kernel/providers.json) includes 23 online entries, including DeepSeek, OpenCode Go, OpenAI, Gemini, Claude, Kimi, MiniMax and OpenRouter. You can search providers in English or Chinese. Each entry remembers its own key and model. Some providers have separate regional endpoints and plans.
 
@@ -51,6 +47,10 @@ The [catalog](kernel/providers.json) includes 23 online entries, including DeepS
 
 <p align="center"><img src="previews/launcher.png" width="516" alt="Snapling launcher with translation and screenshot tools"></p>
 <p align="center"><img src="previews/translation-card.png" width="388" alt="Translation card for selected text"></p>
+
+## Plugins
+
+Download tools from the [plugin repository](https://github.com/JeffGuo7/Snapling-Plugins) or build your own with the [authoring skill](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/skills/snapling-plugin). Windows development builds with LAN transfer support can open a native sharing window by searching for `lan` after importing that plugin. The public 0.8.0 build lacks this capability.
 
 ## What’s new in Windows 0.8.0
 
@@ -89,12 +89,11 @@ By default, Windows recognizes text locally. Snapling can fall back to an instal
 - **Selection unavailable?** Snapling uses Windows accessibility APIs first. In some browsers it may briefly simulate `Ctrl + C` and try to restore the previous clipboard text. Clipboard history may retain the selection. You can also paste into `Alt + Q`. Check your translation mode and clipboard settings before handling sensitive text.
 - **Middle-click conflicts?** Hold `Alt` to bypass Snapling for one click. For selection translation only, turn off the middle-click launcher in the tray menu. Middle-click preferences persist across restarts.
 - **Start at login or quit?** **开机自启** is off by default. Toggle it in the launcher or tray menu for the current user. The × hides the window. Use **退出** in the launcher or **退出轻划** in the tray menu to quit.
-- **Offline memory use?** Models unload after 45 seconds of inactivity. Enable **离线省内存模式** in the tray menu to release them after each translation. The next sentence reloads the model.
 
 <details>
 <summary>Installation, upgrades, removal and checksums</summary>
 
-The installer creates desktop and Start menu shortcuts and installs under `%LOCALAPPDATA%\Programs\Snapling`. Save your settings before upgrading. Upgrading from 0.3 removes the old bundled models and dictionary. Install the add-on to continue using offline translation. To uninstall, search for **轻划** in Windows Installed apps.
+The installer creates desktop and Start menu shortcuts and installs under `%LOCALAPPDATA%\Programs\Snapling`. Save your settings before upgrading. To uninstall, search for **轻划** in Windows Installed apps.
 
 The installers are unsigned. Run this in your download folder and compare the SHA-256 digest with the [release notes](https://github.com/JeffGuo7/Snapling/releases/latest).
 
@@ -111,4 +110,4 @@ Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256
 
 ## License
 
-Snapling's own code is licensed under the [MIT License](LICENSE). Third-party software, offline models, dictionary data and provider logos retain their respective terms. See [third-party notices](portable/来源与许可.txt), the [Pi license](kernel/licenses/pi.txt) and the [Node.js license](kernel/licenses/node.txt). Provider trademarks belong to their owners.
+Snapling's own code is licensed under the [MIT License](LICENSE). Third-party software and provider logos retain their respective terms. See [third-party notices](portable/来源与许可.txt), the [Pi license](kernel/licenses/pi.txt) and the [Node.js license](kernel/licenses/node.txt). Provider trademarks belong to their owners.

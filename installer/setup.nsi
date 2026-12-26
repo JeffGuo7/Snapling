@@ -28,13 +28,13 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 !define MUI_ICON "..\assets\snapling.ico"
 !define MUI_UNICON "..\assets\snapling.ico"
 !define MUI_WELCOMEPAGE_TITLE "安装轻划"
-!define MUI_WELCOMEPAGE_TEXT "划词翻译，随手截图。$\r$\n$\r$\n内置 Pi 翻译内核。在线翻译需在轻划中配置自己的服务商密钥，所选文字会发送给该服务。截图无需联网。$\r$\n$\r$\n本安装包不含离线模型，升级会移除 0.3 版自带的模型和词典。离线用户可另装离线组件。$\r$\n$\r$\n程序将安装到当前用户目录，并创建桌面和开始菜单快捷方式。更新时会先退出正在运行的轻划。"
+!define MUI_WELCOMEPAGE_TEXT "划词翻译，随手截图。$\r$\n$\r$\n翻译通过内置 Pi 连接在线模型。请自行配置服务商和密钥。翻译原文将发送给所选服务，可能产生费用。截图和本机文字识别无需联网。$\r$\n$\r$\n升级保留旧版模型文件，本版不再加载它们。原先使用本地翻译的用户需在模型设置中重新选择服务。$\r$\n$\r$\n程序将安装到当前用户目录，并创建桌面和开始菜单快捷方式。更新时会先退出正在运行的轻划。"
 !define MUI_WELCOMEPAGE_BGCOLOR "FFFFFF"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW welcome
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "轻划已安装"
-!define MUI_FINISHPAGE_TEXT "按 Alt + Q，点「模型设置」选择服务并填入密钥。也可以另装离线组件。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选，按 T 翻译截图。$\r$\n$\r$\n点工具搜索右下角的「退出」即可退出轻划。"
+!define MUI_FINISHPAGE_TEXT "按 Alt + Q，点「模型设置」选择在线服务和模型，填入密钥并保存。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选，按 T 翻译截图。$\r$\n只需识别文字时，搜「提取文字」在本机处理。$\r$\n$\r$\n点工具搜索右下角的「退出」即可退出轻划。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\snapling.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "立即启动轻划"
 !insertmacro MUI_PAGE_FINISH
@@ -98,7 +98,8 @@ Section "轻划"
   ReadRegStr $1 HKCU "${KEY}" "DisplayVersion"
   StrCpy $0 $1 4
   ${If} $0 == "0.3."
-    !include "..\target\offline-cleanup.nsh"
+    ; Preserve files on upgrade and remember their ownership for uninstall.
+    WriteRegDWORD HKCU "${KEY}" "LegacyBundled" 1
   ${EndIf}
   WriteRegStr HKCU "${KEY}" "DisplayName" "${PRODUCT}"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
@@ -121,6 +122,7 @@ Section "Uninstall"
   Delete "$DESKTOP\轻划.lnk"
   Delete "$SMPROGRAMS\轻划.lnk"
   !include "..\target\uninstaller-files.nsh"
+  !include "uninstall-legacy.nsh"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Snapling"
   ReadRegStr $1 HKCU "Software\Classes\.snapling" ""
   ${If} $1 == "Snapling.Plugin"

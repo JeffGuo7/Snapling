@@ -3,6 +3,8 @@ mod bar;
 mod compat;
 mod draw;
 mod input;
+mod lan;
+mod lan_files;
 mod ocr;
 mod panel;
 mod pick;
@@ -170,7 +172,7 @@ unsafe fn tray(h: HWND, op: u32, icon: HICON) -> bool {
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(op, &n) != 0
 }
-unsafe fn menu(h: HWND, bindings: &wake::Bindings, low_memory: bool) -> i32 {
+unsafe fn menu(h: HWND, bindings: &wake::Bindings) -> i32 {
     let m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, 8, wide(&bindings.label(0)).as_ptr());
     let check = if ENABLED.load(Ordering::Relaxed) {
@@ -204,12 +206,6 @@ unsafe fn menu(h: HWND, bindings: &wake::Bindings, low_memory: bool) -> i32 {
         wide("开机自启").as_ptr(),
     );
     AppendMenuW(m, MF_STRING, 10, wide("模型与密钥…").as_ptr());
-    AppendMenuW(
-        m,
-        MF_STRING | if low_memory { MF_CHECKED } else { 0 },
-        9,
-        wide("离线省内存模式（译完即释放）").as_ptr(),
-    );
     AppendMenuW(m, MF_STRING, 2, wide(&bindings.label(1)).as_ptr());
     AppendMenuW(m, MF_STRING, 3, wide("翻译剪贴板").as_ptr());
     AppendMenuW(m, MF_STRING, 4, wide(&bindings.label(2)).as_ptr());
@@ -271,7 +267,6 @@ struct App {
     shot: Option<Shot>,
     translator: OnceCell<worker::Worker>,
     bindings: wake::Bindings,
-    low_memory: bool,
 }
 impl App {
     unsafe fn queue(&mut self, job: Job) {
@@ -281,7 +276,7 @@ impl App {
             SetTimer(self.host, pending.spinner(), 110, None);
         }
         // OCR and translation have their own cancellable deadlines. The UI
-        // watchdog allows both stages to finish, including the local fallback.
+        // watchdog allows both stages to finish, including fallback OCR.
         let timeout = match job.input {
             Source::Screenshot(..) | Source::ConfirmedImage(..) => 85000,
             _ => 50000,
@@ -289,7 +284,7 @@ impl App {
         SetTimer(self.host, pending.deadline(), timeout, None);
         let worker = self
             .translator
-            .get_or_init(|| worker::start(self.host as usize, self.low_memory));
+            .get_or_init(|| worker::start(self.host as usize));
         worker.submit(job);
     }
     unsafe fn clear_timers(&mut self) {
@@ -443,9 +438,7 @@ impl App {
             self.paint();
             return;
         }
-        c.title = if r.dict {
-            "英汉词典"
-        } else if engine::direction(&r.src) == "zh-en" {
+        c.title = if engine::direction(&r.src) == "zh-en" {
             "中文 → 英语"
         } else {
             "英语 → 中文"
@@ -912,7 +905,6 @@ unsafe fn run() {
         card: None,
         shot: None,
         translator: OnceCell::new(),
-        low_memory: false,
         bindings,
     };
     if !diag && !std::env::args().any(|v| v == "--background") {
@@ -1031,7 +1023,7 @@ unsafe fn run() {
                     GetForegroundWindow()
                 };
                 app.hide();
-                let cmd = menu(host, &app.bindings, app.low_memory);
+                let cmd = menu(host, &app.bindings);
                 if !fg.is_null() && fg != popup && fg != overlay && fg != launch {
                     SetForegroundWindow(fg);
                 }
@@ -1046,12 +1038,6 @@ unsafe fn run() {
                     11 => {
                         if let Err(e) = startup::toggle() {
                             notice(e)
-                        }
-                    }
-                    9 => {
-                        app.low_memory = !app.low_memory;
-                        if let Some(worker) = app.translator.get() {
-                            worker.reset(app.low_memory);
                         }
                     }
                     1 | 7 => app.bindings.toggle(cmd == 7),
@@ -1143,9 +1129,8 @@ unsafe fn run() {
                 if let Some(r) = app.translator.get().and_then(worker::Worker::take_result) {
                     if diag {
                         println!(
-                            "ready selection={} dictionary={} translated={}",
+                            "ready selection={} translated={}",
                             !r.reply.src.is_empty(),
-                            r.reply.dict,
                             r.reply.result.is_ok()
                         );
                     }

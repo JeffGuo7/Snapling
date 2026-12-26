@@ -1,4 +1,4 @@
-"""Check both repository landing pages and desktop version stamps offline."""
+"""Check the repository landing pages and desktop version stamps."""
 import re
 import tomllib
 from pathlib import Path
@@ -20,7 +20,6 @@ def check_page(name, alternate):
         alternate,
         "LICENSE",
         "https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe",
-        "https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Offline-x64.exe",
         "previews/screenshot-translation.png",
     }
     for link in sorted(required - targets):
@@ -43,11 +42,6 @@ stamps = {
     "assets/provider.rc": [f"{key} {numeric}" for key in ("FILEVERSION", "PRODUCTVERSION")]
     + [f'"{key}", "{version}"' for key in ("FileVersion", "ProductVersion")],
     "installer/setup.nsi": [f'!define VERSION "{version}"'],
-    "installer/offline.nsi": [
-        f'VIProductVersion "{version}.0"',
-        f'"ProductVersion" "{version}"',
-        f'"FileVersion" "{version}"',
-    ],
     "kernel/translate.mjs": [f"'Snapling/{version}'"],
     "portable/使用说明.txt": [f"轻划  {version}  |"],
 }

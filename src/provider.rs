@@ -1,4 +1,4 @@
-use crate::{engine, translation::process::JsonProcess};
+use crate::{engine, translation::process::run_pi};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -35,21 +35,7 @@ pub static PROVIDERS: std::sync::LazyLock<Vec<Provider>> = std::sync::LazyLock::
 });
 pub const KEY_ERROR: &str = "请在「模型设置」中填写此服务的 API 密钥。";
 pub const KERNEL_ERROR: &str = "无法启动内置 Pi，请重新安装轻划。";
-pub fn offline_ready(b: &Path) -> bool {
-    b.join(engine::RUNTIME).is_file()
-        && ["en-zh", "zh-en"].iter().all(|pair| {
-            let dir = b.join("models").join(pair);
-            [
-                "shared.bin",
-                "encoder_model_quantized.onnx",
-                "decoder_model_merged_quantized.onnx",
-                "source.spm",
-                "vocab.json",
-            ]
-            .iter()
-            .all(|f| dir.join(f).is_file())
-        })
-}
+const SETUP_ERROR: &str = "请在「模型设置」选择可用的在线模型。";
 
 #[derive(Default, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OcrMode {
@@ -103,6 +89,9 @@ impl Choice {
             .unwrap_or_default()
     }
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if !self.configured() {
+            return Err(std::io::Error::new(ErrorKind::InvalidInput, SETUP_ERROR));
+        }
         let mut names = Self::preferences(path);
         names.insert(self.provider.clone(), self.model.clone());
         let document = json!({"provider":self.provider,"model":self.model,"ocr":self.ocr.id(),"lastModels":names});
@@ -110,22 +99,23 @@ impl Choice {
     }
     fn parse(data: &[u8]) -> Option<Self> {
         let v: Value = serde_json::from_slice(data).ok()?;
-        let provider = v["provider"].as_str()?;
-        let model = v["model"].as_str()?;
-        PROVIDERS.iter().any(|p| p.id == provider).then(|| Self {
-            provider: provider.into(),
-            model: model.into(),
+        // Previous selections may reference removed providers. Remembered
+        // models are suggestions for the picker, never an automatic fallback.
+        let choice = Self {
+            provider: v["provider"].as_str()?.into(),
+            model: v["model"].as_str()?.into(),
             ocr: OcrMode::ALL
                 .into_iter()
                 .find(|m| Some(m.id()) == v["ocr"].as_str())
                 .unwrap_or_default(),
-        })
+        };
+        choice.configured().then_some(choice)
+    }
+    pub(crate) fn configured(&self) -> bool {
+        !self.model.trim().is_empty() && PROVIDERS.iter().any(|p| p.id == self.provider)
     }
     pub fn supports_image(&self, base: &Path) -> bool {
-        !self.offline() && ModelCatalog::load(base).supports_image(&self.provider, &self.model)
-    }
-    pub fn offline(&self) -> bool {
-        self.provider == "offline"
+        self.configured() && ModelCatalog::load(base).supports_image(&self.provider, &self.model)
     }
 }
 
@@ -146,19 +136,18 @@ impl ModelCatalog {
     }
 
     pub fn models(&self, provider: &str) -> Vec<String> {
-        if provider == "offline" {
-            vec!["OPUS-MT  ·  中英双向".into()]
-        } else {
-            self.0[provider]
-                .as_array()
-                .and_then(|names| {
-                    names
-                        .iter()
-                        .map(|name| name.as_str().map(str::to_owned))
-                        .collect()
-                })
-                .unwrap_or_default()
+        if !PROVIDERS.iter().any(|p| p.id == provider) {
+            return Vec::new();
         }
+        self.0[provider]
+            .as_array()
+            .and_then(|names| {
+                names
+                    .iter()
+                    .map(|name| name.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -209,6 +198,9 @@ pub fn translate(
     if stale() {
         return Err("已取消".into());
     }
+    if !choice.configured() {
+        return Err(SETUP_ERROR.into());
+    }
     let folder = base.join("kernel");
     let mut request = json!({"provider":choice.provider,"model":choice.model,"key":secret,"text":text,
         "target":if engine::direction(text)=="zh-en"{"English"}else{"Chinese"}});
@@ -236,11 +228,8 @@ pub fn plugin(
             "请检查插件指令和输入文字。指令限 2048 字，输入限 4096 字，请移除控制字符。".into(),
         );
     }
-    if choice.offline()
-        || !PROVIDERS.iter().any(|p| p.id == choice.provider)
-        || !models(base, &choice.provider).contains(&choice.model)
-    {
-        return Err("请在「模型设置」选择可用的在线模型。".into());
+    if !choice.configured() || !models(base, &choice.provider).contains(&choice.model) {
+        return Err(SETUP_ERROR.into());
     }
     if secret.is_empty() || secret.len() > 4096 || !secret.bytes().all(|b| b.is_ascii_graphic()) {
         return Err(KEY_ERROR.into());
@@ -332,10 +321,8 @@ fn invoke(
     drop(request);
     // Pi itself allows 28 seconds for the provider. Account for startup and pipe I/O.
     let deadline = Instant::now() + Duration::from_secs(31);
-    let mut pi = JsonProcess::start(&mut command).map_err(|_| KERNEL_ERROR)?;
-    let answer = pi
-        .exchange(header, bytes, deadline, &stale)
-        .map_err(|e| match e.kind() {
+    let answer =
+        run_pi(&mut command, header, bytes, deadline, &stale).map_err(|e| match e.kind() {
             ErrorKind::TimedOut if plugin => "插件请求超时，请重试。",
             ErrorKind::TimedOut => "翻译请求超时，请重试。",
             ErrorKind::Interrupted => "已取消",
@@ -486,10 +473,40 @@ mod tests {
     }
 
     #[test]
-    fn existing_config_and_errors() {
-        let old = Choice::parse(br#"{"provider":"offline","model":"OPUS-MT"}"#).unwrap();
-        assert!(old.offline());
-        assert_eq!(old.ocr, OcrMode::Auto);
+    fn retired_provider_does_not_promote_a_remembered_online_model() {
+        let path = std::env::current_exe()
+            .unwrap()
+            .with_file_name(format!("snapling-legacy-{}.json", std::process::id()));
+        let document = br#"{"provider":"offline","model":"OPUS-MT","ocr":"vision","lastModels":{"deepseek":"my-choice","offline":"OPUS-MT"}}"#;
+        fs::write(&path, document).unwrap();
+        assert!(Choice::read(&path).is_none());
+        assert_eq!(
+            Choice::preferences(&path),
+            BTreeMap::from([("deepseek".into(), "my-choice".into())])
+        );
+        assert_eq!(fs::read(&path).unwrap(), document);
+        let old = Choice {
+            provider: "offline".into(),
+            model: "OPUS-MT".into(),
+            ocr: OcrMode::Vision,
+        };
+        assert!(old.save(&path).is_err());
+        assert_eq!(
+            translate(
+                Path::new("."),
+                &old,
+                "dummy".into(),
+                "sample",
+                false,
+                || false
+            )
+            .unwrap_err(),
+            SETUP_ERROR
+        );
+        assert!(Choice::parse(br#"{"provider":"deepseek","model":"  "}"#).is_none());
+        assert!(Choice::parse(br#"{"lastModels":{"deepseek":"my-choice"}}"#).is_none());
+        fs::remove_file(&path).unwrap();
+        assert!(Choice::read(&path).is_none());
         assert!(
             vision(
                 Path::new("."),
@@ -504,6 +521,12 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn existing_config_and_errors() {
+        let old = Choice::parse(br#"{"provider":"deepseek","model":"demo"}"#).unwrap();
+        assert_eq!(old.ocr, OcrMode::Auto);
         assert!(parse_vision("not JSON").is_err());
         assert_eq!(
             parse_vision(r#"{"source":"File","translation":"文件"}"#).unwrap(),

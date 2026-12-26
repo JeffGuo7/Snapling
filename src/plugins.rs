@@ -14,7 +14,7 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 const LIMIT: u64 = 32 * 1024;
 const MAX_CUSTOM: usize = 64;
-const ICONS: [&str; 10] = [
+const ICONS: [&str; 11] = [
     "calculator",
     "units",
     "notes",
@@ -25,6 +25,7 @@ const ICONS: [&str; 10] = [
     "code",
     "spark",
     "link",
+    "transfer",
 ];
 const RESERVED: &[&str] = &[
     "插件",
@@ -62,6 +63,7 @@ pub enum Kind {
     Picker,
     Local(Vec<pipeline::Step>),
     Model(String),
+    LanTransfer,
 }
 
 #[derive(Clone, Debug)]
@@ -84,6 +86,7 @@ impl Plugin {
     pub fn permission(&self) -> &'static str {
         match self.kind {
             Kind::Model(_) => "在线模型 · 每次确认",
+            Kind::LanTransfer => "局域网传文件 · 手动开启共享",
             Kind::Local(_) => "本地文本处理",
             _ => "系统插件",
         }
@@ -149,6 +152,7 @@ impl Plugin {
                 "icon",
                 "prompt",
                 "steps",
+                "capability",
                 "example",
             ],
         )?;
@@ -191,8 +195,8 @@ impl Plugin {
             .iter()
             .position(|k| raw["icon"] == *k)
             .ok_or("请选择轻划内置图标。")?;
-        let kind = match (raw.get("steps"), raw.get("prompt")) {
-            (Some(list), None) => {
+        let kind = match (raw.get("steps"), raw.get("prompt"), raw.get("capability")) {
+            (Some(list), None, None) => {
                 let steps = list
                     .as_array()
                     .filter(|a| (1..=16).contains(&a.len()))
@@ -204,14 +208,20 @@ impl Plugin {
                         .collect::<Result<_>>()?,
                 )
             }
-            (None, Some(_)) => {
+            (None, Some(_), None) => {
                 let prompt = string(&raw, "prompt", 1, 2048)?;
                 if prompt.trim().is_empty() || raw.get("example").is_some() {
                     return Err("模型指令不能为空，且不能带本地测试。".into());
                 }
                 Kind::Model(prompt)
             }
-            _ => return Err("请在 steps 和 prompt 中选择一种插件模式。".into()),
+            (None, None, Some(capability)) => {
+                if capability != "lan-transfer" || raw.get("example").is_some() {
+                    return Err("仅支持 lan-transfer 宿主能力，且不能带本地测试。".into());
+                }
+                Kind::LanTransfer
+            }
+            _ => return Err("请在 steps、prompt 和 capability 中选择一种插件模式。".into()),
         };
         let mut entry = Self {
             id,

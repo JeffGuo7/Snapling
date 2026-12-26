@@ -8,12 +8,6 @@ mod platform;
 mod platform;
 
 fn main() {
-    if std::env::args_os().nth(1).is_some_and(|a| a == "--model") {
-        if snapling::translation::model_process().is_err() {
-            std::process::exit(1);
-        }
-        return;
-    }
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     platform::main();
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]

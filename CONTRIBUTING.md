@@ -10,14 +10,14 @@
 
 ### 日常验证
 
-在仓库根目录执行下方命令。无需 API 密钥、离线模型或安装程序。文档检查需要 Python 3.11 或更高版本，macOS 和 Linux 可将 `python` 替换为 `python3`。
+在仓库根目录执行下方命令。无需 API 密钥或安装程序。文档检查需要 Python 3.11 或更高版本，macOS 和 Linux 可将 `python` 替换为 `python3`。
 
 ```sh
 python .github/check-repository.py
 cargo fmt --all --check
 cargo clippy --locked --release --all-targets -- -D warnings
 cargo build --release --locked
-cargo test --locked --release -- --skip engine::tests::offline
+cargo test --locked --release
 npm --prefix kernel ci --ignore-scripts
 npm --prefix kernel test
 ```
@@ -43,22 +43,11 @@ Copy-Item target\pi\* target\release\kernel
 - 修改用户可见的行为时，同步更新 [中文](README.md) 和 [英文](README.en.md) 说明。请说明复现步骤、系统、缩放和验证结果，移除密钥、个人截图和配置。
 
 <details>
-<summary>Windows 安装包与离线模型测试</summary>
+<summary>Windows 安装包和截图测试</summary>
 
-需要 NSIS 3 Unicode。主程序安装包使用 `./installer/build.ps1`。离线组件另需 Visual C++ x64 可再发行文件、Python 3、requests、onnx 1.24.0 和 Windows x64 CPU 版 onnxruntime 1.31.1。下方命令会下载离线数据。
+在安装了 NSIS 3 Unicode 的环境中运行 `./installer/build.ps1`。可用 `-MakeNSIS` 指定 makensis.exe。主程序、Pi 和局域网传输模块随同一个安装包装入 `dist/`。
 
-```powershell
-python fetch_models.py
-python dictionary.py
-$ort = python -c "import onnxruntime,pathlib;print(pathlib.Path(onnxruntime.__file__).parent)"
-Copy-Item "$ort\capi\onnxruntime.dll","$ort\capi\onnxruntime_providers_shared.dll" portable
-cargo test --release --locked
-./installer/build.ps1 -Offline
-```
-
-可用 `-MakeNSIS` 指定 makensis.exe，`-CRT` 指定 Microsoft.VC143.CRT 目录。产物在 `dist/`。离线构建会合并重复的词向量并验证原始权重。更换运行库时须同步更新许可文件。
-
-Windows 中文 OCR 和本地模型准备好后，运行 `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1` 验证双向截图翻译。运行 `cargo test --release --locked render_bench -- --ignored --nocapture --test-threads=1` 测面板与模拟 4K 框选绘制，不含输入延迟、合成和推理。
+在有 Windows 中英文 OCR 的机器上运行 `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`。使用固定中英文本校验识别和排版，不会调用实际服务商。运行 `cargo test --release --locked render_bench -- --ignored --nocapture --test-threads=1` 测面板与模拟 4K 框选绘制。
 
 </details>
 
@@ -66,14 +55,14 @@ Windows 中文 OCR 和本地模型准备好后，运行 `cargo test --release --
 
 ### Set up and test
 
-Install stable Rust with rustfmt and Clippy, Node.js 24, npm and Python 3.11+ for documentation checks. On Windows x64, use the MSVC toolchain, Visual Studio C++ Build Tools, Windows SDK and PowerShell 7. Run these from the repository root. No API keys or offline weights are required.
+Install stable Rust with rustfmt and Clippy, Node.js 24, npm and Python 3.11+ for documentation checks. On Windows x64, use the MSVC toolchain, Visual Studio C++ Build Tools, Windows SDK and PowerShell 7. Run these from the repository root. No API keys are required.
 
 ```sh
 python3 .github/check-repository.py
 cargo fmt --all --check
 cargo clippy --locked --release --all-targets -- -D warnings
 cargo build --release --locked
-cargo test --locked --release -- --skip engine::tests::offline
+cargo test --locked --release
 npm --prefix kernel ci --ignore-scripts
 npm --prefix kernel test
 ```
@@ -111,10 +100,10 @@ target/release/snapling --capture
 - Keep the [Chinese](README.md) and [English](README.en.md) guides in sync. Describe the issue, expected behavior, platform, display scaling and test results. Remove credentials, personal screenshots and local configuration.
 
 <details>
-<summary>Windows installers and offline testing</summary>
+<summary>Windows installer and screenshot checks</summary>
 
-Use NSIS 3 Unicode and run `./installer/build.ps1` to build the main installer. The optional offline component requires the x64 Visual C++ redistributable files, Python 3, requests, onnx 1.24.0 and the Windows x64 CPU build of onnxruntime 1.31.1. Use the offline PowerShell block in the Chinese section to fetch the models, build the dictionary, copy both runtime DLLs, test and build the add-on. The build verifies that sharing identical embedding tables preserves the original weights.
+Run `./installer/build.ps1` with NSIS 3 Unicode. Use `-MakeNSIS` for a custom makensis.exe path. The installer in `dist/` contains Snapling, Pi and the local transfer helper.
 
-Use `-MakeNSIS` for a custom makensis.exe path and `-CRT` for the Microsoft.VC143.CRT directory. Outputs go into `dist/`. With the offline models and Windows Chinese OCR installed, run `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1` to test screenshot translation in both directions.
+With Windows OCR installed for English and Chinese, run `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`. These checks use fixed text for rendering and never invoke an online provider.
 
 </details>

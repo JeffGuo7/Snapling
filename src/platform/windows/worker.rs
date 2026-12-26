@@ -3,7 +3,7 @@
 use super::selection::{Miss, Selection};
 use super::{GEN, READY, ocr, picture, provider};
 use snapling::provider::Choice;
-use snapling::translation::{Context, Reply, Translator};
+use snapling::translation::{self, Context, Reply};
 use std::{
     sync::{Arc, Mutex, atomic::Ordering, mpsc::*},
     time::Duration,
@@ -40,8 +40,7 @@ pub struct Completion {
 struct Slots {
     pending: Option<Job>,
     ready: Option<Completion>,
-    release: bool,
-    low_memory: bool,
+    release_selection: bool,
 }
 pub struct Worker {
     slots: Arc<Mutex<Slots>>,
@@ -84,11 +83,8 @@ impl Worker {
     }
     // Release cached resources on their own thread. Reopening settings
     // repeatedly must not leave additional workers blocked inside UIA.
-    pub fn reset(&self, low_memory: bool) {
-        let mut slots = self.slots.lock().unwrap();
-        slots.release = true;
-        slots.low_memory = low_memory;
-        drop(slots);
+    pub fn reset_selection(&self) {
+        self.slots.lock().unwrap().release_selection = true;
         let _ = self.wake.try_send(());
     }
     pub fn take_result(&self) -> Option<Completion> {
@@ -96,9 +92,8 @@ impl Worker {
     }
 }
 
-pub fn start(hwnd: usize, low_memory: bool) -> Worker {
+pub fn start(hwnd: usize) -> Worker {
     let (mut worker, rx) = Worker::pair();
-    worker.slots.lock().unwrap().low_memory = low_memory;
     let (done, stopped) = channel();
     worker.stopped = Some(stopped);
     let slots = worker.slots.clone();
@@ -108,11 +103,10 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
             .parent()
             .unwrap()
             .to_owned();
-        let mut translator = Translator::default();
         let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).is_ok() };
         let mut selection = Selection::default();
         loop {
-            let incoming = if translator.loaded() || selection.active() {
+            let incoming = if selection.active() {
                 rx.recv_timeout(Duration::from_secs(45))
             } else {
                 rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
@@ -120,23 +114,20 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
             match incoming {
                 Ok(()) => {}
                 Err(RecvTimeoutError::Timeout) => {
-                    translator.release();
                     selection = Selection::default();
                     continue;
                 }
                 Err(_) => break,
             }
             // Drop the lock before any UIA, OCR, credential or model call.
-            let (pending, release, low_memory) = {
+            let (pending, release) = {
                 let mut slots = slots.lock().unwrap();
                 (
                     slots.pending.take(),
-                    std::mem::take(&mut slots.release),
-                    slots.low_memory,
+                    std::mem::take(&mut slots.release_selection),
                 )
             };
             if release {
-                translator.release();
                 selection = Selection::default();
             }
             let Some(job) = pending else { continue };
@@ -157,7 +148,7 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
             let reply = match job.input {
                 Source::ConfirmedImage(crop, confirmed) => {
                     let reply =
-                        translator.confirmed_image(id, &crop, context(Some(confirmed)), stale);
+                        translation::confirmed_image(id, &crop, context(Some(confirmed)), stale);
                     if let Some(r) = &reply
                         && r.result.is_ok()
                         && !stale()
@@ -182,7 +173,6 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
                     Some(Reply {
                         id,
                         src: String::new(),
-                        dict: false,
                         result,
                     })
                 }
@@ -191,7 +181,6 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
                     prompt,
                     text,
                 } => {
-                    translator.release();
                     if stale() {
                         continue;
                     }
@@ -205,19 +194,21 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
                     Some(Reply {
                         id,
                         src: String::new(),
-                        dict: false,
                         result,
                     })
                 }
-                Source::Text(text) => translator.translate(id, Ok(text), context(current()), stale),
+                Source::Text(text) => {
+                    translation::translate(id, Ok(text), context(current()), stale)
+                }
                 Source::Selection { x, y, owner } => {
                     let moved = || unsafe { GetForegroundWindow() as usize != owner };
                     let selected = selection.read(owner, hwnd, x, y, stale);
                     let reason = selected.as_ref().err().copied().unwrap_or(Miss::Abandoned);
                     let reply = match selected {
                         Ok(text) if !moved() => {
-                            translator
-                                .translate(id, Ok(text), context(current()), || stale() || moved())
+                            translation::translate(id, Ok(text), context(current()), || {
+                                stale() || moved()
+                            })
                         }
                         _ => None,
                     };
@@ -226,7 +217,6 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
                         Some(Reply {
                             id,
                             src: String::new(),
-                            dict: false,
                             result: Err(
                                 "未读到选区。请按 Ctrl + C 复制原文，再点「粘贴翻译」。".into()
                             ),
@@ -239,12 +229,9 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
                         picture = Some(Ok((crop, layout.boxes)));
                         layout.text
                     });
-                    translator.screenshot(id, text, context(choice), stale)
+                    translation::screenshot(id, text, context(choice), stale)
                 }
             };
-            if low_memory {
-                translator.release();
-            }
             let Some(reply) = reply else { continue };
             if stale() {
                 continue;
@@ -266,7 +253,6 @@ pub fn start(hwnd: usize, low_memory: bool) -> Worker {
                 PostMessageW(hwnd as _, READY, 0, 0);
             }
         }
-        drop(translator);
         drop(selection);
         if initialized {
             unsafe { CoUninitialize() }
@@ -283,7 +269,7 @@ mod tests {
     #[test]
     fn cancel_does_not_lose_a_requested_cache_reset() {
         let (worker, rx) = Worker::pair();
-        worker.reset(true);
+        worker.reset_selection();
         worker.cancel();
         worker.submit(Job {
             id: 9,
@@ -292,7 +278,7 @@ mod tests {
         rx.try_recv().unwrap();
         assert!(rx.try_recv().is_err());
         let slots = worker.slots.lock().unwrap();
-        assert!(slots.release && slots.low_memory);
+        assert!(slots.release_selection);
         assert_eq!(slots.pending.as_ref().unwrap().id, 9);
     }
 

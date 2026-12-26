@@ -3,9 +3,13 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "scripts": {"build": "node build.mjs", "test": "node --test test.mjs"},
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test.mjs lan-server.test.mjs"
+  },
   "dependencies": {
-    "@earendil-works/pi-ai": "1.8.0"
+    "@earendil-works/pi-ai": "1.8.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

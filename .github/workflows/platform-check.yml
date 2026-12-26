@@ -53,9 +53,8 @@ jobs:
         run: cargo +stable clippy --locked --release --all-targets -- -D warnings
       - name: Build the native application
         run: cargo +stable build --release --locked
-      # The optional model weights and ONNX runtime are not part of a checkout.
-      - name: Test without offline model files
-        run: cargo +stable test --release --locked -- --skip engine::tests::offline
+      - name: Test the native application
+        run: cargo +stable test --release --locked
       - name: Exercise the CLI without a desktop session
         if: runner.os != 'Windows'
         shell: bash
@@ -68,8 +67,8 @@ jobs:
           node-version: '24'
       - name: Install locked kernel dependencies
         run: npm --prefix kernel ci --ignore-scripts --no-audit --no-fund
-      - name: Test Pi with simulated providers
+      - name: Test Pi with simulated providers and LAN transfer on loopback
         run: npm --prefix kernel test
-      - name: Check the Windows Pi bundle and its license files
+      - name: Check Windows kernel bundles and licenses
         if: runner.os == 'Windows'
         run: npm --prefix kernel run build

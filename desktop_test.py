@@ -10,7 +10,7 @@ u.SetProcessDpiAwarenessContext(C.c_void_p(-4))
 base=pathlib.Path(__file__).resolve().parent
 target=base/'target'
 target.mkdir(exist_ok=True)
-appfile=pathlib.Path(os.environ['LOCALAPPDATA'])/'Programs/Snapling/snapling.exe'
+appfile=base/'target/release/snapling.exe'
 apps={'edge':pathlib.Path(os.environ['ProgramFiles(x86)'])/'Microsoft/Edge/Application/msedge.exe','chrome':pathlib.Path(os.environ['ProgramFiles'])/'Google/Chrome/Application/chrome.exe'}
 def wait(f,timeout=4):
     t=time.monotonic()+timeout
@@ -125,6 +125,8 @@ def script():
     print('escape OK, clipboard unchanged',seq==u.GetClipboardSequenceNumber(),flush=True)
 if __name__=='__main__':
     kind=sys.argv[1]
+    if appfile.with_name('provider.json').exists():
+        raise RuntimeError('Use a build without provider.json to avoid actual translation requests')
     assert not gui.FindWindow('Snapling.Light.1','轻划')
     wait(lambda:((api.GetTickCount()-api.GetLastInputInfo())&0xffffffff)>4000,timeout=65)
     before=gui.GetForegroundWindow(); pos=api.GetCursorPos()

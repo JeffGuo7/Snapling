@@ -607,15 +607,13 @@ mod tests {
         assert_eq!(c.scroll, c.max_scroll);
     }
     #[test]
-    #[ignore = "requires the optional local model and Windows Chinese OCR"]
+    #[ignore = "requires Windows Chinese and English OCR"]
     fn screenshot_translation() -> Result<(), Box<dyn std::error::Error>> {
-        let base = std::path::Path::new("portable");
-        engine::init(base).map_err(|e| e.to_string())?;
         let seq = unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() };
-        for (sample, pair) in [
-            ("Please send me the file.", "en-zh"),
-            ("请把文件发给我。", "zh-en"),
-        ] {
+        // Exercise real OCR and layout with fixed replies. No provider receives test images.
+        let en = "Please send me the file.";
+        let zh = "请把文件发给我。";
+        for (sample, body, pair) in [(en, zh, "en-zh"), (zh, en, "zh-en")] {
             let src = Surface::new(700, 200, None).unwrap();
             src.fill(rect(0, 0, 700, 200), WHITE);
             src.text(
@@ -650,17 +648,11 @@ mod tests {
             let source = layout.text;
             assert_eq!(source, sample);
             assert_eq!(engine::direction(&source), pair);
-            let mut model = engine::Engine::load(base, pair).map_err(|e| e.to_string())?;
-            let body = model
-                .translate(&source, || false)
-                .map_err(|e| e.to_string())?;
-            println!("{source} -> {body}");
-            assert!(!body.trim().is_empty());
-            assert_ne!(engine::direction(&body), pair);
+            assert_ne!(engine::direction(body), pair);
             let mut card = Card::new(POINT { x: 160, y: 180 });
             card.valid = true;
             card.screenshot = true;
-            let pixels = picture::compose(&crop, &layout.boxes, &source, &body, || false)
+            let pixels = picture::compose(&crop, &layout.boxes, &source, body, || false)
                 .expect("aligned translation");
             assert_ne!(pixels, crop.pixels);
             let mut preview = picture::Preview::new(std::sync::Arc::new(crop), card.point);
@@ -675,7 +667,7 @@ mod tests {
                     "中文 → 英语"
                 }
             );
-            card.body = body;
+            card.body = body.into();
             card.scale = 144;
             let (s, _) = card.draw(rect(0, 0, 1920, 1080)).unwrap();
             for (x, action) in [

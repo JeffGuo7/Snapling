@@ -3,7 +3,6 @@ import providers from './providers.json' with { type: 'json' }
 
 export const catalogs = {}
 for (const {id, first} of providers) {
-  if (id === 'offline') continue
   const module = await import('@earendil-works/pi-ai/providers/'+id+'.models')
   const models = Object.values(module[id.toUpperCase().replaceAll('-', '_')+'_MODELS'])
     .filter(m => m.input.includes('text') && !m.id.includes('contributor') &&

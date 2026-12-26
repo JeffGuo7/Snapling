@@ -1,0 +1,1 @@
+{"schema":1,"id":"studio.lan-transfer","version":"1.0.0","name":"局域网传文件","description":"同一局域网扫码或打开链接，手机和电脑互传文件","aliases":["lan","传文件","局域网","局域网快传","文件传输","文件互传","快传","chuanwenjian","jyw","transfer"],"icon":"transfer","capability":"lan-transfer"}

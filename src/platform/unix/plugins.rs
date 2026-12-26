@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 pub const HELP: &str = "snapling --plugins | --list-plugins | --install-plugin FILE.snapling [--replace]
 snapling --remove-plugin ID | --run-plugin ID
 Use UTF-8 text on stdin or PNG for system.extract. system.notes reads on empty stdin, writes one line, clears with --clear.
-This build supports local actions only. Model plugins require Windows.";
-const MODEL: &str = "此版仅 Windows 可执行模型插件。请使用带 steps 的本地插件。";
+This build supports local actions only. Model and LAN transfer plugins require Windows.";
+const WINDOWS_ONLY: &str = "模型和局域网传文件插件需使用支持对应能力的 Windows 版轻划。";
 const MISSING: &str = "找不到该插件。使用 --list-plugins 查看插件 ID。";
 
 fn path() -> Result<PathBuf> {
@@ -19,13 +19,13 @@ fn path() -> Result<PathBuf> {
 }
 
 fn available(p: &Plugin) -> bool {
-    !matches!(p.kind, Kind::Picker | Kind::Model(_))
+    !matches!(p.kind, Kind::Picker | Kind::Model(_) | Kind::LanTransfer)
 }
 
 fn local(file: &Path) -> Result<Plugin> {
     let plugin = Plugin::open(file)?;
     if !available(&plugin) {
-        return Err(MODEL.into());
+        return Err(WINDOWS_ONLY.into());
     }
     Ok(plugin)
 }
@@ -68,7 +68,7 @@ pub fn search(text: &str) {
 fn run(plugin: &Plugin, path: &Path) -> Result<String> {
     match plugin.kind {
         Kind::Picker => Err(MISSING.into()),
-        Kind::Model(_) => Err(MODEL.into()),
+        Kind::Model(_) | Kind::LanTransfer => Err(WINDOWS_ONLY.into()),
         Kind::Extract => stdin_image(),
         Kind::Notes => {
             let text = stdin_text()?;
@@ -159,7 +159,8 @@ fn open(plugin: &Plugin, note: &Path) -> Result<()> {
             }
             _ => (),
         },
-        Kind::Model(_) | Kind::Picker => return Err("本平台尚不支持此插件。".into()),
+        Kind::Model(_) | Kind::LanTransfer => return Err(WINDOWS_ONLY.into()),
+        Kind::Picker => return Err(MISSING.into()),
         _ => {
             if let Some(text) = native::prompt(&plugin.name, &plugin.description, "运行")? {
                 native::show(&plugin.transform(&text)?)?;
@@ -266,6 +267,8 @@ mod tests {
         };
         let model = asset("polish.snapling");
         assert!(local(&model).unwrap_err().contains("Windows"));
+        let transfer = asset("lan-transfer.snapling");
+        assert_eq!(local(&transfer).unwrap_err(), WINDOWS_ONLY);
         let plugin = local(&asset("slug.snapling")).unwrap();
         install(&mut catalog, &path, plugin.clone(), false).unwrap();
         let before = fs::read(&path).unwrap();
@@ -281,7 +284,17 @@ mod tests {
         catalog.entries.push(Plugin::open(&model).unwrap());
         assert!(matches(&catalog, "polish").is_empty());
         let model = catalog.entries.last().unwrap();
-        assert_eq!(run(model, &root.join("note.txt")).unwrap_err(), MODEL);
+        assert_eq!(
+            run(model, &root.join("note.txt")).unwrap_err(),
+            WINDOWS_ONLY
+        );
+        catalog.entries.push(Plugin::open(&transfer).unwrap());
+        assert!(matches(&catalog, "lan").is_empty());
+        let transfer = catalog.entries.last().unwrap();
+        assert_eq!(
+            run(transfer, &root.join("note.txt")).unwrap_err(),
+            WINDOWS_ONLY
+        );
         fs::remove_file(path).unwrap();
         fs::remove_file(root.join("plugins.lock")).unwrap();
         fs::remove_dir(root).unwrap();

@@ -2,7 +2,7 @@
 use std::{
     io::{self, BufRead, BufReader, ErrorKind, Read, Write},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
-    sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    sync::mpsc::{self, Receiver, RecvTimeoutError},
     thread,
     time::{Duration, Instant},
 };
@@ -71,61 +71,30 @@ impl Drop for Process {
     }
 }
 
-/// Both Pi and the persistent local model use newline-delimited JSON.
-/// Pi needs stdin to stay open even while waiting for its reply.
-pub(crate) struct JsonProcess {
-    child: Process,
-    requests: Sender<(Vec<u8>, Vec<u8>)>,
-    replies: Receiver<io::Result<String>>,
-}
-impl JsonProcess {
-    pub(crate) fn start(command: &mut Command) -> io::Result<Self> {
-        let (child, mut input, output) = Process::spawn(command)?;
-        let (requests, incoming) = mpsc::channel::<(Vec<u8>, Vec<u8>)>();
-        let (outgoing, replies) = mpsc::channel();
-        thread::Builder::new().spawn(move || {
-            let mut reader = BufReader::new(output);
-            while let Ok((header, body)) = incoming.recv() {
-                let sent = input
-                    .write_all(&header)
-                    .and_then(|_| input.write_all(&body));
-                // Release the credentials and large PNG before waiting for inference.
-                drop((header, body));
-                let result = sent.and_then(|_| read_line(&mut reader));
-                let done = result.is_err();
-                if outgoing.send(result).is_err() || done {
-                    break;
-                }
-            }
-        })?;
-        Ok(Self {
-            child,
-            requests,
-            replies,
-        })
-    }
-
-    pub(crate) fn exchange(
-        &mut self,
-        mut header: Vec<u8>,
-        body: Vec<u8>,
-        deadline: Instant,
-        stale: &impl Fn() -> bool,
-    ) -> io::Result<String> {
-        header.push(b'\n');
-        let reply = remaining(deadline, stale)
-            .and_then(|_| {
-                self.requests
-                    .send((header, body))
-                    .map_err(|_| io::Error::from(ErrorKind::BrokenPipe))
-            })
-            .and_then(|_| receive(&self.replies, deadline, stale));
-        if reply.is_err() {
-            // A late reply must never be mistaken for the next request.
-            self.child.stop();
-        }
-        reply
-    }
+/// Pi handles one request per child and cancels it on stdin EOF. Keep the
+/// input pipe open until the newline-delimited reply is complete. The caller
+/// retains ownership of the child so cancellation can interrupt either pipe.
+pub(crate) fn run_pi(
+    command: &mut Command,
+    mut header: Vec<u8>,
+    body: Vec<u8>,
+    deadline: Instant,
+    stale: &impl Fn() -> bool,
+) -> io::Result<String> {
+    remaining(deadline, stale)?;
+    let (_process, mut input, output) = Process::spawn(command)?;
+    remaining(deadline, stale)?;
+    let (sent, reply) = mpsc::channel();
+    header.push(b'\n');
+    thread::Builder::new().spawn(move || {
+        let written = input
+            .write_all(&header)
+            .and_then(|_| input.write_all(&body));
+        drop((header, body));
+        let result = written.and_then(|_| read_line(&mut BufReader::new(output)));
+        let _ = sent.send(result);
+    })?;
+    receive(&reply, deadline, stale)
 }
 
 fn read_line(reader: &mut impl BufRead) -> io::Result<String> {

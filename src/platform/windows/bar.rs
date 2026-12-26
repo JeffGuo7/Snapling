@@ -560,6 +560,8 @@ impl Bar {
                                 format!("v{}  ·  {}", p.version, p.permission())
                             };
                             subtitle.as_str()
+                        } else if matches!(p.kind, Kind::LanTransfer) {
+                            "打开传文件小窗，手机扫码互传"
                         } else if matches!(p.kind, Kind::Model(_)) {
                             subtitle = format!("在线模型  ·  {}", p.description);
                             subtitle.as_str()
@@ -956,7 +958,7 @@ impl App {
         } else {
             self.hide();
             if let Some(worker) = self.translator.get() {
-                worker.reset(self.low_memory);
+                worker.reset_selection();
             }
             provider::settings(self.host);
         }

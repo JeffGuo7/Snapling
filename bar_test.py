@@ -5,7 +5,7 @@ from PIL import Image
 u=ctypes.windll.user32
 u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 root=pathlib.Path(__file__).resolve().parent
-app=pathlib.Path(sys.argv[1]).resolve() if len(sys.argv)>1 else pathlib.Path(os.environ['LOCALAPPDATA'])/'Programs/Snapling/snapling.exe'
+app=pathlib.Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'target/release/snapling.exe'
 def wait(check,n=5):
     deadline=time.monotonic()+n
     while time.monotonic()<deadline:
@@ -125,9 +125,9 @@ def run():
     assert u.GetClipboardSequenceNumber()==seq
     print('navigation, search, aliases, text fallback, Esc, clipboard passed')
 if __name__=='__main__':
-    import json
     config=app.parent/'provider.json'
-    assert not config.exists() or json.loads(config.read_text(encoding='utf8'))['provider']=='offline', 'Use a test copy without online credentials'
+    if config.exists():
+        raise RuntimeError('Use a test copy without provider.json to avoid actual translation requests')
     assert not gui.FindWindow('Snapling.Light.1','轻划')
     mode='--background' if os.environ.get('SNAPLING_DESKTOP') else '--diagnose'
     p=sp.Popen([str(app),mode],stdout=sp.PIPE,stderr=sp.PIPE,creationflags=0x08000000)

@@ -3,8 +3,7 @@ use snapling::provider::OcrMode;
 use snapling::provider::{Choice, KERNEL_ERROR, KEY_ERROR};
 use std::path::PathBuf;
 use windows_sys::Win32::Security::Credentials::*;
-pub const SETUP_TIP: &str = "请打开轻划，在「模型设置」选择服务商和模型并保存。";
-const OFFLINE_MISSING: &str = "请从轻划 GitHub 发布页安装 Snapling-Offline-x64.exe。";
+pub const SETUP_TIP: &str = "请在「模型设置」中选择在线服务商和模型，填写 API 密钥后保存。";
 fn base() -> PathBuf {
     std::env::current_exe()
         .unwrap()
@@ -78,19 +77,13 @@ unsafe fn save(h: HWND, choice: Choice) -> Result<(), &'static str> {
     if ocr == OcrMode::Tesseract && snapling::tesseract::Tesseract::find().is_none() {
         return Err("未找到 Tesseract，请安装到 Program Files 或选择本机自动识别。");
     }
-    if provider == "offline" {
-        if !snapling::provider::offline_ready(&base()) {
-            return Err(OFFLINE_MISSING);
+    let secret = value(h, 112);
+    if secret.is_empty() {
+        if key(provider).is_none() {
+            return Err(KEY_ERROR);
         }
-    } else {
-        let secret = value(h, 112);
-        if secret.is_empty() {
-            if key(provider).is_none() {
-                return Err(KEY_ERROR);
-            }
-        } else if !secret.bytes().all(|b| b.is_ascii_graphic()) || !save_key(provider, &secret) {
-            return Err("密钥格式错误或 Windows 无法保存凭据。");
-        }
+    } else if !secret.bytes().all(|b| b.is_ascii_graphic()) || !save_key(provider, &secret) {
+        return Err("密钥格式错误或 Windows 无法保存凭据。");
     }
     choice.save(&config()).map_err(|_| "无法保存模型选择。")
 }

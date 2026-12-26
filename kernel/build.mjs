@@ -5,6 +5,10 @@ import { catalogs } from './catalog.mjs'
 import { models, vision } from './translate.mjs'
 const dir = '../target/pi'
 mkdirSync(dir, {recursive:true})
+// Separate entry point, only loaded when the LAN plugin is opened.
+const lan = await build({entryPoints:['lan.mjs'], bundle:true, outfile:dir+'/lan.cjs',
+    loader:{'.html':'text','.svg':'text'}, platform:'node', target:'node24',
+    minify:true, metafile:true, legalComments:'inline'})
 const output = await build({entryPoints:['main.mjs'], bundle:true, outfile:dir+'/pi.cjs',
     // Gemini only needs the fetch client. Skip Node's ADC, metadata and proxy dependencies.
     alias:{'@google/genai':'@google/genai/web'},
@@ -19,7 +23,7 @@ if (process.platform === 'win32') {
     copyFileSync(process.execPath,dir+'/node')
 }
 writeFileSync(dir+'/models.json', JSON.stringify({...models, vision}))
-const used = new Set(Object.keys(output.metafile.outputs[dir+'/pi.cjs'].inputs)
+const used = new Set([...Object.keys(output.metafile.inputs), ...Object.keys(lan.metafile.inputs)]
     .filter(i => i.startsWith('node_modules/')).map(i => i.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)/)[1]))
 const notices = []
 for (const pkg of used) {
@@ -27,6 +31,11 @@ for (const pkg of used) {
     const file = readdirSync(pkg).find(f => /^licen[cs]e(\.md|\.txt)?$/i.test(f))
     notices.push(meta.name+' '+meta.version+' '+meta.license)
     if (file) notices.push(readFileSync(pkg+'/'+file,'utf8'))
+    else if (meta.name === 'qrcode-generator' && meta.license === 'MIT') {
+        // Upstream ships the copyright and MIT reference in the source header.
+        const header = readFileSync(pkg+'/dist/qrcode.mjs','utf8').match(/Copyright \(c\) [^\r\n]+/)[0]
+        notices.push(readFileSync('../LICENSE','utf8').replace(/Copyright \(c\) [^\r\n]+/,header))
+    }
     else if (!pkg.includes('@earendil-works/')) throw Error('Missing license: '+pkg)
 }
 for (const [name, repo, hash] of [

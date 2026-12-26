@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>局域网传文件 · 轻划</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.6 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;color:#192747;background:#f3f6fb;--blue:#385add;--muted:#62718d;--line:#e2e8f2}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 65% 48% at 40% 0,#e9f0ff,transparent);padding:clamp(20px,7vh,78px) 22px 32px}
+[hidden]{display:none!important}
+main,header,.notice{max-width:600px;margin:auto}
+header,.row,.filename,.file,button,a,.pill{display:flex;align-items:center;gap:10px}
+header{margin-bottom:24px;gap:12px}
+header svg{width:38px;height:38px}
+h1,h2,p{margin:0}
+h1{font-size:20px;font-weight:650;letter-spacing:.3px}
+h1 span{font-size:14px;color:var(--muted);font-weight:500;margin-right:12px;padding-right:12px;border-right:1px solid #b7c5dd}
+h2{font-size:19px;font-weight:650}
+small,.muted{font-size:13px;color:var(--muted)}
+button,a,input{font:inherit;color:inherit}
+button,a{cursor:pointer;text-decoration:none;border-radius:11px;transition:background .16s,border-color .16s}
+button,a{background:#fff;border:1px solid #d9e1f1;padding:10px 15px;justify-content:center;line-height:1.45;font-size:14px;font-weight:600;white-space:nowrap}
+button:hover,a:hover{background:#f1f5ff;border-color:#bfcced}
+button:focus-visible,a:focus-visible{outline:3px solid #94adff;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--blue);border-color:transparent;color:white;box-shadow:0 3px 9px #1539b51b}
+.primary:hover{background:#244bd0;border-color:transparent}
+.after{margin-left:auto}
+.pill{gap:7px;font-size:13px;font-weight:500;color:#63708a}
+.pill:before{content:"";background:#8e9ab0;width:7px;height:7px;border-radius:50%}
+.pill.on{color:#097765}
+.pill.on:before{background:#0aa98a;box-shadow:0 0 0 4px #10b99319}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 36px -10px #30447812,0 2px 5px #28358604}
+#room{padding:26px;min-width:0}
+#drop{display:flex;align-items:center;flex-direction:column;gap:13px;padding:28px 18px;margin:20px 0 16px;background:#f6f9ff;border:1.5px dashed #b0c3f5;border-radius:16px;text-align:center}
+#drop.over{background:#e7efff;border-color:var(--blue)}
+#drop svg{width:44px;color:var(--blue)}
+#choose{padding:10px 25px}
+#progress{width:100%;height:6px;accent-color:var(--blue)}
+#loading{padding-bottom:12px;overflow-wrap:anywhere}
+#files{max-height:47vh;overflow:auto}
+.file{border-top:1px solid #edf0f7;padding:15px 0}
+.filename{min-width:0;flex:1}
+.filename div{min-width:0}
+.filename b{display:block;overflow-wrap:anywhere;font-size:14px;font-weight:600;line-height:1.5;unicode-bidi:plaintext}
+.ext{font-size:10px;color:var(--blue);background:#edf2ff;padding:11px 0;text-align:center;min-width:39px;border-radius:9px;letter-spacing:.2px;font-weight:bold}
+.file a{padding:7px 10px;color:var(--blue);font-size:13px}
+#empty{text-align:center;font-size:14px;color:var(--muted);margin:32px 0}
+.notice{text-align:center;color:var(--muted);font-size:13px;margin-top:21px}
+#closed{text-align:center;padding:65px 18px}
+#closed p{margin:10px 0 0}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 18px;color:white;background:#172846;border-radius:12px;width:max-content;max-width:90vw;box-shadow:0 5px 15px #19367921;font-size:14px}
+@media(max-width:720px){
+ body{padding:24px 16px}
+ #room{padding:21px}
+ h1{font-size:18px}
+ h1 span,.ext{display:none}
+ header{gap:9px;margin-bottom:18px}
+ header svg{width:32px;height:32px}
+ .row{gap:6px}
+ .file{gap:5px}
+ .pill{font-size:12px}
+ #drop{padding:22px 14px}
+ #drop small{font-size:12px}
+}
+</style>
+<header><!--brand--><h1><span>轻划</span>局域网传文件</h1><div id="state" class="pill after">连接中</div></header>
+<main>
+<section id="active" hidden>
+ <div id="room" class="card">
+  <div class="row"><h2>共享文件</h2><small class="after" id="capacity"></small></div>
+  <div id="drop">
+   <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" aria-hidden="true"><path d="M24 31V6m-9 9 9-9 9 9M7 28v9a5 5 0 0 0 5 5h24a5 5 0 0 0 5-5v-9"/></svg>
+   <input type="file" id="pick" hidden multiple>
+   <button id="choose" class="primary">选择文件</button>
+   <small><span id="tip">也可以拖到这里 · </span>单个文件最大 512 MiB</small>
+  </div>
+  <div id="loading" hidden><small id="current"></small><progress id="progress" max="100"></progress><button id="cancel">取消发送</button></div>
+  <div id="files"></div>
+  <p id="empty">双方发来的文件都会出现在这里</p>
+  <small>请在共享结束前下载需要保留的文件。不要打开来源不明的文件。</small>
+ </div>
+</section>
+<section class="card" hidden id="closed"><h2>连接已断开</h2><p class="muted" id="reason"></p></section>
+</main>
+<p class="notice">同网段持有链接的人都能下载共享文件。HTTP 明文传输，请勿发送敏感内容。</p>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+let current, uploading, version=0, disconnected=0, toastTimer, previousList=''
+function notify(text) {
+  $('toast').textContent=text
+  $('toast').hidden=false
+  clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>$('toast').hidden=true,4200)
+}
+function bytes(n) {
+  const units=['B','KiB','MiB','GiB']
+  let i=0
+  while(n>=1024 && i<3){ n/=1024; i++ }
+  return (n<10&&i? Number(n.toFixed(1)) : Math.round(n))+' '+units[i]
+}
+function tick(){
+  if(!current?.active) return
+  const s=Math.max(0,Math.ceil((current.expiresAt-Date.now())/1000))
+  $('state').textContent='共享中 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+}
+function elem(tag,cls,text){
+  const el=document.createElement(tag)
+  if(cls) el.className=cls
+  if(text) el.textContent=text
+  return el
+}
+function fileRow(f) {
+  const row=elem('div','file')
+  const head=elem('div','filename')
+  const ext=f.name.match(/\.([a-z0-9]{1,4})$/i)?.[1].toUpperCase()
+  const info=elem('div')
+  info.append(elem('b','',f.name),elem('small','',(f.mine?'访客发送':'电脑发送')+' · '+bytes(f.size)))
+  head.append(elem('span','ext',ext||'FILE'),info)
+  const a=elem('a','','下载')
+  a.href='file/'+encodeURIComponent(f.id)
+  a.download=f.name
+  a.setAttribute('aria-label','下载 '+f.name)
+  row.append(head,a)
+  return row
+}
+function render(d){
+  $('closed').hidden=true
+  $('active').hidden=!d.active
+  $('state').classList.toggle('on',d.active)
+  tick()
+  $('tip').hidden=!matchMedia('(pointer:fine)').matches
+  $('capacity').textContent=bytes(d.used)+' / '+bytes(d.totalLimit)
+  const key=JSON.stringify(d.files)
+  if(key!==previousList) {
+    previousList=key
+    $('files').replaceChildren(...d.files.slice().reverse().map(fileRow))
+    $('empty').hidden=d.files.length>0
+  }
+}
+async function refresh(){
+  const mine=++version
+  try{
+    const response=await fetch('state',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+    if(!response.ok) throw Error()
+    const data=await response.json()
+    if(mine!==version) return
+    disconnected=0
+    current=data
+    render(data)
+  }catch{
+    if(mine!==version || ++disconnected<2) return
+    $('closed').hidden=false
+    $('active').hidden=true
+    $('state').classList.remove('on')
+    $('state').textContent='已断开'
+    $('reason').textContent='请检查 Wi-Fi，或让电脑重新开始共享并扫码。'
+    current=null
+  }
+}
+function put(file){
+  return new Promise((resolve,reject)=>{
+    const req=uploading=new XMLHttpRequest()
+    req.open('POST','upload?name='+encodeURIComponent(file.name))
+    req.setRequestHeader('X-Snapling','1')
+    req.upload.onprogress=e=>{if(e.lengthComputable) $('progress').value=e.loaded*100/e.total}
+    req.onload=()=>{
+      if(req.status===200) return resolve()
+      let message='发送失败，请检查共享状态。'
+      try{message=JSON.parse(req.responseText).error||message}catch{}
+      reject(Error(message))
+    }
+    req.onabort=()=>reject(Error('已取消发送'))
+    req.onerror=()=>reject(Error('发送中断，请检查网络和共享状态。'))
+    req.send(file)
+  })
+}
+async function share(items){
+  if(!current?.active||uploading||!items.length)return
+  const group=current.expiresAt
+  const files=Array.from(items)
+  if(files.some(f=>f.size>current.limit))return notify('单个文件不能超过 512 MiB。')
+  if(current.used+files.reduce((n,f)=>n+f.size,0)>current.totalLimit || current.files.length+files.length>current.maxFiles)
+    return notify('超出共享上限。请减少文件或先移除部分文件，最多 64 个、合计 1 GiB。')
+  $('loading').hidden=false
+  $('choose').disabled=true
+  try{
+    for(const [i,f] of files.entries()){
+      if(current?.expiresAt!==group)throw Error('共享已中断。')
+      $('progress').value=0
+      $('current').textContent=(i+1)+' / '+files.length+'　'+f.name
+      await put(f)
+      await refresh()
+    }
+    notify('已发送 '+files.length+' 个文件')
+  }catch(e){notify(e.message)}
+  finally{uploading=null;$('loading').hidden=true;$('choose').disabled=false;refresh()}
+}
+$('choose').onclick=()=>$('pick').click()
+$('pick').onchange=()=>{share($('pick').files);$('pick').value=''}
+$('cancel').onclick=()=>uploading?.abort()
+const drop=$('drop')
+document.addEventListener('dragover',e=>e.preventDefault())
+document.addEventListener('drop',e=>e.preventDefault())
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
+drop.ondragleave=()=>drop.classList.remove('over')
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');share(e.dataTransfer.files)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh()})
+setInterval(tick,1000)
+async function poll(){
+  await refresh()
+  if(disconnected<5) setTimeout(poll,document.hidden?10000:current?.active?1800:4000)
+}
+poll()
+</script>
+</html>

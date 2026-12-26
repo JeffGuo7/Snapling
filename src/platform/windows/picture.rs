@@ -522,6 +522,9 @@ pub fn compose(
 #[cfg(test)]
 mod tests {
     use super::*;
+    const MEETING: &str =
+        "Meeting reminder\nThe meeting starts at nine.\nPlease bring your laptop.";
+    const TRANSCRIPT: &str = "会议提醒\n会议九点开始。\n请带上笔记本电脑。";
     fn sample() -> Crop {
         let (w, h) = (888, 316);
         let s = Surface::new(w, h, None).unwrap();
@@ -609,8 +612,8 @@ mod tests {
                 bottom: 277,
             },
         ];
-        let source = "Meeting reminder\nThe meeting starts at nine.\nPlease bring your laptop.";
-        let result = "会议提醒\n会议九点开始。\n请带上笔记本电脑。";
+        let source = MEETING;
+        let result = TRANSCRIPT;
         assert_eq!(
             compose(&crop, &boxes, source, "缺少行", || false),
             Err(Fallback::Alignment)
@@ -678,27 +681,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires Windows OCR and local model data"]
+    #[ignore = "requires Windows English OCR"]
     fn meeting_screenshot() -> Result<(), Box<dyn std::error::Error>> {
-        let base = std::path::Path::new("portable");
-        engine::init(base).map_err(|e| e.to_string())?;
         let crop = sample();
         let layout = ocr::recognize(&crop, Default::default())?;
-        println!("{:?}", layout);
-        assert_eq!(layout.boxes.len(), 3);
-        let mut model = engine::Engine::load(base, "en-zh").map_err(|e| e.to_string())?;
-        let rows = layout
-            .text
-            .lines()
-            .map(|s| {
-                snapling::translation::screenshot_row(s, |line| {
-                    model.translate(line, || false).map_err(|e| e.to_string())
-                })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let body = rows.join("\n");
-        println!("{body}");
-        let translated = compose(&crop, &layout.boxes, &layout.text, &body, || false).unwrap();
+        assert!(corresponds(&layout.text, MEETING));
+        assert_eq!(layout.boxes.len(), TRANSCRIPT.lines().count());
+        let translated = compose(&crop, &layout.boxes, &layout.text, TRANSCRIPT, || false).unwrap();
+        assert_ne!(translated, crop.pixels);
         save_png(
             "target/meeting-original.png".as_ref(),
             crop.width,
