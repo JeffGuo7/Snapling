@@ -7,10 +7,10 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 8
 InstallDir "$LOCALAPPDATA\Programs\Snapling"
-VIProductVersion "0.5.0.0"
+VIProductVersion "0.6.0.0"
 VIAddVersionKey /LANG=2052 "ProductName" "轻划 Snapling"
-VIAddVersionKey /LANG=2052 "ProductVersion" "0.5.0"
-VIAddVersionKey /LANG=2052 "FileVersion" "0.5.0"
+VIAddVersionKey /LANG=2052 "ProductVersion" "0.6.0"
+VIAddVersionKey /LANG=2052 "FileVersion" "0.6.0"
 VIAddVersionKey /LANG=2052 "FileDescription" "轻划 · 离线中英翻译组件"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 !define MUI_ICON "..\assets\snapling.ico"

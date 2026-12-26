@@ -20,7 +20,7 @@ for (const provider of ['deepseek','opencode-go']) {
     assert.equal(request.url, provider === 'deepseek' ? 'https://api.deepseek.com/chat/completions' :
         'https://opencode.ai/inference/go/openai/v1/chat/completions')
     assert.equal(request.headers.get('authorization'),'Bearer '+secret)
-    assert.equal(request.headers.get('user-agent'),'Snapling/0.5.0')
+    assert.equal(request.headers.get('user-agent'),'Snapling/0.6.0')
     if (provider==='opencode-go') assert.ok(request.headers.get('x-opencode-session'))
     assert.equal(request.redirect,'error')
     assert.equal(request.body.model,model)

@@ -5,7 +5,7 @@
 
 轻划在鼠标旁打开工具搜索，输入文字可以找工具或直接翻译。先拖选或双击选词，再按中键，直接看到译文。
 
-当前发布的是 Windows x64 版 0.5.0。macOS 和 Linux 已有实验性入口，详见[跨平台支持与验证](docs/跨平台架构.md)。
+当前发布的是 Windows x64 版 0.6.0。macOS 和 Linux 已有实验性入口，详见[跨平台支持与验证](docs/跨平台架构.md)。
 
 <p align="center"><img src="previews/launcher.png" width="516" alt="搜索工具和输入翻译文字"></p>
 
@@ -15,11 +15,11 @@
 
 下载 [Snapling-Setup-x64.exe](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe)，双击安装，完成后勾选「立即启动轻划」。主程序自带 Pi 的模型调用模块和运行环境，无需另外安装 Pi、Node.js 或 Python。截图装好就能用。
 
-**在线翻译**　按 Alt + Q，点「模型设置」，选择服务和模型，输入自己的 API 密钥，点「保存」。内置 [DeepSeek](https://api-docs.deepseek.com/) 和 [OpenCode Go](https://opencode.ai/docs/console/go/) 中部分支持 Chat Completions 的模型。OpenCode Go 主要面向编程助手，翻译请求可能受限。模型可用性、费用和额度由服务商决定。
+**在线翻译**　按 Alt + Q，点「模型设置」。左侧搜索服务商，右侧点「模型」筛选模型 ID，回车确认，Esc 取消。填写对应的 API 密钥并保存。每个在线入口独立保存密钥和上次选用的模型。
 
-**开发版模型设置**　[服务商目录](kernel/providers.json) 包含 23 个在线入口和本地离线。可按供应商名称或别名搜索，再按模型 ID 筛选。打开模型列表后，输入关键词并按回车确认，Esc 取消。每个在线入口独立保存密钥和上次保存的模型。更换服务前请保存需要保留的设置。截图识别选择「视觉模型」需要当前模型支持图片。
+**模型设置**　[服务商目录](kernel/providers.json) 包含 23 个在线入口和本地离线，支持 DeepSeek、OpenCode Go、OpenAI、Google Gemini、Anthropic Claude、Kimi、MiniMax、OpenRouter 等。模型旁标明是否支持图片，纯文字模型也能搭配本机文字识别进行截图翻译。
 
-<p align="center"><img src="previews/settings.png" alt="开发版模型设置" width="660"></p>
+<p align="center"><img src="previews/settings.png" alt="模型设置" width="660"></p>
 
 内置目录随 Pi 版本构建，无需另装供应商插件。可见的模型取决于内置目录，实际权限、支持的输入和计费以服务商账号为准。选择千问 Token Plan、智谱 Coding Plan 或 OpenCode 等入口时，请确认使用对应地区和套餐的密钥。详见[模型接入说明](docs/模型接入.md)。
 
