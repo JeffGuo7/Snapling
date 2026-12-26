@@ -57,6 +57,27 @@ impl Drop for Apartment {
     }
 }
 
+/// Only called on request, in a short-lived MTA worker. No OCR engines or bitmaps are created.
+pub(super) fn installed_languages() -> Option<Vec<snapling::locale::Language>> {
+    use snapling::locale::{LANGUAGES, Language};
+    unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.ok()?;
+    let _apartment = Apartment;
+    let items = OcrEngine::AvailableRecognizerLanguages().ok()?;
+    let mut found = Vec::new();
+    for i in 0..items.Size().ok()? {
+        let tag = items.GetAt(i).ok()?.LanguageTag().ok()?;
+        if let Some(language) = Language::from_tag(&tag.to_string()) {
+            found.push(language);
+        }
+    }
+    Some(
+        LANGUAGES
+            .into_iter()
+            .filter(|l| found.contains(l))
+            .collect(),
+    )
+}
+
 fn engine() -> Option<OcrEngine> {
     let languages = OcrEngine::AvailableRecognizerLanguages().ok()?;
     for &prefix in snapling::locale::prefs().ocr_priority() {

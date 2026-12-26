@@ -21,7 +21,7 @@ Snapling is a small Rust desktop app. Start with translation and screen capture,
 
 ## Get started
 
-1. Press **Alt + Q**. Press **F2** or select the globe to choose the interface language, translation target, local OCR language and text size independently.
+1. Press **Alt + Q**. Press **F2** or select the globe to choose the interface language, translation target, local OCR language and text size independently. Go to **Local OCR language → Check installed languages** to see which OCR data is available on this PC.
 2. Open **Models**, pick a provider and model, enter an API key and save. There are 23 online entries, including DeepSeek, OpenCode Go, OpenAI, Gemini, Claude, Kimi and OpenRouter. [Provider notes](docs/模型接入.md)
 3. Drag to select a sentence and middle-click near the selection. Choose **Source** for the full original. Double-click the translation to copy it. Middle-click without selecting text to open the launcher near your pointer.
 

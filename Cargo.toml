@@ -4,7 +4,7 @@ version = "0.9.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/JeffGuo7/Snapling"
-description = "Desktop Chinese–English translation and screenshot capture with in-place translation"
+description = "Lightweight desktop launcher with multilingual translation, screen capture and plugins"
 
 [dependencies]
 serde_core = "1"

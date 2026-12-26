@@ -1145,7 +1145,9 @@ impl App {
         SetFocus(self.bar.edit);
     }
     pub(super) unsafe fn language_choice(&mut self, id: i32) {
-        if languages::select(id) {
+        if id == languages::CHECK_OCR {
+            self.check_ocr();
+        } else if languages::select(id) {
             PostMessageW(self.host, languages::REFRESH, 0, 0);
             if self.bar.visible && (100..=104).contains(&id) {
                 self.bar.refresh_language();

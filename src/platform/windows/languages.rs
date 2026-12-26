@@ -4,6 +4,8 @@ use snapling::locale::{DEFAULT_FONT, LANGUAGES, Language, MAX_FONT, MIN_FONT, Pr
 use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 
 pub const REFRESH: u32 = WM_APP + 71;
+pub const INVENTORY_TIMER: usize = 5;
+pub const CHECK_OCR: i32 = 125;
 fn path() -> std::path::PathBuf {
     provider::config().with_file_name("preferences.json")
 }
@@ -87,6 +89,15 @@ unsafe fn group(
         let label = value.map_or(default, Language::native);
         AppendMenuW(sub, flags, base + i, wide(label).as_ptr());
     }
+    if base == 120 {
+        AppendMenuW(sub, MF_SEPARATOR, 0, null());
+        AppendMenuW(
+            sub,
+            MF_STRING,
+            CHECK_OCR as usize,
+            wide(t("检查已安装的语言…")).as_ptr(),
+        );
+    }
     let caption = format!("{title}    {}", selected.map_or(default, Language::native));
     AppendMenuW(menu, MF_POPUP, sub as usize, wide(&caption).as_ptr());
 }
@@ -111,6 +122,98 @@ pub unsafe fn append(menu: HMENU) {
         AppendMenuW(menu, MF_POPUP, sub as usize, wide(&caption).as_ptr());
     }
 }
+fn ocr_list(languages: Option<&[Language]>) -> String {
+    match languages {
+        None => t("无法读取语言列表").into(),
+        Some([]) => t("未检测到支持的语言").into(),
+        Some(list) => list
+            .iter()
+            .map(|lang| lang.name())
+            .collect::<Vec<_>>()
+            .join(" · "),
+    }
+}
+
+struct Languages {
+    windows: Option<Vec<Language>>,
+    local: Vec<Language>,
+}
+pub(super) struct Inventory {
+    result: std::sync::mpsc::Receiver<Languages>,
+    started: std::time::Instant,
+}
+
+impl App {
+    // WinRT can take time to initialize. Keep the launcher responsive and
+    // never let the worker display a window or touch a preference.
+    pub(super) unsafe fn check_ocr(&mut self) {
+        if self.inventory.is_some() {
+            return;
+        }
+        let (tx, result) = std::sync::mpsc::sync_channel(1);
+        let worker = std::thread::Builder::new().spawn(move || {
+            let _ = tx.send(Languages {
+                windows: ocr::installed_languages(),
+                local: snapling::tesseract::Tesseract::installed_languages(),
+            });
+        });
+        if worker.is_err() || SetTimer(self.host, INVENTORY_TIMER, 50, None) == 0 {
+            notice(t("无法读取语言列表"));
+            return;
+        }
+        self.inventory = Some(Inventory {
+            result,
+            started: std::time::Instant::now(),
+        });
+    }
+
+    pub(super) unsafe fn poll_ocr(&mut self) {
+        use std::sync::mpsc::TryRecvError;
+        let Some(probe) = &self.inventory else { return };
+        let result = probe.result.try_recv();
+        if matches!(result, Err(TryRecvError::Empty)) && probe.started.elapsed().as_secs() < 4 {
+            return;
+        }
+        self.inventory = None;
+        KillTimer(self.host, INVENTORY_TIMER);
+        match result {
+            Ok(list) => show_inventory(list),
+            Err(_) => notice(t("无法读取语言列表")),
+        }
+    }
+}
+
+fn show_inventory(Languages { windows, local }: Languages) {
+    let message = format!(
+        "{}    {}\nTesseract    {}\n\n{}\n\n{}",
+        t("Windows 文字识别"),
+        ocr_list(windows.as_deref()),
+        ocr_list(Some(&local)),
+        t("识别截图需要对应的语言组件。划词和输入翻译不受影响。"),
+        t("要打开 Windows 语言设置吗？")
+    );
+    unsafe {
+        if MessageBoxW(
+            null_mut(),
+            wide(&message).as_ptr(),
+            wide(t("本机识别语言")).as_ptr(),
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONINFORMATION | MB_TOPMOST,
+        ) == IDYES
+            && ShellExecuteW(
+                null_mut(),
+                wide("open").as_ptr(),
+                wide("ms-settings:regionlanguage").as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            ) as isize
+                <= 32
+        {
+            notice(t("请在 Windows 设置中打开“时间和语言”。"));
+        }
+    }
+}
+
 pub fn select(id: i32) -> bool {
     let mut prefs = locale::prefs();
     let language = |base: i32| LANGUAGES.get((id - base - 1) as usize).copied();

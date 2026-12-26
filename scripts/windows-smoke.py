@@ -146,6 +146,48 @@ process.stdin.on('data', chunk => {
             time.sleep(.10)
             post(edit, 0x100, 13)
 
+        def dialog_body(dialog):
+            lines = []
+
+            def read_control(h, _):
+                if ours(h) and g.GetClassName(h) == 'Static':
+                    buf = ct.create_unicode_buffer(4096)
+                    if u.SendMessageW(h, 13, len(buf), buf):
+                        lines.append(buf.value)
+                return True
+
+            g.EnumChildWindows(dialog, read_control, None)
+            return '\n'.join(lines)
+
+        def dismiss(code, part):
+            dialog = wait(lambda: locate('#32770'))
+            wait(lambda: part in dialog_body(dialog))
+            if part == 'Tesseract':
+                print(language, dialog_body(dialog).splitlines()[0], flush=True)
+            if code in (6, 7):
+                assert g.GetDlgItem(dialog, code)
+                post(dialog, 0x111, code)
+            else:
+                post(dialog, 0x10)
+            wait(lambda: not g.IsWindow(dialog))
+
+        home()
+        pref = folder / 'preferences.json'
+        initial = pref.read_bytes()
+        assert ours(host)
+        g.PostMessage(host, 0x80bf, 125, 0)
+        time.sleep(.02)
+        assert u.SendMessageTimeoutW(host, 0, 0, 0, 2, 1000, None)
+        dismiss(7, 'Tesseract')  # No. Never open system settings.
+        assert pref.read_bytes() == initial
+        for command in (114, 123, 156):
+            post(host, 0x80bf, command)
+        assert json.loads(pref.read_text('utf8')) == {
+            'language': language, 'translateTo': 'ko-KR', 'recognize': 'ja-JP', 'fontSize': 26}
+        for command in (110, 120, 148):
+            post(host, 0x80bf, command)
+        assert json.loads(pref.read_text('utf8')) == {
+            'language': language, 'translateTo': None, 'recognize': None, 'fontSize': 18}
         home()
         shutil.copyfile(folder / 'reading.png', OUT / f'{language}-reading.png')
         shot(bar, 'home')
@@ -210,6 +252,46 @@ process.stdin.on('data', chunk => {
         post(lan, 0x100, 27)
         wait(lambda: not g.IsWindow(lan))
         time.sleep(.2)
+
+        # Use a genuine DROPFILES handle scoped to our private desktop.
+        # The last group must be confirmed before any change reaches disk.
+        catalog = folder / 'plugins.json'
+        baseline = catalog.read_bytes()
+        drop = folder / 'drop'
+        drop.mkdir()
+        additions = []
+        for i in range(5):
+            sample = dict(next(p for p in plugins if p['id'] == 'example.slug'),
+                          id=f'fixture.number-{i}', name=f'工具 {i}', aliases=[f'fixture{i}'])
+            sample.pop('locales')
+            additions.append(sample)
+            (drop / f'テスト {i} 한글.snapling').write_text(json.dumps(sample), encoding='utf8')
+        home()
+        enter('plugins')
+        bad = drop / 'z.snapling'
+        bad.write_text('{}')
+        post(host, 0x80c0)
+        dismiss(1, bad.name)
+        wait(lambda: g.IsWindowVisible(bar))
+        assert catalog.read_bytes() == baseline
+        bad.unlink()
+        for decision in (7, 6):
+            post(host, 0x80c0)
+            dismiss(6, additions[0]['id'])
+            assert catalog.read_bytes() == baseline
+            dismiss(decision, additions[-1]['id'])
+            wait(lambda: g.IsWindowVisible(bar))
+            if decision == 7:
+                assert catalog.read_bytes() == baseline
+        plugins.extend(additions)
+        assert json.loads(catalog.read_text('utf8'))['plugins'] == plugins
+        after = catalog.read_bytes()
+        post(host, 0x80c0)
+        unchanged = ['无需重复导入', 'Already installed', '同じ内容', '같은 내용']
+        dismiss(1, unchanged[original])
+        wait(lambda: g.IsWindowVisible(bar))
+        assert catalog.read_bytes() == after
+
         home()
         enter('lan')
         again = wait(lambda: locate('Snapling.Transfer.1'))
@@ -220,9 +302,11 @@ process.stdin.on('data', chunk => {
             post(again, 0x10)
             wait(lambda: not g.IsWindow(again))
         time.sleep(.2)
-        assert json.loads((folder / 'plugins.json').read_text())['plugins'] == plugins
+        assert json.loads((folder / 'plugins.json').read_text('utf8'))['plugins'] == plugins
     finally:
         if ours(host):
+            if dialog := locate('#32770'):
+                post(dialog, 0x10)
             post(host, 0x8006)
         # Wait for the actual event loop to return and destroy every window,
         # then dispose of the dedicated libtest worker on its private desktop.

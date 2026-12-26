@@ -13,11 +13,27 @@ pub struct Tesseract<F = fn() -> bool> {
     languages: &'static str,
 }
 impl Tesseract {
+    #[cfg(windows)]
+    fn windows_path() -> Option<PathBuf> {
+        Some(PathBuf::from(std::env::var_os("ProgramFiles")?).join("Tesseract-OCR/tesseract.exe"))
+    }
+
+    /// Inventory the same files used by the local recognizer without starting it.
+    #[cfg(windows)]
+    pub fn installed_languages() -> Vec<crate::locale::Language> {
+        let Some(exe) = Self::windows_path().filter(|p| p.is_file()) else {
+            return Vec::new();
+        };
+        let data = exe.with_file_name("tessdata");
+        crate::locale::LANGUAGES
+            .into_iter()
+            .filter(|lang| language_pair(&data, &[&lang.tag()[..2]]).is_some())
+            .collect()
+    }
+
     pub fn find() -> Option<Self> {
         #[cfg(windows)]
-        let paths = [
-            PathBuf::from(std::env::var_os("ProgramFiles")?).join("Tesseract-OCR/tesseract.exe")
-        ];
+        let paths = [Self::windows_path()?];
         #[cfg(not(windows))]
         let paths = [
             "/usr/bin/tesseract",
@@ -28,7 +44,7 @@ impl Tesseract {
         let executable = paths.into_iter().find(|path| path.is_file())?;
         let data = executable.parent()?.join("tessdata");
         let languages = if data.is_dir() {
-            language_pair(&data)?
+            language_pair(&data, crate::locale::prefs().ocr_priority())?
         } else {
             match crate::locale::prefs().ocr.unwrap_or_else(crate::locale::ui) {
                 crate::locale::Language::Ja => "jpn+eng",
@@ -51,9 +67,9 @@ impl Tesseract {
         }
     }
 }
-fn language_pair(data: &Path) -> Option<&'static str> {
+fn language_pair(data: &Path, priority: &[&str]) -> Option<&'static str> {
     let english = data.join("eng.traineddata").is_file();
-    for &prefix in crate::locale::prefs().ocr_priority() {
+    for &prefix in priority {
         let (name, pair) = match prefix {
             "zh" | "zh-hans" => ("chi_sim", "chi_sim+eng"),
             "ko" => ("kor", "kor+eng"),
@@ -143,6 +159,24 @@ fn tsv(data: &str, width: i32, height: i32) -> Result<Layout, &'static str> {
     row.finish(&mut layout);
     Ok(layout)
 }
+#[test]
+fn installed_data_respects_language_selection_and_optional_english() {
+    let data = std::env::temp_dir().join(format!("snapling-ocr-{}", std::process::id()));
+    std::fs::create_dir(&data).unwrap();
+    let japanese = data.join("jpn.traineddata");
+    let english = data.join("eng.traineddata");
+    std::fs::write(&japanese, []).unwrap();
+    assert_eq!(language_pair(&data, &["zh", "ja"]), Some("jpn"));
+    assert_eq!(language_pair(&data, &["ko"]), None);
+    std::fs::write(&english, []).unwrap();
+    assert_eq!(language_pair(&data, &["ja"]), Some("jpn+eng"));
+    assert_eq!(language_pair(&data, &["en", "ja"]), Some("eng"));
+    assert_eq!(language_pair(&data, &["ko"]), None);
+    std::fs::remove_file(japanese).unwrap();
+    std::fs::remove_file(english).unwrap();
+    std::fs::remove_dir(data).unwrap();
+}
+
 #[test]
 fn cancelled_reader_skips_the_executable() {
     let local: Tesseract = Tesseract {

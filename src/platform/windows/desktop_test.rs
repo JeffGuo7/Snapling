@@ -47,6 +47,46 @@ pub(super) fn attach() {
 
 pub(super) const LANGUAGE: u32 = super::WM_APP + 191;
 
+pub(super) const DROP_PLUGINS: u32 = super::WM_APP + 192;
+
+/// Explorer transfers ownership of a double-terminated UTF-16 file list.
+/// Build the same handle inside the isolated process without using the clipboard.
+pub(super) unsafe fn drop_plugins(bar: super::HWND) {
+    use super::*;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Memory::*;
+    let mut paths = std::fs::read_dir(std::env::current_dir().unwrap().join("drop"))
+        .unwrap()
+        .map(|item| item.unwrap().path())
+        .collect::<Vec<_>>();
+    paths.sort();
+    let mut names = Vec::new();
+    for file in paths {
+        names.extend(file.as_os_str().encode_wide());
+        names.push(0);
+    }
+    names.push(0);
+    let offset = size_of::<DROPFILES>();
+    let block = GlobalAlloc(GMEM_MOVEABLE, offset + names.len() * 2);
+    assert!(!block.is_null());
+    let buffer = GlobalLock(block).cast::<u8>();
+    assert!(!buffer.is_null());
+    buffer.cast::<DROPFILES>().write(DROPFILES {
+        pFiles: offset as u32,
+        fWide: 1,
+        ..Default::default()
+    });
+    buffer
+        .add(offset)
+        .cast::<u16>()
+        .copy_from_nonoverlapping(names.as_ptr(), names.len());
+    GlobalUnlock(block);
+    if PostMessageW(bar, WM_DROPFILES, block as usize, 0) == 0 {
+        GlobalFree(block);
+        panic!("could not post the file drop")
+    }
+}
+
 pub(super) fn reading_sample() {
     use super::*;
     use locale::Language::*;

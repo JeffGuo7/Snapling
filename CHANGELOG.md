@@ -6,7 +6,7 @@
 
 ### 主要变化
 
-- 按 Alt + Q 后按 F2，分别设置简体中文、英语、日语或韩语界面，翻译目标、本机识别语言和译文字号也可单独修改。支持跟随系统和自动互译。[选择语言](docs/国际化.md)
+- 按 Alt + Q 后按 F2，分别设置简体中文、英语、日语或韩语界面，翻译目标、本机识别语言和译文字号也可单独修改。支持跟随系统和自动互译。可在本机识别语言菜单中查看已安装的识别组件。[选择语言](docs/国际化.md)
 - 长译文支持滚动阅读，原文和译文分别保留阅读位置。Ctrl + 滚轮调整字号，点字号恢复默认。正常截图始终在本机处理。
 - 插件页增加分类、分页、名称与说明搜索。用 F1 看详情、Ctrl + D 固定、Ctrl + I 批量导入、Ctrl + S 单独导出。确认前查看数据用途。整批检查通过后再写入。[插件指南](docs/轻划插件.md)
 - [插件库](https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN)提供四语介绍和文件校验。安装局域网传文件后搜索 `lan`。点开始共享才开放访问。活跃会话在最小化时继续工作，空闲小窗最小化时释放辅助进程。仅用于可信网络，结束前请保存收到的文件。
@@ -19,7 +19,7 @@
 
 ### English
 
-- Open the launcher with Alt + Q and press F2. Pick a UI language, translation target, OCR language and reading size independently. Simplified Chinese, US English, Japanese and Korean are available. Ctrl + wheel resizes text. Click the size to reset it.
+- Open the launcher with Alt + Q and press F2. Pick a UI language, translation target, OCR language and reading size independently. Simplified Chinese, US English, Japanese and Korean are available. Check installed language data from the Local OCR language menu. Ctrl + wheel resizes text. Click the size to reset it.
 - Search, filter and page through plugins. Press F1 for details, Ctrl + D to pin, Ctrl + I to import a batch and Ctrl + S to export one plugin. Browse the [catalog](https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US) for localized manifests and the optional LAN tool. Save received files before ending a session. Use it only on trusted networks.
 - Translation now uses the bundled Pi runtime and a configured online provider. Offline translation models no longer load. Capture, local OCR and local text tools need no model. Sending an image for translation requires confirmation every time.
 - Experimental macOS and Linux builds add `--languages` and localized search. See the [build guide](CONTRIBUTING.md#english).

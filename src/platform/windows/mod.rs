@@ -274,6 +274,7 @@ impl Pending {
 }
 struct App {
     pending: Option<Pending>,
+    inventory: Option<languages::Inventory>,
     foreground: Option<ForegroundWatch>,
     bar: bar::Bar,
     host: HWND,
@@ -901,12 +902,11 @@ unsafe fn run() {
             locale::prefs().font
         );
         println!(
-            "hook={} screenshot={} translate={} tray={} err={}",
+            "hook={} screenshot={} translate={} tray={}",
             !hook.is_null(),
             hot_s,
             hot_t,
             tray_ok,
-            GetLastError()
         );
         let key = NOTIFYICONIDENTIFIER {
             cbSize: size_of::<NOTIFYICONIDENTIFIER>() as _,
@@ -927,6 +927,7 @@ unsafe fn run() {
     let mut retries = 0;
     let mut app = App {
         pending: None,
+        inventory: None,
         foreground: None,
         bar,
         host,
@@ -969,6 +970,8 @@ unsafe fn run() {
         match m {
             #[cfg(test)]
             desktop_test::LANGUAGE => app.language_choice(w as i32),
+            #[cfg(test)]
+            desktop_test::DROP_PLUGINS => desktop_test::drop_plugins(launch),
             QUIT if lan::defer_exit() => continue,
             QUIT => break,
             bar::OPEN => app.open_bar(),
@@ -1046,6 +1049,7 @@ unsafe fn run() {
                     SetTimer(host, 4, 1500, None);
                 }
             }
+            WM_TIMER if h == host && w == languages::INVENTORY_TIMER => app.poll_ocr(),
             WM_TIMER if h == host && w == 4 => {
                 retries += 1;
                 tray_ok = tray(host, NIM_ADD, icon) || tray(host, NIM_MODIFY, icon);
@@ -1086,6 +1090,7 @@ unsafe fn run() {
                     SetForegroundWindow(fg);
                 }
                 match cmd {
+                    languages::CHECK_OCR => app.check_ocr(),
                     100..=156 => {
                         if languages::select(cmd) {
                             tray(host, NIM_MODIFY, icon);

@@ -39,7 +39,7 @@ Copy-Item target\pi\* target\release\kernel
 
 - 安装内核依赖并执行 `npm --prefix kernel run build` 后，运行 `node kernel/check-bundle.cjs`。它通过真实的管道协议和随程序交付的运行时，模拟 DeepSeek 与 OpenCode Go 的文本和逐行译图请求，覆盖四种目标语言。测试只使用合成密钥和固定应答。
 - `cargo run --locked --release --example check_plugins -- skills/snapling-plugin/assets/slug.snapling` 用真实宿主检查导入、导出和多语言搜索。可以接收多个文件。它不会读写本机插件列表。
-- Windows 上可安装 Python 3.11+、pywin32 和 Pillow，执行 `python -X utf8 scripts/windows-smoke.py`。在私有桌面内使用示例数据验证四语面板、翻页、切换后保留结果、模型与快捷键设置、局域网小窗、关闭。截图保存至 `target/ui-smoke/`。此测试不适合无图形桌面的机器。
+- Windows 上可安装 Python 3.11+、pywin32 和 Pillow，执行 `python -X utf8 scripts/windows-smoke.py`。在私有桌面内使用示例数据验证四语面板、识别语言检查、翻页、拖入多文件与整批取消、切换后保留结果、模型与快捷键设置、局域网小窗、关闭。截图保存至 `target/ui-smoke/`。此测试不适合无图形桌面的机器。
 - 可选局域网闭环测试另需 psutil、numpy、opencv-python、playwright 及 Chromium。运行 `python -m playwright install chromium`，将环境变量 `SNAPLING_TEST_LAN` 设为 `1` 后执行相同脚本。它仅监听回环地址，识别演示二维码、核对双向文件、检查最小化、取消退出、清理和断连。不能替代在真实路由器和手机上的跨设备测试。
 - 四语名称、OCR、环境变量和新增文案说明见[国际化](docs/国际化.md)。截图和演示中不要放真实桌面、密钥、分享链接或聊天记录。
 
@@ -79,7 +79,7 @@ On Windows, use `python` in place of `python3`. To run locally, close the instal
 
 [CI](.github/workflows/platform-check.yml) runs on pushes to `main`, pull requests and manual dispatch. It checks all four READMEs, developer guides, installer strings and version stamps, builds and tests on Windows, Linux and Intel macOS, cross-builds for Apple Silicon, bundles the Windows kernel, and exercises the macOS and Linux CLI. It does not publish releases. Interactive desktop access, installed OCR languages and real models require separate testing.
 
-For Windows desktop checks, build the kernel first. Run `node kernel/check-bundle.cjs` for eight offline pipe tests. Run `python -X utf8 scripts/windows-smoke.py` with Python 3.11+, pywin32 and Pillow to exercise a private desktop with synthetic data. For the optional loopback LAN test, install psutil, numpy, opencv-python, playwright and Chromium, then set `SNAPLING_TEST_LAN=1`. Test data stays under `target/`. Do not publish real session links or personal screenshots.
+For Windows desktop checks, build the kernel first. Run `node kernel/check-bundle.cjs` for eight offline pipe tests. Run `python -X utf8 scripts/windows-smoke.py` with Python 3.11+, pywin32 and Pillow to exercise a private desktop with synthetic data, including local OCR discovery and multi-file plugin import, cancellation and duplicate detection. For the optional loopback LAN test, install psutil, numpy, opencv-python, playwright and Chromium, then set `SNAPLING_TEST_LAN=1`. Test data stays under `target/`. Do not publish real session links or personal screenshots.
 
 Validate one or more plugins in memory with `cargo run --locked --release --example check_plugins -- path/to/plugin.snapling`. This uses the host parser and checks export and localized search. It does not modify an installed catalog.
 
