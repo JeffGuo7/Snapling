@@ -1,10 +1,16 @@
 import { build } from 'esbuild'
 import { existsSync, readFileSync, mkdirSync, copyFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { catalogs } from './catalog.mjs'
 import { models, vision } from './translate.mjs'
 const dir = '../target/pi'
 mkdirSync(dir, {recursive:true})
 const output = await build({entryPoints:['main.mjs'], bundle:true, outfile:dir+'/pi.cjs',
+    // Gemini only needs the fetch client. Skip Node's ADC, metadata and proxy dependencies.
+    alias:{'@google/genai':'@google/genai/web'},
+    plugins:[{name:'pi-catalog',setup(builder){
+      builder.onLoad({filter:/[\\/]catalog\.mjs$/}, () => ({contents:'export const catalogs = '+JSON.stringify(catalogs)}))
+    }}],
     platform:'node', target:'node24', minify:true, metafile:true, legalComments:'inline'})
 if (process.platform === 'win32') {
     copyFileSync('node_modules/node-win-x64/bin/node.exe',dir+'/node.exe')

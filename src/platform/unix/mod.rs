@@ -20,7 +20,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, String>;
-const SETUP: &str = "请先打开轻划的「模型设置」选择翻译服务。";
+const SETUP: &str = "请先打开轻划的「模型设置」选择服务商和模型。";
 
 fn config() -> Result<PathBuf> {
     let home = std::env::var_os("HOME").ok_or("未找到用户目录")?;
@@ -59,7 +59,7 @@ fn translate(text: String) -> Result<String> {
 fn configure(args: &[String]) -> Result<()> {
     let name = args.first().ok_or(SETUP)?;
     let dir = base()?;
-    if !provider::PROVIDERS.contains(&name.as_str()) {
+    if !provider::PROVIDERS.iter().any(|p| p.id == *name) {
         return Err(SETUP.into());
     }
     let models = provider::models(&dir, name);
@@ -90,19 +90,24 @@ fn configure(args: &[String]) -> Result<()> {
 }
 
 fn settings() -> Result<()> {
-    let Some(index) = native::choose("翻译服务", &["DeepSeek", "OpenCode Go", "本地离线"])?
-    else {
+    let services: Vec<_> = provider::PROVIDERS
+        .iter()
+        .map(|p| p.name.as_str())
+        .collect();
+    let Some(index) = native::choose("选择服务商", &services)? else {
         return Ok(());
     };
-    let provider = provider::PROVIDERS[index];
+    let provider = provider::PROVIDERS[index].id.as_str();
     let mut args = vec![provider.to_string()];
     if provider != "offline" {
-        let models = provider::models(&base()?, provider);
+        let mut models = provider::models(&base()?, provider);
         if models.is_empty() {
             return Err("缺少当前平台的 Pi 内核，请检查 kernel 目录。".into());
         }
+        let preferred = Choice::preferred(&config()?, provider, &models);
+        models[..=preferred].rotate_right(1);
         let labels: Vec<_> = models.iter().map(String::as_str).collect();
-        let Some(model) = native::choose("在线翻译会向所选服务发送原文", &labels)?
+        let Some(model) = native::choose("选择模型（使用时会向服务商发送原文）", &labels)?
         else {
             return Ok(());
         };
@@ -112,7 +117,7 @@ fn settings() -> Result<()> {
         }
     }
     configure(&args)?;
-    native::show("已保存翻译设置。")
+    native::show("模型设置已保存。")
 }
 
 fn menu() -> Result<()> {

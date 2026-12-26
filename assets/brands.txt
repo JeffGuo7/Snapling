@@ -1,0 +1,20 @@
+deepseek-color deepseek
+opencode opencode-go opencode
+openai openai
+gemini-color google
+claude-color anthropic
+kimi-color moonshotai-cn moonshotai
+minimax-color minimax-cn minimax
+xiaomimimo xiaomi
+qwen-color qwen-token-plan-cn
+zhipu-color zai-coding-cn
+ling-color ant-ling
+openrouter openrouter
+grok xai
+groq groq
+nvidia-color nvidia
+cerebras-color cerebras
+together-color together
+fireworks-color fireworks
+huggingface-color huggingface
+zai zai

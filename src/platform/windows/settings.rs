@@ -1,0 +1,872 @@
+//! Native controls retain IME, password masking, tab order and accessible names.
+//! Both dialogs share the same filtered list and the launcher's drawing primitives.
+use super::*;
+use snapling::provider::{PROVIDERS, models};
+use std::cell::Cell;
+use windows_sys::Win32::UI::Controls::{
+    DRAWITEMSTRUCT, EM_EMPTYUNDOBUFFER, EM_SETCUEBANNER, EM_SETLIMITTEXT, ODS_FOCUS, ODS_SELECTED,
+};
+
+const LIST: i32 = 110;
+const MODEL: i32 = 111;
+const KEY: i32 = 112;
+const CLEAR: i32 = 115;
+const OCR: i32 = 116;
+const SEARCH: i32 = 117;
+const CLOSE: i32 = 118;
+const PICK: u32 = WM_APP + 37;
+const WIDTH: i32 = 660;
+const HEIGHT: i32 = 454;
+const SIDE: i32 = 214;
+const LEFT: i32 = 242;
+const FIELD: i32 = 390;
+const LINE: u32 = color(0xd7e1e6);
+const OCR_NAMES: [&str; 4] = [
+    "自动（仅本机）",
+    "Windows 文字识别",
+    "Tesseract（需安装）",
+    "视觉模型（每次发送前确认）",
+];
+
+// Resource numbers follow the same manifest as build.rs, independent of list filtering.
+fn brand_icon(id: &str) -> Option<u16> {
+    include_str!("../../../assets/brands.txt")
+        .lines()
+        .position(|line| line.split_ascii_whitespace().skip(1).any(|name| name == id))
+        .map(|i| 10 + i as u16)
+}
+
+#[derive(Default)]
+struct Form {
+    // Empty for the main settings dialog. The nested chooser owns its model names.
+    options: Vec<String>,
+    selected: Cell<usize>,
+    ocr: Cell<OcrMode>,
+    saved: Cell<bool>,
+    installed: bool,
+    vision: Cell<bool>,
+    dpi: Cell<i32>,
+    font: EditorFont,
+}
+#[derive(Default)]
+struct EditorFont(Cell<HFONT>);
+impl Drop for EditorFont {
+    fn drop(&mut self) {
+        unsafe {
+            if !self.0.get().is_null() {
+                DeleteObject(self.0.get());
+            }
+        }
+    }
+}
+impl Form {
+    fn picker(&self) -> bool {
+        !self.options.is_empty()
+    }
+    fn z(&self, x: i32) -> i32 {
+        (x * self.dpi.get() + 48) / 96
+    }
+    fn area(&self, x: i32, y: i32, w: i32, h: i32) -> RECT {
+        rect(
+            self.z(x),
+            self.z(y),
+            self.z(x + w) - self.z(x),
+            self.z(y + h) - self.z(y),
+        )
+    }
+    fn provider(&self) -> &str {
+        &PROVIDERS[self.selected.get()].id
+    }
+    unsafe fn choice(&self, h: HWND) -> Choice {
+        Choice {
+            provider: self.provider().to_owned(),
+            model: value(h, MODEL),
+            ocr: self.ocr.get(),
+        }
+    }
+    unsafe fn update_model(&self, h: HWND, name: &str) {
+        SetDlgItemTextW(h, MODEL, wide(name).as_ptr());
+        self.vision.set(self.choice(h).supports_image(&base()));
+        if !self.vision.get() && self.ocr.get() == OcrMode::Vision {
+            self.ocr.set(OcrMode::Auto);
+        }
+        self.update_ocr(h);
+    }
+    unsafe fn update_ocr(&self, h: HWND) {
+        let mode = OcrMode::ALL
+            .iter()
+            .position(|v| *v == self.ocr.get())
+            .unwrap_or_default();
+        SetDlgItemTextW(h, OCR, wide(OCR_NAMES[mode]).as_ptr());
+        InvalidateRect(h, null(), 0);
+    }
+    unsafe fn refresh(&self, h: HWND) {
+        let id = self.provider();
+        let offline = id == "offline";
+        let saved = !offline && key(id).is_some();
+        self.saved.set(saved);
+        let names = models(&base(), id);
+        let model = names.get(Choice::preferred(&config(), id, &names));
+        self.update_model(h, model.map(String::as_str).unwrap_or("未找到模型"));
+        EnableWindow(GetDlgItem(h, MODEL), (names.len() > 1) as _);
+        SetDlgItemTextW(h, KEY, wide("").as_ptr());
+        SendDlgItemMessageW(h, KEY, EM_EMPTYUNDOBUFFER, 0, 0);
+        ShowWindow(GetDlgItem(h, CLEAR), if saved { SW_SHOW } else { SW_HIDE });
+        ShowWindow(GetDlgItem(h, KEY), if offline { SW_HIDE } else { SW_SHOW });
+        let cue = if saved {
+            "已保存，留空可沿用原密钥"
+        } else {
+            "粘贴此服务商的 API 密钥"
+        };
+        SendDlgItemMessageW(h, KEY, EM_SETCUEBANNER, 1, wide(cue).as_ptr() as _);
+        InvalidateRect(h, null(), 0);
+    }
+    unsafe fn filter(&self, h: HWND) {
+        let q = value(h, SEARCH).to_lowercase();
+        let list = GetDlgItem(h, LIST);
+        SendMessageW(list, WM_SETREDRAW, 0, 0);
+        SendMessageW(list, LB_RESETCONTENT, 0, 0);
+        let mut chosen = None;
+        let mut add = |i: usize, name: &str| {
+            let row = SendMessageW(list, LB_ADDSTRING, 0, wide(name).as_ptr() as _);
+            if row >= 0 {
+                SendMessageW(list, LB_SETITEMDATA, row as _, i as _);
+                if i == self.selected.get() {
+                    chosen = Some(row);
+                }
+            }
+        };
+        if self.picker() {
+            for (i, name) in self.options.iter().enumerate() {
+                if name.to_lowercase().contains(&q) {
+                    add(i, name)
+                }
+            }
+        } else {
+            for (i, p) in PROVIDERS.iter().enumerate() {
+                if p.matches(&q) {
+                    add(i, &p.name)
+                }
+            }
+        }
+        if let Some(row) = chosen.or_else(|| self.picker().then_some(0)) {
+            SendMessageW(list, LB_SETCURSEL, row as _, 0);
+        }
+        let any = SendMessageW(list, LB_GETCOUNT, 0, 0) > 0;
+        SendMessageW(list, WM_SETREDRAW, 1, 0);
+        ShowWindow(list, if any { SW_SHOW } else { SW_HIDE });
+        InvalidateRect(list, null(), 0);
+        InvalidateRect(h, null(), 0);
+    }
+    unsafe fn select(&self, h: HWND, first: bool) {
+        let mut row = SendDlgItemMessageW(h, LIST, LB_GETCURSEL, 0, 0);
+        if first && row < 0 {
+            row = SendDlgItemMessageW(h, LIST, LB_SETCURSEL, 0, 0);
+        }
+        if row < 0 {
+            return;
+        }
+        let index = SendDlgItemMessageW(h, LIST, LB_GETITEMDATA, row as _, 0) as usize;
+        if self.picker() {
+            if index < self.options.len() {
+                EndDialog(h, index as isize + 1);
+            }
+        } else if index < PROVIDERS.len() && index != self.selected.replace(index) {
+            self.refresh(h);
+        }
+    }
+    unsafe fn picker_open(&self, h: HWND) {
+        let options = models(&base(), self.provider());
+        if options.len() < 2 {
+            return;
+        }
+        let name = value(h, MODEL);
+        let selected = options.iter().position(|m| *m == name).unwrap_or_default();
+        let picker = Form {
+            options,
+            selected: Cell::new(selected),
+            ..Default::default()
+        };
+        let result = picker.open(h, 102);
+        if result > 0
+            && let Some(model) = picker.options.get(result as usize - 1)
+        {
+            self.update_model(h, model)
+        }
+    }
+    unsafe fn ocr_menu(&self, h: HWND) {
+        let menu = CreatePopupMenu();
+        if menu.is_null() {
+            return;
+        }
+        for (i, mode) in OcrMode::ALL.iter().enumerate() {
+            let mut flags = MF_STRING;
+            if *mode == self.ocr.get() {
+                flags |= MF_CHECKED
+            }
+            if *mode == OcrMode::Vision && !self.vision.get() {
+                flags |= MF_GRAYED
+            }
+            AppendMenuW(menu, flags, i + 1, wide(OCR_NAMES[i]).as_ptr());
+        }
+        let mut r = RECT::default();
+        GetWindowRect(GetDlgItem(h, OCR), &mut r);
+        let result = TrackPopupMenu(
+            menu,
+            TPM_RETURNCMD | TPM_NONOTIFY,
+            r.left,
+            r.bottom,
+            0,
+            h,
+            null(),
+        );
+        DestroyMenu(menu);
+        if result > 0 {
+            self.ocr.set(OcrMode::ALL[result as usize - 1]);
+            self.update_ocr(h);
+        }
+    }
+    unsafe fn open(&self, parent: HWND, id: usize) -> isize {
+        DialogBoxParamW(
+            GetModuleHandleW(null()),
+            id as _,
+            parent,
+            Some(dialog),
+            self as *const _ as isize,
+        )
+    }
+    unsafe fn layout(&self, h: HWND, origin: POINT) {
+        let monitor = MonitorFromPoint(origin, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as _,
+            ..Default::default()
+        };
+        GetMonitorInfoW(monitor, &mut info);
+        let work = info.rcWork;
+        let (mut dpi, mut dy) = (96, 96);
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dy);
+        let max_dpi = ((work.right - work.left - 12) * 96 / WIDTH)
+            .min((work.bottom - work.top - 12) * 96 / HEIGHT);
+        self.dpi.set((dpi as i32).min(max_dpi).max(60));
+        let z = |v| self.z(v);
+        let (w, height, x, y) = if self.picker() {
+            let mut r = RECT::default();
+            GetWindowRect(GetDlgItem(GetParent(h), MODEL), &mut r);
+            (
+                z(FIELD),
+                z(64 + 32 * self.options.len().min(8) as i32),
+                r.left,
+                r.bottom + z(3),
+            )
+        } else {
+            (
+                z(WIDTH),
+                z(HEIGHT),
+                (work.left + work.right - z(WIDTH)) / 2,
+                (work.top + work.bottom - z(HEIGHT)) / 2,
+            )
+        };
+        SetWindowPos(
+            h,
+            null_mut(),
+            x.max(work.left).min(work.right - w),
+            y.max(work.top).min(work.bottom - height),
+            w,
+            height,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+        let place = |id, x, y, w, height| {
+            MoveWindow(GetDlgItem(h, id), z(x), z(y), z(w), z(height), 1);
+        };
+        let font = CreateFontW(
+            -z(14),
+            0,
+            0,
+            0,
+            400,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET as _,
+            0,
+            0,
+            CLEARTYPE_QUALITY as _,
+            0,
+            wide("Microsoft YaHei UI").as_ptr(),
+        );
+        let previous = self.font.0.replace(font);
+        SendDlgItemMessageW(h, SEARCH, WM_SETFONT, font as _, 0);
+        if self.picker() {
+            place(SEARCH, 40, 17, 330, 21);
+            place(
+                LIST,
+                6,
+                54,
+                FIELD - 12,
+                32 * self.options.len().min(8) as i32,
+            );
+        } else {
+            place(SEARCH, 45, 69, 140, 21);
+            place(LIST, 9, 108, SIDE - 18, 9 * 37);
+            place(MODEL, LEFT, 96, FIELD, 38);
+            place(KEY, LEFT + 12, 181, FIELD - 24, 21);
+            place(CLEAR, LEFT + 310, 143, 80, 26);
+            place(OCR, LEFT, 248, FIELD, 38);
+            place(CLOSE, WIDTH - 48, 15, 32, 32);
+            place(IDCANCEL, WIDTH - 212, 399, 80, 36);
+            place(IDOK, WIDTH - 120, 399, 92, 36);
+            SendDlgItemMessageW(h, KEY, WM_SETFONT, font as _, 0);
+        }
+        if !previous.is_null() {
+            DeleteObject(previous);
+        }
+        SendDlgItemMessageW(
+            h,
+            LIST,
+            LB_SETITEMHEIGHT,
+            0,
+            z(if self.picker() { 32 } else { 37 }) as _,
+        );
+    }
+    unsafe fn paint(&self, h: HWND, dc: HDC) {
+        let mut bounds = RECT::default();
+        GetClientRect(h, &mut bounds);
+        let Some(s) = Surface::new(bounds.right, bounds.bottom, None) else {
+            return;
+        };
+        let z = |x| self.z(x);
+        let area = |x, y, w, h| self.area(x, y, w, h);
+        let line = |text: &str, r, size, ink, bold| {
+            s.text(text, r, z(size), bold, ink, DT_SINGLELINE | DT_VCENTER);
+        };
+        let outline = |r: RECT, focus: bool| {
+            s.rounded(r, z(8), if focus { TEAL } else { LINE });
+            let mut inner = r;
+            InflateRect(&mut inner, -1, -1);
+            s.rounded(inner, z(8) - 1, WHITE);
+        };
+        s.fill(bounds, WHITE);
+        if !self.picker() {
+            let id = self.provider();
+            let offline = id == "offline";
+            s.fill(area(0, 0, SIDE, HEIGHT), SOFT);
+            s.fill(rect(z(SIDE), 0, 1, bounds.bottom), HAIRLINE);
+            s.icon(1, z(20), z(18), z(28));
+            line("模型设置", area(58, 15, 134, 34), 17, DARK, true);
+            line(
+                &PROVIDERS[self.selected.get()].name,
+                area(LEFT, 15, 320, 35),
+                20,
+                DARK,
+                true,
+            );
+            line("模型", area(LEFT, 66, 94, 26), 14, DARK, true);
+            if !offline {
+                let (text, bg, ink) = if self.vision.get() {
+                    ("支持图片", MINT, TEAL)
+                } else {
+                    ("仅文字", SOFT, MUTED)
+                };
+                let badge = area(LEFT + FIELD - 70, 68, 70, 22);
+                s.rounded(badge, z(6), bg);
+                s.label(text, badge, z(12), ink, false);
+            }
+            if offline {
+                line("离线组件", area(LEFT, 143, 150, 26), 14, DARK, true);
+                line(
+                    if self.installed {
+                        "已安装，可断网使用"
+                    } else {
+                        "未安装，请从 GitHub 下载离线组件"
+                    },
+                    area(LEFT, 172, FIELD, 38),
+                    14,
+                    MUTED,
+                    false,
+                );
+            } else {
+                line("API 密钥", area(LEFT, 143, 90, 26), 14, DARK, true);
+                outline(area(LEFT, 172, FIELD, 38), GetFocus() == GetDlgItem(h, KEY));
+            }
+            line("截图识别", area(LEFT, 219, 100, 26), 14, DARK, true);
+            let (first, second) = if offline {
+                ("文字和截图均在本机处理。", "中英双向翻译，无需 API 密钥。")
+            } else if self.ocr.get() == OcrMode::Vision {
+                (
+                    "每次确认后才会把截图选区发送给当前服务。",
+                    "调用在线模型可能产生费用。",
+                )
+            } else {
+                (
+                    "截图在本机识别，仅将原文发送给当前服务。",
+                    if id.starts_with("opencode")
+                        || id.contains("coding")
+                        || id.contains("token-plan")
+                    {
+                        "请确认套餐支持当前用途，并留意服务费用。"
+                    } else {
+                        "调用在线模型可能产生费用。"
+                    },
+                )
+            };
+            s.rounded(area(LEFT, 304, FIELD, 62), z(9), color(0xf1f8f7));
+            let shield = [
+                (0, 0),
+                (7, -3),
+                (14, 0),
+                (14, 6),
+                (12, 10),
+                (7, 14),
+                (2, 10),
+                (0, 6),
+                (0, 0),
+            ];
+            s.stroke(
+                &shield.map(|(x, y)| (z(LEFT + 15 + x), z(323 + y))),
+                z(1).max(1),
+                TEAL,
+            );
+            s.stroke(
+                &[
+                    (z(LEFT + 19), z(328)),
+                    (z(LEFT + 21), z(330)),
+                    (z(LEFT + 25), z(326)),
+                ],
+                z(1).max(1),
+                TEAL,
+            );
+            line(
+                first,
+                area(LEFT + 42, 313, FIELD - 46, 22),
+                13,
+                color(0x305a55),
+                false,
+            );
+            line(
+                second,
+                area(LEFT + 42, 335, FIELD - 46, 22),
+                13,
+                MUTED,
+                false,
+            );
+            s.fill(rect(z(SIDE), z(382), bounds.right - z(SIDE), 1), HAIRLINE);
+            if !offline {
+                line(
+                    if self.saved.get() {
+                        "密钥已保存在本机"
+                    } else {
+                        "密钥仅保存在本机"
+                    },
+                    area(LEFT, 399, 172, 36),
+                    12,
+                    MUTED,
+                    false,
+                );
+            }
+        }
+        let (x, y, w) = if self.picker() {
+            (10, 9, FIELD - 20)
+        } else {
+            (16, 61, SIDE - 32)
+        };
+        outline(area(x, y, w, 36), GetFocus() == GetDlgItem(h, SEARCH));
+        let lens: Vec<_> = (0..=18)
+            .map(|n| {
+                let a = n as f32 * std::f32::consts::TAU / 18.;
+                (
+                    z(x + 15) + (z(5) as f32 * a.cos()).round() as i32,
+                    z(y + 17) + (z(5) as f32 * a.sin()).round() as i32,
+                )
+            })
+            .collect();
+        s.stroke(&lens, z(1).max(1), MUTED);
+        s.stroke(
+            &[(z(x + 19), z(y + 21)), (z(x + 23), z(y + 25))],
+            z(1).max(1),
+            MUTED,
+        );
+        if SendDlgItemMessageW(h, LIST, LB_GETCOUNT, 0, 0) == 0 {
+            s.label("没有匹配项", area(x, y + 44, w, 42), z(13), MUTED, false);
+        }
+        s.border(bounds, LINE);
+        BitBlt(dc, 0, 0, bounds.right, bounds.bottom, s.dc, 0, 0, SRCCOPY);
+    }
+
+    unsafe fn draw(&self, h: HWND, d: &DRAWITEMSTRUCT) {
+        let r = d.rcItem;
+        let (w, height) = (r.right - r.left, r.bottom - r.top);
+        let Some(s) = Surface::new(w, height, None) else {
+            return;
+        };
+        let z = |x| self.z(x);
+        let id = d.CtlID as i32;
+        let all = rect(0, 0, w, height);
+        s.fill(
+            all,
+            if id == LIST && !self.picker() {
+                SOFT
+            } else {
+                WHITE
+            },
+        );
+        let focus = d.itemState & ODS_FOCUS != 0;
+        let pressed = d.itemState & ODS_SELECTED != 0;
+        if id == LIST {
+            if d.itemID == u32::MAX {
+                return;
+            }
+            let i = d.itemData;
+            let label = if self.picker() {
+                self.options.get(i)
+            } else {
+                PROVIDERS.get(i).map(|p| &p.name)
+            };
+            let Some(text) = label else { return };
+            let active = if self.picker() {
+                pressed
+            } else {
+                self.selected.get() == i
+            };
+            if active {
+                s.rounded(rect(0, z(1), w, height - z(2)), z(7), color(0xdaf1ec));
+            }
+            let offset = if self.picker() {
+                z(10)
+            } else {
+                let size = z(20);
+                let x = z(11);
+                let y = (height - size) / 2;
+                if let Some(icon) = brand_icon(&PROVIDERS[i].id) {
+                    s.icon(icon, x, y, size);
+                } else {
+                    // Local translation has no external provider.
+                    s.rounded(rect(x, y + z(2), size, z(13)), z(3), TEAL);
+                    s.rounded(rect(x + z(2), y + z(4), size - 2 * z(2), z(9)), z(1), WHITE);
+                    s.fill(rect(x + z(9), y + z(15), z(2), z(2)), TEAL);
+                    s.rounded(rect(x + z(4), y + z(17), z(12), z(2)), z(1), TEAL);
+                }
+                z(41)
+            };
+            s.text(
+                text,
+                rect(offset, 0, w - offset - z(5), height),
+                z(13),
+                active,
+                if active { TEAL } else { DARK },
+                DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+            );
+        } else if id == MODEL || id == OCR {
+            let enabled = IsWindowEnabled(d.hwndItem) != 0;
+            s.rounded(all, z(8), if focus || pressed { TEAL } else { LINE });
+            s.rounded(
+                rect(1, 1, w - 2, height - 2),
+                z(8) - 1,
+                if pressed || !enabled { SOFT } else { WHITE },
+            );
+            s.text(
+                &value(h, id),
+                rect(z(12), 0, w - z(46), height),
+                z(14),
+                false,
+                DARK,
+                DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
+            if enabled {
+                let (cx, cy) = (w - z(20), height / 2);
+                s.stroke(
+                    &[
+                        (cx - z(4), cy - z(2)),
+                        (cx, cy + z(2)),
+                        (cx + z(4), cy - z(2)),
+                    ],
+                    z(2),
+                    MUTED,
+                );
+            }
+        } else if id == CLOSE {
+            s.close_button(&mut Controls::default(), all);
+        } else {
+            let primary = id == IDOK;
+            if primary || focus || pressed || id == IDCANCEL {
+                s.rounded(
+                    all,
+                    z(8),
+                    if primary {
+                        if pressed { color(0x055e57) } else { TEAL }
+                    } else if pressed {
+                        MINT
+                    } else {
+                        SOFT
+                    },
+                );
+            }
+            s.label(
+                &value(h, id),
+                all,
+                z(if id == CLEAR { 12 } else { 14 }),
+                if primary {
+                    WHITE
+                } else if id == CLEAR {
+                    color(0xa34439)
+                } else {
+                    DARK
+                },
+                primary,
+            );
+        }
+        if focus && id != LIST && id != MODEL && id != OCR {
+            let mut inside = all;
+            InflateRect(&mut inside, -z(4), -z(4));
+            DrawFocusRect(s.dc, &inside);
+        }
+        BitBlt(d.hDC, r.left, r.top, w, height, s.dc, 0, 0, SRCCOPY);
+    }
+}
+
+unsafe extern "system" fn control(
+    h: HWND,
+    m: u32,
+    w: usize,
+    l: isize,
+    id: usize,
+    picker: usize,
+) -> isize {
+    let parent = GetParent(h);
+    if m == WM_GETDLGCODE
+        && (w == VK_RETURN as usize || w == VK_UP as usize || w == VK_DOWN as usize)
+    {
+        return DLGC_WANTMESSAGE as _;
+    }
+    if m == WM_KEYDOWN {
+        if w == VK_RETURN as usize {
+            PostMessageW(parent, PICK, 1, 0);
+            return 0;
+        }
+        if id == SEARCH as usize && (w == VK_UP as usize || w == VK_DOWN as usize) {
+            let list = GetDlgItem(parent, LIST);
+            if IsWindowVisible(list) != 0 {
+                SetFocus(list);
+                if SendMessageW(list, LB_GETCURSEL, 0, 0) < 0 {
+                    SendMessageW(list, LB_SETCURSEL, 0, 0);
+                    if picker == 0 {
+                        PostMessageW(parent, PICK, 0, 0);
+                    }
+                } else {
+                    SendMessageW(list, m, w, l);
+                }
+            }
+            return 0;
+        }
+    }
+    if m == WM_LBUTTONUP && picker == 1 && id == LIST as usize {
+        let hit = SendMessageW(h, LB_ITEMFROMPOINT, 0, l);
+        if hit >> 16 == 0 && hit == SendMessageW(h, LB_GETCURSEL, 0, 0) {
+            PostMessageW(parent, PICK, 0, 0);
+        }
+    }
+    DefSubclassProc(h, m, w, l)
+}
+
+unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
+    if m == WM_INITDIALOG {
+        SetWindowLongPtrW(h, GWLP_USERDATA, l);
+    }
+    // DialogBoxParamW is synchronous. The caller owns Form until EndDialog returns.
+    let Some(form) = (GetWindowLongPtrW(h, GWLP_USERDATA) as *const Form).as_ref() else {
+        return 0;
+    };
+    let picker = form.picker();
+    match m {
+        WM_INITDIALOG => {
+            SetWindowLongPtrW(h, GWL_STYLE, (WS_POPUP | WS_CLIPCHILDREN) as _);
+            let corners = 2i32;
+            DwmSetWindowAttribute(
+                h,
+                DWMWA_WINDOW_CORNER_PREFERENCE as _,
+                (&corners as *const i32).cast(),
+                4,
+            );
+            let mut origin = cursor();
+            if picker {
+                origin = POINT::default();
+                ClientToScreen(GetParent(h), &mut origin);
+            }
+            form.layout(h, origin);
+            for id in [SEARCH, LIST] {
+                SetWindowSubclass(GetDlgItem(h, id), Some(control), id as _, picker as _);
+            }
+            let hint = if picker {
+                format!("搜索模型名称（共 {} 个）", form.options.len())
+            } else {
+                "搜索服务商".to_owned()
+            };
+            SendDlgItemMessageW(h, SEARCH, EM_SETCUEBANNER, 1, wide(&hint).as_ptr() as _);
+            SendDlgItemMessageW(h, SEARCH, EM_SETLIMITTEXT, 128, 0);
+            if !picker {
+                SendDlgItemMessageW(h, KEY, EM_SETLIMITTEXT, 1024, 0);
+                form.refresh(h);
+            }
+            form.filter(h);
+            SetFocus(GetDlgItem(h, SEARCH));
+            return 0;
+        }
+        WM_ERASEBKGND => return 1,
+        WM_PAINT => {
+            let mut ps = PAINTSTRUCT::default();
+            let dc = BeginPaint(h, &mut ps);
+            form.paint(h, dc);
+            EndPaint(h, &ps);
+        }
+        WM_PRINTCLIENT => form.paint(h, w as _),
+        WM_DRAWITEM => form.draw(h, &*(l as *const DRAWITEMSTRUCT)),
+        WM_CTLCOLORLISTBOX | WM_CTLCOLOREDIT => {
+            let bg = if m == WM_CTLCOLORLISTBOX && !picker {
+                SOFT
+            } else {
+                WHITE
+            };
+            SetTextColor(w as _, DARK);
+            SetBkColor(w as _, bg);
+            SetDCBrushColor(w as _, bg);
+            return GetStockObject(DC_BRUSH) as _;
+        }
+        WM_LBUTTONDOWN if !picker && ((l >> 16) as i16 as i32) < form.z(55) => {
+            ReleaseCapture();
+            SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as _, 0);
+        }
+        WM_DPICHANGED => {
+            let r = *(l as *const RECT);
+            form.layout(
+                h,
+                POINT {
+                    x: (r.left + r.right) / 2,
+                    y: (r.top + r.bottom) / 2,
+                },
+            );
+            InvalidateRect(h, null(), 0);
+        }
+        WM_ACTIVATE if picker && w & 65535 == WA_INACTIVE as usize => {
+            // Deactivation also fires inside EndDialog. Don't overwrite a selection.
+            PostMessageW(h, WM_CLOSE, 0, 0);
+        }
+        WM_CLOSE => {
+            EndDialog(h, 0);
+        }
+        PICK => {
+            form.select(h, w != 0);
+            if !picker && w != 0 {
+                SetFocus(GetDlgItem(h, MODEL));
+            }
+        }
+        WM_COMMAND => {
+            let event = (w >> 16) as u32;
+            match (w & 65535) as i32 {
+                SEARCH if event == EN_CHANGE => form.filter(h),
+                SEARCH | KEY if event == EN_SETFOCUS || event == EN_KILLFOCUS => {
+                    InvalidateRect(h, null(), 0);
+                }
+                LIST if !picker && event == LBN_SELCHANGE => form.select(h, false),
+                IDCANCEL | CLOSE => {
+                    EndDialog(h, 0);
+                }
+                IDOK if picker => form.select(h, true),
+                MODEL if !picker => form.picker_open(h),
+                OCR if !picker => form.ocr_menu(h),
+                CLEAR if !picker && form.saved.get() => {
+                    let id = form.provider();
+                    let message = format!(
+                        "从本机清除 {} 的密钥？清除后需要重新输入。",
+                        PROVIDERS[form.selected.get()].name
+                    );
+                    if MessageBoxW(
+                        h,
+                        wide(&message).as_ptr(),
+                        wide("轻划").as_ptr(),
+                        MB_YESNO | MB_DEFBUTTON2,
+                    ) == IDYES
+                    {
+                        if CredDeleteW(credential_name(id).as_ptr(), CRED_TYPE_GENERIC, 0) == 0 {
+                            notice("清除失败，请检查系统凭据。");
+                        } else {
+                            form.saved.set(false);
+                            ShowWindow(GetDlgItem(h, CLEAR), SW_HIDE);
+                            SendDlgItemMessageW(
+                                h,
+                                KEY,
+                                EM_SETCUEBANNER,
+                                1,
+                                wide("粘贴此服务商的 API 密钥").as_ptr() as _,
+                            );
+                            SetFocus(GetDlgItem(h, KEY));
+                            InvalidateRect(h, null(), 0);
+                        }
+                    }
+                }
+                IDOK => match save(h, form.choice(h)) {
+                    Ok(()) => {
+                        EndDialog(h, 1);
+                    }
+                    Err(msg) => {
+                        MessageBoxW(
+                            h,
+                            wide(msg).as_ptr(),
+                            wide("轻划 · 模型设置").as_ptr(),
+                            MB_OK | MB_ICONINFORMATION,
+                        );
+                    }
+                },
+                _ => return 0,
+            }
+        }
+        _ => return 0,
+    }
+    1
+}
+pub unsafe fn settings(parent: HWND) {
+    let old = Choice::read(&config());
+    let form = Form {
+        installed: snapling::provider::offline_ready(&base()),
+        ..Default::default()
+    };
+    if let Some(choice) = old {
+        form.selected.set(
+            PROVIDERS
+                .iter()
+                .position(|p| p.id == choice.provider)
+                .unwrap_or_default(),
+        );
+        form.ocr.set(choice.ocr);
+    }
+    if form.open(parent, 101) < 0 {
+        notice("无法打开模型设置。")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_online_provider_has_a_loadable_logo() {
+        for service in PROVIDERS.iter() {
+            if service.id == "offline" {
+                assert_eq!(brand_icon(&service.id), None);
+                continue;
+            }
+            let id = brand_icon(&service.id).unwrap();
+            for size in [20, 25, 30, 35, 40, 45, 50, 55, 60] {
+                unsafe {
+                    let icon = LoadImageW(
+                        GetModuleHandleW(null()),
+                        id as usize as _,
+                        IMAGE_ICON,
+                        size,
+                        size,
+                        LR_DEFAULTCOLOR,
+                    );
+                    assert!(!icon.is_null(), "{} at {}px", service.id, size);
+                    DestroyIcon(icon);
+                }
+            }
+        }
+    }
+}

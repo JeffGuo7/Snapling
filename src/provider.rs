@@ -1,13 +1,38 @@
 use crate::engine;
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     fs,
     io::{BufRead, BufReader, Write},
     path::Path,
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
-pub const PROVIDERS: [&str; 3] = ["deepseek", "opencode-go", "offline"];
+pub struct Provider {
+    pub id: String,
+    pub name: String,
+    search: String,
+}
+
+impl Provider {
+    pub fn matches(&self, query: &str) -> bool {
+        self.search.contains(&query.trim().to_lowercase())
+    }
+}
+
+// The Pi build, desktop pickers and Windows uninstaller share this allowlist.
+pub static PROVIDERS: std::sync::LazyLock<Vec<Provider>> = std::sync::LazyLock::new(|| {
+    let data: Vec<Value> = serde_json::from_str(include_str!("../kernel/providers.json")).unwrap();
+    data.iter()
+        .map(|row| {
+            let id = row["id"].as_str().unwrap().to_owned();
+            let name = row["name"].as_str().unwrap().to_owned();
+            let alias = row["alias"].as_str().unwrap_or("");
+            let search = format!("{name} {id} {alias}").to_lowercase();
+            Provider { id, name, search }
+        })
+        .collect()
+});
 pub const KEY_ERROR: &str = "请在「模型设置」中填写此服务的 API 密钥。";
 pub const KERNEL_ERROR: &str = "无法启动内置 Pi，请重新安装轻划。";
 pub fn offline_ready(b: &Path) -> bool {
@@ -56,17 +81,38 @@ impl Choice {
     pub fn read(path: &Path) -> Option<Self> {
         Self::parse(&fs::read(path).ok()?)
     }
+    // Keep preferences separate from secrets. Also migrate the active pair in legacy files.
+    fn preferences(path: &Path) -> BTreeMap<String, String> {
+        let bytes = fs::read(path).unwrap_or_default();
+        let saved: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+        let mut names = BTreeMap::new();
+        for service in PROVIDERS.iter() {
+            if let Some(model) = saved["lastModels"][&service.id].as_str() {
+                names.insert(service.id.clone(), model.to_owned());
+            }
+        }
+        if let Some(active) = Self::parse(&bytes) {
+            names.insert(active.provider, active.model);
+        }
+        names
+    }
+    pub fn preferred(path: &Path, provider: &str, models: &[String]) -> usize {
+        Self::preferences(path)
+            .get(provider)
+            .and_then(|last| models.iter().position(|name| name == last))
+            .unwrap_or_default()
+    }
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        fs::write(
-            path,
-            json!({"provider":self.provider,"model":self.model,"ocr":self.ocr.id()}).to_string(),
-        )
+        let mut names = Self::preferences(path);
+        names.insert(self.provider.clone(), self.model.clone());
+        let document = json!({"provider":self.provider,"model":self.model,"ocr":self.ocr.id(),"lastModels":names});
+        fs::write(path, document.to_string())
     }
     fn parse(data: &[u8]) -> Option<Self> {
         let v: Value = serde_json::from_slice(data).ok()?;
         let provider = v["provider"].as_str()?;
         let model = v["model"].as_str()?;
-        PROVIDERS.contains(&provider).then(|| Self {
+        PROVIDERS.iter().any(|p| p.id == provider).then(|| Self {
             provider: provider.into(),
             model: model.into(),
             ocr: OcrMode::ALL
@@ -97,17 +143,13 @@ impl Choice {
 }
 pub fn models(base: &Path, provider: &str) -> Vec<String> {
     let offline = provider == "offline";
-    let mut models: Vec<String> = if offline {
+    if offline {
         vec!["OPUS-MT  ·  中英双向".into()]
     } else {
         let data = fs::read(base.join("kernel/models.json")).unwrap_or_default();
         let catalog: Value = serde_json::from_slice(&data).unwrap_or_default();
         serde_json::from_value(catalog[provider].clone()).unwrap_or_default()
-    };
-    if provider == "opencode-go" {
-        models.sort_by_key(|s| s != "deepseek-v4.1-flash");
     }
-    models
 }
 fn response(line: &str) -> Result<String, String> {
     let v: Value = serde_json::from_str(line).map_err(|_| KERNEL_ERROR)?;
@@ -244,6 +286,45 @@ fn invoke(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn services_are_unique_and_searchable() {
+        let mut ids = std::collections::HashSet::new();
+        for item in PROVIDERS.iter() {
+            assert!(ids.insert(&item.id));
+            assert!(item.matches(&item.id));
+            assert!(item.matches(&item.name));
+            let data = json!({"provider":item.id, "model":"example"});
+            assert_eq!(
+                Choice::parse(data.to_string().as_bytes()).unwrap().provider,
+                item.id
+            );
+        }
+        for query in ["gPt", "谷歌", "智谱", "Kimi", "glm", "通义", "deepseek"] {
+            assert!(PROVIDERS.iter().any(|p| p.matches(query)));
+        }
+    }
+    #[test]
+    fn saved_model_per_provider_and_legacy_migration() {
+        let dir = std::env::current_exe()
+            .unwrap()
+            .with_file_name(format!("snapling-prefs-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("provider.json");
+        fs::write(&path, br#"{"provider":"deepseek","model":"old"}"#).unwrap();
+        let current = Choice {
+            provider: "openai".into(),
+            model: "new".into(),
+            ocr: OcrMode::Auto,
+        };
+        current.save(&path).unwrap();
+        assert_eq!(Choice::read(&path), Some(current));
+        let list = ["default".into(), "old".into(), "new".into()];
+        assert_eq!(Choice::preferred(&path, "deepseek", &list), 1);
+        assert_eq!(Choice::preferred(&path, "openai", &list), 2);
+        assert_eq!(Choice::preferred(&path, "deepseek", &list[..1]), 0);
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
     #[test]
     fn existing_config_and_errors() {
         let old = Choice::parse(br#"{"provider":"offline","model":"OPUS-MT"}"#).unwrap();

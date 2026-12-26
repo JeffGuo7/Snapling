@@ -40,13 +40,30 @@ fn main() {
     if target != "windows" {
         return;
     }
+    // Native edit cue banners and themed scrollbars without a UI dependency.
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bin=snapling=/MANIFEST:EMBED");
+        println!(
+            r#"cargo:rustc-link-arg-bin=snapling=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"#
+        );
+    }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     for name in ["snapling.ico", "translate.ico", "capture.ico"] {
         println!("cargo:rerun-if-changed=assets/{name}");
         fs::copy(format!("assets/{name}"), out.join(name)).unwrap();
     }
     println!("cargo:rerun-if-changed=assets/provider.rc");
-    fs::copy("assets/provider.rc", out.join("app.rc")).unwrap();
+    let mut rc_source = fs::read_to_string("assets/provider.rc").unwrap();
+    println!("cargo:rerun-if-changed=assets/brands.txt");
+    for (i, line) in include_str!("assets/brands.txt").lines().enumerate() {
+        let slug = line.split_whitespace().next().unwrap();
+        let name = format!("brand-{slug}.ico");
+        let path = format!("assets/brands/{slug}.ico");
+        println!("cargo:rerun-if-changed={path}");
+        fs::copy(path, out.join(&name)).unwrap();
+        rc_source.push_str(&format!("\n{} ICON \"{name}\"\n", 10 + i));
+    }
+    fs::write(out.join("app.rc"), rc_source).unwrap();
     let kits = PathBuf::from(env::var_os("ProgramFiles(x86)").unwrap()).join("Windows Kits/10/bin");
     let rc = fs::read_dir(kits)
         .unwrap()

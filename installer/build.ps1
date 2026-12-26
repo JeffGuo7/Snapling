@@ -86,6 +86,12 @@ $cleanup=foreach ($path in $data.Keys) { 'Delete "$INSTDIR\'+$path+'"' }
 $cleanup+=@('RMDir "$INSTDIR\models\en-zh"','RMDir "$INSTDIR\models\zh-en"','RMDir "$INSTDIR\models"')
 if (!$Offline) {
     $cleanup | Set-Content target\offline-cleanup.nsh -Encoding utf8BOM
+    $credentials=foreach ($service in (Get-Content kernel\providers.json -Raw | ConvertFrom-Json)) {
+        if ($service.id -eq 'offline') {continue}
+        if ($service.id -notmatch '^[a-z0-9-]+$') { throw 'Invalid provider id' }
+        "System::Call 'advapi32::CredDeleteW(w ""Snapling/$($service.id)"", i 1, i 0)'"
+    }
+    $credentials | Set-Content target\credential-cleanup.nsh -Encoding utf8BOM
     $uninstall=foreach ($path in $main.Keys) { 'Delete "$INSTDIR\'+$path+'"' }
     $uninstall+='RMDir "$INSTDIR\kernel"'
     ($uninstall+$cleanup) | Set-Content target\uninstaller-files.nsh -Encoding utf8BOM

@@ -24,8 +24,7 @@ function raster(svg, size) {
   return PNG.sync.write(png)
 }
 
-function icon(name, sizes) {
-  const svg = readFileSync(name + '.svg')
+function icon(name, sizes, svg = readFileSync(name + '.svg')) {
   const entries = [...new Set(sizes)].sort((a,b) => a - b)
   const header = Buffer.alloc(6 + entries.length * 16)
   header.writeUInt16LE(1, 2)
@@ -50,3 +49,17 @@ const scaled = size => Array.from({length: 9}, (_, i) => Math.round(size * (4 + 
 icon('swift', [...scaled(16), ...scaled(30), 64, 96, 128, 256])
 icon('translate', [...scaled(22), ...scaled(30), ...scaled(32)])
 icon('capture', scaled(32))
+
+// Build only the marks used in settings. Preserve each logo's aspect ratio within the square.
+const providers = JSON.parse(readFileSync('../kernel/providers.json','utf8'))
+const pending = new Set(providers.map(p => p.id).filter(id => id !== 'offline'))
+for (const line of readFileSync('brands.txt','utf8').trim().split(/\r?\n/)) {
+  const [slug,...ids] = line.split(/\s+/)
+  for (const id of ids) if (!pending.delete(id)) throw Error('Unknown or duplicate provider: '+id)
+  const source = ['openrouter','opencode'].includes(slug)
+    ? 'brands/'+slug+'.svg' : 'node_modules/@lobehub/icons-static-svg/icons/'+slug+'.svg'
+  const svg = readFileSync(source, 'utf8')
+  const square = svg.replace(/<svg\b[^>]*>/, tag => tag.replace(/\b(width|height)="[^"]*"/g, '$1="96"'))
+  icon('brands/'+slug, scaled(20), square)
+}
+if (pending.size) throw Error('Missing provider icons: '+[...pending])

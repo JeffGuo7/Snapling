@@ -185,7 +185,7 @@ unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool, low_memory: bool)
         11,
         wide("开机自启").as_ptr(),
     );
-    AppendMenuW(m, MF_STRING, 10, wide("翻译模型与密钥…").as_ptr());
+    AppendMenuW(m, MF_STRING, 10, wide("模型与密钥…").as_ptr());
     AppendMenuW(
         m,
         MF_STRING | if low_memory { MF_CHECKED } else { 0 },
@@ -858,7 +858,7 @@ unsafe fn run() {
                     3 => app.translate(Some(clip_read(host).unwrap_or_default()), 0),
                     4 => app.capture(),
                     5 => notice(
-                        "轻划  ·  中英互译与截图\n\n点「模型设置」选择翻译服务并设置密钥。在线翻译会发送原文。\n\nAlt + Q 打开工具搜索。上下键选择，回车打开。输入整句可直接翻译，Ctrl + Enter 强制翻译原文。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 Ctrl + Alt + T，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\nCtrl + Alt + S 框选，T 翻译，回车或双击复制，S 保存，Esc 取消。\n默认在本机识别。在线翻译发送原文，视觉模型每次发送截图前都会询问。\n在工具搜索左下角或托盘菜单切换开机自启。\n未划词时按中键打开工具搜索，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
+                        "轻划  ·  中英互译与截图\n\n点「模型设置」选择服务商和模型，填写密钥。在线翻译会发送原文。\n\nAlt + Q 打开工具搜索。上下键选择，回车打开。输入整句可直接翻译，Ctrl + Enter 强制翻译原文。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 Ctrl + Alt + T，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\nCtrl + Alt + S 框选，T 翻译，回车或双击复制，S 保存，Esc 取消。\n默认在本机识别。在线翻译发送原文，视觉模型每次发送截图前都会询问。\n在工具搜索左下角或托盘菜单切换开机自启。\n未划词时按中键打开工具搜索，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
                     ),
                     6 => break,
                     _ => (),

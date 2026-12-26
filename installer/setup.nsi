@@ -114,8 +114,7 @@ Section "Uninstall"
   !include "..\target\uninstaller-files.nsh"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Snapling"
   Delete "$INSTDIR\provider.json"
-  System::Call 'advapi32::CredDeleteW(w "Snapling/deepseek", i 1, i 0)'
-  System::Call 'advapi32::CredDeleteW(w "Snapling/opencode-go", i 1, i 0)'
+  !include "..\target\credential-cleanup.nsh"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${KEY}"
