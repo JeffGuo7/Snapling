@@ -17,3 +17,5 @@ Desktop.ini
 /previews/translation.png
 /kernel/node_modules/
 /assets/node_modules/
+/portable/provider.json
+.DS_Store

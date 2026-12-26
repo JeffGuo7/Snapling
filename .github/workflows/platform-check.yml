@@ -1,30 +1,70 @@
-name: Native desktop checks
+name: CI
+
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
+  repository:
+    name: Documentation and versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/check-repository.py
+
   native:
+    name: Rust and Pi (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: cargo build --release --locked
-      - run: cargo test --release --locked -- --skip engine::tests::offline
-      - run: npm --prefix kernel ci --ignore-scripts
-      - run: npm --prefix kernel test
-      - name: Smoke test native command entry
+      - name: Set up stable Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: cargo +stable fmt --all --check
+      - name: Lint all targets
+        run: cargo +stable clippy --locked --release --all-targets -- -D warnings
+      - name: Build the native application
+        run: cargo +stable build --release --locked
+      # The optional model weights and ONNX runtime are not part of a checkout.
+      - name: Test without offline model files
+        run: cargo +stable test --release --locked -- --skip engine::tests::offline
+      - name: Exercise the CLI without a desktop session
         if: runner.os != 'Windows'
         shell: bash
         run: |
           target/release/snapling --help
           printf 'jt' | target/release/snapling --search | grep -Fx '截图'
           printf 'fy' | target/release/snapling --search | grep -Fx '翻译'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install locked kernel dependencies
+        run: npm --prefix kernel ci --ignore-scripts --no-audit --no-fund
+      - name: Test Pi with simulated providers
+        run: npm --prefix kernel test
+      - name: Check the Windows Pi bundle and its license files
+        if: runner.os == 'Windows'
+        run: npm --prefix kernel run build

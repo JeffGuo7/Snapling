@@ -1,0 +1,28 @@
+name: 问题反馈 · Bug report
+description: 报告可复现的问题 / Report a reproducible problem
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是公开页面。请勿提供密钥、私人原文、截图中的个人信息或完整配置文件。
+        This report is public. Remove credentials, private text, personal screenshots and configuration files.
+  - type: input
+    id: environment
+    attributes:
+      label: 轻划版本、系统和显示缩放 / App version, OS and display scaling
+      placeholder: Snapling 0.7.0, Windows 11 x64, 150%
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 如果与翻译有关，请注明识别方式和模型名称。For translation issues, include OCR mode and model name.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 预期和实际结果 / Expected and actual results
+    validations:
+      required: true

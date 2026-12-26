@@ -1,0 +1,16 @@
+name: 功能建议 · Feature request
+description: 分享使用场景和改进建议 / Suggest a workflow improvement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 当前操作有什么不便？ / What gets in your way?
+      description: 请用不含个人信息的例子。Use an example without personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望怎样操作？ / How should it work?
+    validations:
+      required: true
