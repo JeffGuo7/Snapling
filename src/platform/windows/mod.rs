@@ -2,6 +2,7 @@
 mod bar;
 mod compat;
 mod draw;
+mod files;
 mod input;
 mod lan;
 mod lan_files;
@@ -952,7 +953,7 @@ unsafe fn run() {
             WM_KEYDOWN
                 if app.bar.visible
                     && (h == edit || h == launch)
-                    && matches!(w as u16, VK_RETURN | VK_ESCAPE | VK_UP | VK_DOWN)
+                    && app.bar_handles(w as u16)
                     && !bar::composing(edit) =>
             {
                 app.bar_key(w as u16, l & (1 << 30) != 0)
@@ -1013,6 +1014,20 @@ unsafe fn run() {
                 }
             }
             TRAY if l as u32 == WM_LBUTTONUP => app.open_bar(),
+            WM_DROPFILES if h == launch => {
+                let paths = files::dropped(w as HDROP);
+                if app.bar.visible && app.bar.managing && !app.bar.translating {
+                    app.import_selection(Some(paths));
+                }
+            }
+            WM_RBUTTONUP
+                if h == launch && app.bar.managing && !app.bar.translating && app.bar.visible =>
+            {
+                app.context_plugin(POINT {
+                    x: l as i16 as i32,
+                    y: (l >> 16) as i16 as i32,
+                });
+            }
             WM_RBUTTONUP if h == launch => {
                 PostMessageW(host, TRAY, 0, WM_RBUTTONUP as _);
             }

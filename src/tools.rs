@@ -1,5 +1,19 @@
 //! Built-in commands. Matching only reads metadata; executing a hit is explicit.
 use std::borrow::Cow;
+mod pages;
+pub use pages::Pages;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Filter {
+    #[default]
+    All,
+    Home,
+    BuiltIn,
+    Imported,
+}
+impl Filter {
+    pub const LIST: [Self; 4] = [Self::All, Self::Home, Self::BuiltIn, Self::Imported];
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Command {
@@ -125,6 +139,10 @@ pub enum Action {
     Plugin(usize),
     Manage,
     Install,
+    Library,
+    Filter(Filter),
+    Page(bool),
+    More(usize),
     Pin(usize),
     Remove(usize),
     TranslateText,
@@ -169,6 +187,7 @@ impl Action {
             | Action::Settings
             | Action::Plugin(_)
             | Action::Manage
+            | Action::Library
             | Action::Install => Some(Target::Preference(self)),
             _ => None,
         }

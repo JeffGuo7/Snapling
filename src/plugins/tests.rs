@@ -178,3 +178,60 @@ fn install_pin_update_search_and_remove() {
     fs::remove_file(dir.join("plugins.lock")).unwrap();
     fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+fn scopes_do_not_let_descriptions_intercept_regular_translation() {
+    let mut lib = Catalog::default();
+    let mut s = Search::default();
+    let slug = Plugin::parse(SLUG).unwrap();
+    let description = slug.description.clone();
+    let idx = lib.add(slug).unwrap();
+    lib.search_scoped(&mut s, "", Some(Filter::Imported));
+    assert_eq!(s.results, [Action::Plugin(idx)]);
+    lib.search_scoped(&mut s, "", Some(Filter::Home));
+    assert_eq!(
+        s.results,
+        [Action::Tool(0), Action::Tool(1), Action::Plugin(idx)]
+    );
+    lib.search_scoped(&mut s, "", Some(Filter::BuiltIn));
+    assert_eq!(s.results.len(), 7);
+    lib.entries[idx].pinned = false;
+    lib.search_scoped(&mut s, "slug", Some(Filter::Home));
+    assert!(s.results.is_empty());
+    for q in [&description[..], "EXAMPLE.SLUG"] {
+        lib.search_scoped(&mut s, q, Some(Filter::Imported));
+        assert_eq!(s.results, [Action::Plugin(idx)]);
+        lib.search(&mut s, q, false);
+        assert_eq!(s.results, [Action::TranslateText]);
+    }
+}
+
+#[test]
+fn bulk_install_is_atomic_and_export_only_contains_the_manifest() {
+    let lib = Catalog::default();
+    let a = Plugin::parse(SLUG).unwrap();
+    let b = Plugin::parse(POLISH).unwrap();
+    assert!(
+        lib.prepare_import(vec![a.clone(), b.clone(), a.clone()])
+            .is_err()
+    );
+    let merged = lib.prepare_import(vec![a.clone(), b]).unwrap();
+    assert_eq!(lib.entries.len(), 5);
+    assert_eq!(merged.entries.len(), 7);
+    assert!(lib.entries[0].manifest().is_err());
+    let mut roundtrip = Plugin::parse(&merged.entries[5].manifest().unwrap()).unwrap();
+    roundtrip.pinned = false;
+    assert_eq!(roundtrip.compare(&a), Difference::Same);
+    for (old, new, diff) in [
+        ("1.9.1", "1.10.0", Difference::Newer),
+        ("2.0.0", "1.11.0", Difference::Older),
+        ("1.1.1", "1.1.1", Difference::Modified),
+    ] {
+        let mut a = a.clone();
+        a.version = old.into();
+        let mut b = a.clone();
+        b.raw.as_mut().unwrap()["name"] = json!("新名称");
+        b.version = new.into();
+        assert_eq!(b.compare(&a), diff);
+    }
+}

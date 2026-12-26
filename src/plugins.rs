@@ -3,7 +3,7 @@
 pub mod builtins;
 mod manifest;
 mod pipeline;
-use crate::tools::{self, Action, Icon, Search};
+use crate::tools::{self, Action, Filter, Icon, Search};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -78,6 +78,7 @@ pub struct Plugin {
     pub pinned: bool,
     raw: Option<Value>,
     keys: Vec<String>,
+    detail: String,
 }
 impl Plugin {
     pub fn system(&self) -> bool {
@@ -99,7 +100,28 @@ impl Plugin {
             _ => Err("此插件需要宿主提供对应的能力。".into()),
         }
     }
+    /// Only manifest data is portable. No preferences, input or keys.
+    pub fn manifest(&self) -> Result<Vec<u8>> {
+        let raw = self.raw.as_ref().ok_or("内置工具无须导出。")?;
+        let bytes = serde_json::to_vec(raw).map_err(|_| "无法生成插件文件。")?;
+        Self::parse(&bytes)?;
+        Ok(bytes)
+    }
+    pub fn compare(&self, previous: &Self) -> Difference {
+        if self.raw == previous.raw {
+            return Difference::Same;
+        }
+        fn parts(s: &str) -> impl Iterator<Item = u32> + '_ {
+            s.split('.').filter_map(|x| x.parse::<u32>().ok())
+        }
+        match parts(&self.version).cmp(parts(&previous.version)) {
+            std::cmp::Ordering::Greater => Difference::Newer,
+            std::cmp::Ordering::Less => Difference::Older,
+            std::cmp::Ordering::Equal => Difference::Modified,
+        }
+    }
     fn index(&mut self) {
+        self.detail = self.description.to_lowercase();
         self.keys = std::iter::once(&self.name)
             .chain(&self.aliases)
             .map(|s| s.to_lowercase())
@@ -233,6 +255,7 @@ impl Plugin {
             kind,
             pinned: true,
             keys: vec![],
+            detail: String::new(),
             raw: None,
         };
         entry.index();
@@ -287,6 +310,14 @@ fn fields(v: &Value, allowed: &[&str]) -> Result<()> {
         return Err("插件含有不支持的字段，无法导入。".into());
     }
     Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Difference {
+    Same,
+    Modified,
+    Newer,
+    Older,
 }
 
 #[derive(Clone)]
@@ -347,6 +378,7 @@ impl Default for Catalog {
                 pinned: false,
                 raw: None,
                 keys: vec![],
+                detail: String::new(),
             };
             plugin.index();
             entries.push(plugin);
@@ -442,23 +474,40 @@ impl Catalog {
         }
         Ok(catalog)
     }
-    pub fn change(&mut self, path: &Path, edit: Change) -> Result<()> {
+    pub fn prepare_import(&self, plugins: Vec<Plugin>) -> Result<Self> {
+        if plugins.is_empty() || plugins.len() > MAX_CUSTOM {
+            return Err(format!("一次可导入 1 至 {MAX_CUSTOM} 个插件。"));
+        }
         let mut next = self.clone();
-        match edit {
-            Change::Install(plugin) => {
-                next.add(*plugin)?;
+        let mut seen = std::collections::HashSet::new();
+        for p in plugins {
+            if !seen.insert(p.id.clone()) {
+                return Err(format!("一次只能导入一个版本的「{}」。", p.id));
             }
+            next.add(p)?;
+        }
+        Ok(next)
+    }
+    pub fn change(&mut self, path: &Path, edit: Change) -> Result<()> {
+        let next = match edit {
+            Change::Install(plugin) => return self.change(path, Change::Import(vec![*plugin])),
+            Change::Import(plugins) => self.prepare_import(plugins)?,
+
             Change::Pin(index) => {
+                let mut next = self.clone();
                 let p = next.entries.get_mut(index).ok_or("插件不存在。")?;
                 p.pinned = !p.pinned;
+                next
             }
             Change::Remove(index) => {
+                let mut next = self.clone();
                 if !next.entries.get(index).is_some_and(|p| !p.system()) {
                     return Err("无法移除系统插件。".into());
                 }
                 next.entries.remove(index);
+                next
             }
-        }
+        };
         if let Some(d) = path.parent() {
             fs::create_dir_all(d).map_err(|_| "不能创建插件配置目录。")?;
         }
@@ -492,19 +541,43 @@ impl Catalog {
     }
     /// Home intentionally stays small. Unpinned tools still work by name.
     pub fn search(&self, search: &mut Search, text: &str, manage: bool) {
+        self.search_scoped(search, text, manage.then_some(Filter::All));
+    }
+    /// Only the manager searches descriptions. A pasted sentence in the
+    /// launcher should not accidentally run a plugin with that description.
+    pub fn search_scoped(&self, search: &mut Search, text: &str, filter: Option<Filter>) {
         let q = text.trim().to_lowercase();
         search.update_with(
-            tools::TOOLS,
+            if filter == Some(Filter::Imported) {
+                &[]
+            } else {
+                tools::TOOLS
+            },
             &q,
-            manage,
+            filter.is_some(),
             self.entries.iter().enumerate().filter_map(|(i, p)| {
+                match filter {
+                    Some(Filter::Home) if !p.pinned => return None,
+                    Some(Filter::Imported) if p.system() => return None,
+                    Some(Filter::BuiltIn) if !p.system() => return None,
+                    None if q.is_empty() && !p.pinned => return None,
+                    _ => {}
+                }
                 let rank = if q.is_empty() {
-                    if !manage && !p.pinned {
-                        return None;
-                    }
                     0
                 } else {
-                    p.rank(&q)?
+                    p.rank(&q).or_else(|| {
+                        filter?;
+                        if p.id == q {
+                            Some(1)
+                        } else if p.id.contains(&q) {
+                            Some(4)
+                        } else if p.detail.contains(&q) {
+                            Some(5)
+                        } else {
+                            None
+                        }
+                    })?
                 };
                 Some((rank, Action::Plugin(i)))
             }),
@@ -513,6 +586,7 @@ impl Catalog {
 }
 pub enum Change {
     Install(Box<Plugin>),
+    Import(Vec<Plugin>),
     Pin(usize),
     Remove(usize),
 }

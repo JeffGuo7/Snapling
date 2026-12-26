@@ -1,8 +1,11 @@
 use super::*;
 use snapling::plugins::{Catalog, Change, Kind, Plugin, builtins};
+#[path = "plugin_browser.rs"]
+mod plugin_browser;
 #[path = "plugins_ui.rs"]
 mod plugins_ui;
 pub use plugins_ui::{REFRESH, install_file, invalidate_catalog};
+use tools::Filter;
 thread_local! { static CUE:RefCell<String>=const{RefCell::new(String::new())}; }
 
 use windows_sys::Win32::UI::{
@@ -19,9 +22,14 @@ static EDIT_TRANSLATION: AtomicBool = AtomicBool::new(false);
 
 // Settings are local to this shell. Exact aliases keep them off the
 // default list and out of ordinary sentences and the Unix tool registry.
-fn search_entries(catalog: &Catalog, search: &mut tools::Search, text: &str, manage: bool) {
-    catalog.search(search, text, manage);
-    if manage {
+fn search_entries(
+    catalog: &Catalog,
+    search: &mut tools::Search,
+    text: &str,
+    filter: Option<Filter>,
+) {
+    catalog.search_scoped(search, text, filter);
+    if filter.is_some() {
         return;
     }
     let q = text.trim();
@@ -31,6 +39,11 @@ fn search_entries(catalog: &Catalog, search: &mut tools::Search, text: &str, man
     let command = match q.to_ascii_lowercase().as_str() {
         "插件" | "插件管理" | "插件中心" | "plugin" | "plugins" => Some(Action::Manage),
         "导入插件" | "import" => Some(Action::Install),
+        "插件库" | "插件市场" | "library"
+            if search.results.first() == Some(&Action::TranslateText) =>
+        {
+            Some(Action::Library)
+        }
         _ => None,
     };
     if let Some(action) = command {
@@ -154,7 +167,8 @@ pub struct Bar {
     pub controls: Controls,
     pub search: tools::Search,
     pub catalog: Catalog,
-    managing: bool,
+    pub(super) managing: bool,
+    filter: Filter,
     pub(super) plugin: Option<usize>,
     pending_search: tools::Search,
     previous_row: Option<usize>,
@@ -168,6 +182,7 @@ pub struct Bar {
     pub copied: bool,
     pub scroll: i32,
     max_scroll: i32,
+    viewport: i32,
     wheel: Wheel,
     top: Option<i32>,
     startup: bool,
@@ -185,6 +200,7 @@ struct Resume {
     position: tools::Position,
     plugin: Option<usize>,
     managing: bool,
+    filter: Filter,
 }
 
 impl Bar {
@@ -243,6 +259,7 @@ impl Bar {
             position: self.search.position(tools::TOOLS),
             plugin: self.plugin,
             managing: self.managing,
+            filter: self.filter,
         })
     }
     pub fn reset(&mut self) {
@@ -261,6 +278,7 @@ impl Bar {
             return;
         }
         self.visible = false;
+        DragAcceptFiles(self.hwnd, 0);
         ShowWindow(self.hwnd, SW_HIDE);
         SetWindowTextW(self.edit, wide("").as_ptr());
         SendMessageW(self.edit, EM_EMPTYUNDOBUFFER, 0, 0);
@@ -271,6 +289,7 @@ impl Bar {
         self.translating = false;
         self.plugin = None;
         self.managing = false;
+        self.filter = Filter::All;
         CUE.with_borrow_mut(String::clear);
         self.anchor = None;
         EDIT_TRANSLATION.store(false, Ordering::Relaxed);
@@ -342,6 +361,7 @@ impl Bar {
             self.return_query = saved.return_query;
             self.plugin = saved.plugin;
             self.managing = saved.managing;
+            self.filter = saved.filter;
             self.mode(saved.translating, &saved.text, saved.position);
         } else {
             self.catalog.search(&mut self.search, "", false);
@@ -379,7 +399,7 @@ impl Bar {
                 &self.catalog,
                 &mut self.pending_search,
                 &text,
-                self.managing,
+                self.managing.then_some(self.filter),
             );
             repaint |= self.search != self.pending_search
                 || engine::direction(&self.query) != engine::direction(&text)
@@ -404,15 +424,22 @@ impl Bar {
         self.controls.hover = Action::None;
         self.query = text.to_string();
         let query = if active { &self.return_query } else { text };
-        search_entries(&self.catalog, &mut self.search, query, self.managing);
+        search_entries(
+            &self.catalog,
+            &mut self.search,
+            query,
+            self.managing.then_some(self.filter),
+        );
         self.search.restore(tools::TOOLS, position, self.page);
+        self.align_page();
     }
     unsafe fn mode(&mut self, active: bool, text: &str, position: tools::Position) {
         self.prepare_mode(active, text, position);
+        DragAcceptFiles(self.hwnd, i32::from(self.managing && !active));
         CUE.set(if let Some(p) = self.active_plugin() {
             p.description.clone()
-        } else if self.managing {
-            "搜索系统插件和已导入的插件".into()
+        } else if self.managing && !active {
+            plugin_browser::PLACEHOLDER.into()
         } else {
             String::new()
         });
@@ -431,6 +458,7 @@ impl Bar {
             let old = self.search.selected;
             let first = self.search.first;
             self.search.step(delta, self.page);
+            self.align_page();
             let changed = old != self.search.selected || self.controls.hover != Action::None;
             // With no page or hover change, only two rows need repainting.
             self.previous_row = (self.previous_row.is_none()
@@ -456,6 +484,13 @@ impl Bar {
             return self.scroll_by(pixels);
         }
         let offset = self.wheel.delta(raw, 1);
+        if self.managing && self.pages().total() > 1 {
+            let mut changed = false;
+            for _ in 0..offset.unsigned_abs().min(self.pages().total() as u32) {
+                changed |= self.turn_page(offset > 0);
+            }
+            return changed;
+        }
         let current = self.search.selected as i32;
         let last = self.search.results.len().saturating_sub(1) as i32;
         let next = (current + offset).clamp(0, last);
@@ -466,7 +501,16 @@ impl Bar {
         let dpi = self.dpi;
         let z = |v: i32| (v * dpi + 48) / 96;
         let w = self.width;
-        let header = z(60);
+        let managing = self.managing && !self.translating;
+        let header = z(60) + if managing { z(plugin_browser::TABS) } else { 0 };
+        let (slots, visible) = if managing {
+            let pages = self.pages();
+            let range = pages.range(pages.page_of(self.search.selected));
+            self.search.first = range.start;
+            (pages.rows().max(1), range.len())
+        } else {
+            (self.page.min(self.search.results.len().max(1)), self.page)
+        };
         let row = z(50);
         let pad = z(18);
         let mut full = 0;
@@ -489,7 +533,7 @@ impl Bar {
                 ) + z(29)
             }
         } else {
-            z(16) + row * self.page.min(self.search.results.len().max(1)) as i32
+            z(16) + row * slots as i32
         };
         let foot = header + content;
         let h = foot + z(42);
@@ -498,10 +542,9 @@ impl Bar {
                 && FRAME.with_borrow(|f| f.as_ref().is_some_and(|s| s.w == w && s.h == h))
         });
         let s = Surface::frame(w, h)?;
-        let controls = &mut self.controls;
         if previous.is_none() {
             s.fill(rect(0, 0, w, h), WHITE);
-            controls.clear();
+            self.controls.clear();
             if self.translating {
                 self.plugin
                     .and_then(|i| self.catalog.entries.get(i))
@@ -512,13 +555,18 @@ impl Bar {
             } else {
                 s.icon(1, z(16), z(15), z(30));
             }
-            s.close_button(controls, rect(w - z(41), z(15), z(30), z(30)));
-            if content > 0 {
+            s.close_button(&mut self.controls, rect(w - z(41), z(15), z(30), z(30)));
+            if managing {
+                self.tabs(&s, z(60));
+                s.fill(rect(pad, z(60), w - 2 * pad, 1), HAIRLINE);
+            } else if content > 0 {
                 s.fill(rect(pad, header, w - 2 * pad, 1), HAIRLINE);
             }
         }
+        let controls = &mut self.controls;
         if self.translating {
             if content > 0 {
+                self.viewport = content - z(29);
                 self.max_scroll = s.paragraph(
                     &self.body,
                     rect(pad, header + z(14), w - 2 * pad, content - z(29)),
@@ -530,7 +578,11 @@ impl Bar {
         } else {
             if self.search.results.is_empty() {
                 s.label(
-                    "未找到插件，换个关键词试试",
+                    if self.query.is_empty() && self.filter == Filter::Imported {
+                        "还没有导入插件，去插件库挑一个吧"
+                    } else {
+                        "没有匹配的插件，试试其他关键词或分类"
+                    },
                     rect(pad, header, w - 2 * pad, content),
                     z(14),
                     MUTED,
@@ -543,7 +595,7 @@ impl Bar {
                 .iter()
                 .enumerate()
                 .skip(self.search.first)
-                .take(self.page)
+                .take(visible)
             {
                 let selected = i == self.search.selected;
                 if previous.is_some_and(|old| !selected && i != old) {
@@ -575,9 +627,14 @@ impl Bar {
                         "查看系统插件，导入或管理自己的插件",
                         tools::Icon::Plugin(106),
                     ),
+                    Action::Library => (
+                        "插件库",
+                        "在浏览器中查找、下载或投稿插件",
+                        tools::Icon::Plugin(106),
+                    ),
                     Action::Install => (
                         "导入插件",
-                        "选择一个 .snapling 文件",
+                        "选择一个或多个 .snapling 文件",
                         tools::Icon::Plugin(106),
                     ),
                     Action::Tool(id) => {
@@ -615,7 +672,7 @@ impl Bar {
                 } else {
                     let mut hit = bounds;
                     if self.managing {
-                        hit.right = w - z(140);
+                        hit.right = w - z(130);
                     }
                     controls.add(hit, action);
                 }
@@ -630,7 +687,7 @@ impl Bar {
                 let text_w = w
                     - text_x
                     - z(if self.managing {
-                        142
+                        132
                     } else if literal_hint {
                         112
                     } else {
@@ -657,7 +714,7 @@ impl Bar {
                     if let Action::Plugin(index) = action {
                         let p = &self.catalog.entries[index];
                         let pin = rect(
-                            w - z(if p.system() { 89 } else { 138 }),
+                            w - z(if p.system() { 89 } else { 128 }),
                             y + z(9),
                             z(72),
                             z(30),
@@ -690,15 +747,23 @@ impl Bar {
                             true,
                         );
                         if !p.system() {
-                            let r = rect(w - z(63), y + z(9), z(47), z(30));
-                            let a = Action::Remove(index);
+                            let r = rect(w - z(51), y + z(9), z(34), z(30));
+                            let a = Action::More(index);
                             if previous.is_none() {
                                 controls.add(r, a);
                             }
-                            if controls.hover == a {
-                                s.rounded(r, z(7), color(0xffeeed));
+                            let over = controls.hover == a;
+                            if over {
+                                s.rounded(r, z(7), MINT);
                             }
-                            s.label("移除", r, z(12), color(0xab322c), false);
+                            let d = z(3);
+                            for offset in [27, 34, 41] {
+                                s.rounded(
+                                    rect(w - z(offset) - d / 2, y + z(24) - d / 2, d, d),
+                                    d / 2 + 1,
+                                    if over { TEAL } else { MUTED },
+                                );
+                            }
                         }
                     } else {
                         s.label(
@@ -729,7 +794,7 @@ impl Bar {
                 return Some(s);
             }
             let n = self.search.results.len() as i32;
-            if n > self.page as i32 {
+            if !managing && n > self.page as i32 {
                 let track = content - z(16);
                 let size = (track * self.page as i32 / n).max(z(12));
                 let y = header
@@ -741,12 +806,8 @@ impl Bar {
         s.fill(rect(0, foot, w, h - foot), SOFT);
         s.fill(rect(0, foot, w, 1), HAIRLINE);
         let btn = |x, width| rect(x, foot + z(6), z(width), z(30));
-        if !self.translating && self.managing {
-            controls.button(&s, btn(z(8), 74), Action::Back, "返回工具", z(13));
-            if w >= z(354) {
-                s.label("点击名称打开插件", btn(z(88), 126), z(12), MUTED, false);
-            }
-            controls.button(&s, btn(w - z(105), 94), Action::Install, "导入插件", z(13));
+        if managing {
+            self.footer(&s, foot);
         } else if self.translating {
             let plugin = self.plugin.and_then(|i| self.catalog.entries.get(i));
             controls.button(
@@ -951,6 +1012,7 @@ impl App {
                 position: tools::Position::default(),
                 plugin: None,
                 managing: false,
+                filter: Filter::All,
             })
         });
         if action == Action::Wake {
@@ -992,9 +1054,14 @@ impl App {
             // A mouse hit can differ from the keyboard highlight. Restore the
             // invoked row, including a literal result below an exact match.
             self.bar.search.select(action, self.bar.page);
+            self.bar.align_page();
         }
         match action {
             Action::Manage => self.manage_plugins(),
+            Action::Page(forward) if self.bar.turn_page(forward) => self.bar.paint(),
+            Action::Filter(f) => self.bar.filter(f),
+            Action::Library => self.open_library(),
+            Action::More(index) => self.plugin_menu(index),
             Action::Plugin(index) => self.run_plugin(index),
             Action::Pin(index) => self.change_plugin(Change::Pin(index)),
             Action::Remove(index) => self.change_plugin(Change::Remove(index)),
@@ -1011,6 +1078,7 @@ impl App {
             Action::Submit => self.submit(),
             Action::Back if !self.bar.translating && self.bar.managing => {
                 self.bar.managing = false;
+                self.bar.filter = Filter::All;
                 self.bar.mode(false, "", tools::Position::default());
             }
             Action::Back => {
@@ -1047,22 +1115,96 @@ impl App {
             self.bar.paint();
         }
     }
+    pub unsafe fn context_plugin(&mut self, p: POINT) {
+        if let Action::Plugin(i) | Action::Pin(i) | Action::More(i) = self.bar.controls.hit(p) {
+            self.plugin_menu(i);
+        }
+    }
+    pub unsafe fn bar_handles(&self, key: u16) -> bool {
+        let ctrl = GetKeyState(VK_CONTROL as i32) < 0;
+        if matches!(
+            key,
+            VK_RETURN | VK_ESCAPE | VK_UP | VK_DOWN | VK_PRIOR | VK_NEXT
+        ) || (ctrl && matches!(key, VK_HOME | VK_END | VK_L))
+        {
+            return true;
+        }
+        if !self.bar.translating && ctrl && key == VK_I {
+            return true;
+        }
+        self.bar.managing
+            && !self.bar.translating
+            && (matches!(key, VK_TAB | VK_F1 | VK_APPS)
+                || (ctrl
+                    && (matches!(key, VK_D | VK_DELETE | VK_1..=VK_4 | VK_S)
+                        || (key == VK_V && files::has_files()))))
+    }
     pub unsafe fn bar_key(&mut self, key: u16, repeated: bool) {
         // EN_CHANGE posts a notification. A quick Enter can reach us first.
         self.sync_query();
+        let managing = self.bar.managing && !self.bar.translating;
+        let ctrl = GetKeyState(VK_CONTROL as i32) < 0;
         match key {
+            VK_PRIOR | VK_NEXT => {
+                if self.bar.turn_page(key == VK_NEXT) {
+                    self.bar.paint()
+                }
+            }
+            VK_END | VK_HOME if ctrl => {
+                if self.bar.edge(key == VK_END) {
+                    self.bar.paint()
+                }
+            }
             VK_UP | VK_DOWN => {
                 if self.bar.step(if key == VK_UP { -1 } else { 1 }) {
                     self.bar.paint();
                 }
             }
             _ if repeated => (),
+            VK_L if ctrl => {
+                SendMessageW(self.bar.edit, EM_SETSEL, 0, -1);
+            }
+            VK_I if ctrl && !self.bar.translating => self.import_plugin(),
+            VK_V if ctrl && managing => self.import_selection(Some(files::paste(self.bar.hwnd))),
+            VK_TAB | VK_1..=VK_4 if managing => {
+                let filters = Filter::LIST;
+                let current = filters
+                    .iter()
+                    .position(|t| *t == self.bar.filter)
+                    .unwrap_or_default();
+                let at = if key == VK_TAB {
+                    (current
+                        + if GetKeyState(VK_SHIFT as i32) < 0 {
+                            3
+                        } else {
+                            1
+                        })
+                        % 4
+                } else {
+                    usize::from(key - VK_1)
+                };
+                self.bar.filter(filters[at]);
+            }
+            VK_F1 | VK_APPS | VK_S | VK_D | VK_DELETE if managing => {
+                if let Action::Plugin(i) = self.bar.search.current() {
+                    match key {
+                        VK_APPS => self.plugin_menu(i),
+                        VK_D => self.change_plugin(Change::Pin(i)),
+                        VK_DELETE if !self.bar.catalog.entries[i].system() => {
+                            self.change_plugin(Change::Remove(i))
+                        }
+                        VK_F1 | VK_S => self.inspect_plugin(i, key == VK_S),
+                        _ => {}
+                    }
+                }
+            }
+            VK_ESCAPE if managing && !self.bar.query.is_empty() => {
+                self.bar.mode(false, "", tools::Position::default())
+            }
             VK_ESCAPE if self.bar.translating || self.bar.managing => self.bar_action(Action::Back),
             VK_ESCAPE => self.dismiss_bar(),
             VK_RETURN if self.bar.translating => self.submit(),
-            VK_RETURN if GetKeyState(VK_CONTROL as i32) < 0 && !self.bar.query.is_empty() => {
-                self.translate_query()
-            }
+            VK_RETURN if ctrl && !managing && !self.bar.query.is_empty() => self.translate_query(),
             VK_RETURN => self.bar_action(self.bar.search.current()),
             _ => (),
         }

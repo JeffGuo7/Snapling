@@ -2,10 +2,7 @@
 use super::*;
 use std::path::Path;
 
-const LIMIT: usize = 64;
-const TOO_MANY: &str = "一次最多发送 64 个文件。";
-const BAD_PATH: &str = "无法读取文件路径，请重新选择。";
-
+use super::files::{BAD_PATH, path_text, selection};
 fn unsafe_char(c: char) -> bool {
     c.is_control()
         || r#"<>:"/\|?*"#.contains(c)
@@ -48,41 +45,6 @@ fn risky(name: &str) -> bool {
         .to_ascii_lowercase();
     "exe com scr msi msp msix appx bat cmd ps1 vbs vbe js jse wsf wsh hta lnk url scf reg cpl dll jar chm pif inf sct application appref-ms"
         .split_whitespace().any(|suffix| suffix == ext)
-}
-
-fn path_text(raw: &[u16]) -> Result<String, String> {
-    let value = String::from_utf16(raw).map_err(|_| BAD_PATH)?;
-    if !Path::new(&value).is_absolute() {
-        return Err(BAD_PATH.into());
-    }
-    Ok(value)
-}
-
-// Explorer returns one complete path or a directory followed by leaf names.
-fn selection(buf: &[u16]) -> Result<Vec<String>, String> {
-    let mut parts = buf.split(|&v| v == 0).take_while(|p| !p.is_empty());
-    let first = path_text(parts.next().ok_or(BAD_PATH)?)?;
-    let mut paths = Vec::new();
-    for part in parts {
-        if paths.len() == LIMIT {
-            return Err(TOO_MANY.into());
-        }
-        let leaf = String::from_utf16(part).map_err(|_| BAD_PATH)?;
-        if leaf.contains(['/', '\\', ':']) || matches!(leaf.as_str(), "." | "..") {
-            return Err(BAD_PATH.into());
-        }
-        paths.push(
-            Path::new(&first)
-                .join(leaf)
-                .into_os_string()
-                .into_string()
-                .map_err(|_| BAD_PATH)?,
-        );
-    }
-    if paths.is_empty() {
-        paths.push(first);
-    }
-    Ok(paths)
 }
 
 unsafe fn dialog(owner: HWND, suggested: Option<&str>) -> Result<Vec<u16>, String> {
@@ -170,52 +132,9 @@ pub unsafe fn save(owner: HWND, suggested: &str) -> Result<Option<String>, Strin
     Ok(Some(path))
 }
 
-pub unsafe fn dropped(drop: HDROP) -> Result<Vec<String>, String> {
-    let count = DragQueryFileW(drop, u32::MAX, null_mut(), 0);
-    let paths = if count > LIMIT as u32 {
-        Err(TOO_MANY.into())
-    } else {
-        (0..count)
-            .map(|i| {
-                let len = DragQueryFileW(drop, i, null_mut(), 0);
-                if !(1..=32767).contains(&len) {
-                    return Err(BAD_PATH.into());
-                }
-                let mut buf = vec![0u16; len as usize + 1];
-                if DragQueryFileW(drop, i, buf.as_mut_ptr(), len + 1) != len {
-                    return Err(BAD_PATH.into());
-                }
-                path_text(&buf[..len as usize])
-            })
-            .collect()
-    };
-    DragFinish(drop);
-    paths
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn single_multiple_and_limit() {
-        assert_eq!(
-            selection(&wide("C:\\资料\\a 1.txt")).unwrap(),
-            ["C:\\资料\\a 1.txt"]
-        );
-        assert_eq!(
-            selection(&wide("C:\\资料\0a 1.txt\0📄.txt\0")).unwrap(),
-            ["C:\\资料\\a 1.txt", "C:\\资料\\📄.txt"]
-        );
-        assert!(selection(&wide("C:\\目录\0..\\秘密\0")).is_err());
-        for count in [64, 65] {
-            assert_eq!(
-                selection(&wide(&format!("C:\\资料\0{}", "a\0".repeat(count)))).is_ok(),
-                count == 64
-            );
-        }
-    }
-
     #[test]
     fn remote_names_are_plain_leaves() {
         assert_eq!(suggested_name("..\\..//报告.pdf"), "报告.pdf");

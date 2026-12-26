@@ -641,7 +641,7 @@ unsafe fn run() {
                 let delta = ui.wheel.delta((msg.wParam >> 16) as i16 as i32, 1);
                 ui.scroll(delta)
             }
-            WM_DROPFILES => ui.enqueue(&helper, lan_files::dropped(msg.wParam as HDROP)),
+            WM_DROPFILES => ui.enqueue(&helper, files::dropped(msg.wParam as HDROP)),
             WM_KEYDOWN => match msg.wParam as u16 {
                 VK_ESCAPE => action = Some(Hit::Exit),
                 VK_TAB => ui.tab(GetKeyState(VK_SHIFT as i32) < 0),
