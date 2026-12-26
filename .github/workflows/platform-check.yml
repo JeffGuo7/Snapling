@@ -1,0 +1,30 @@
+name: Native desktop checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: cargo build --release --locked
+      - run: cargo test --release --locked -- --skip engine::tests::offline
+      - run: npm --prefix kernel ci --ignore-scripts
+      - run: npm --prefix kernel test
+      - name: Smoke test native command entry
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          target/release/snapling --help
+          printf 'jt' | target/release/snapling --search | grep -Fx '截图'
+          printf 'fy' | target/release/snapling --search | grep -Fx '翻译'

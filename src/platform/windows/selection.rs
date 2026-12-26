@@ -1,29 +1,7 @@
-use super::{GEN, READY, engine, provider};
-use std::{
-    io::{self, BufRead, BufReader, Write},
-    os::windows::process::CommandExt,
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
-    sync::{atomic::Ordering, mpsc::*},
-    time::Duration,
-};
+//! Windows accessibility objects are created and released on the worker thread.
+use std::time::Duration;
 use windows::Win32::{Foundation::POINT, System::Com::*, UI::Accessibility::*};
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, PostMessageW};
-
-pub struct Job {
-    pub id: usize,
-    pub x: i32,
-    pub y: i32,
-    pub owner: usize,
-    pub given: Option<String>,
-    pub allow_copy: bool,
-}
-pub struct Reply {
-    pub id: usize,
-    pub src: String,
-    pub result: Result<String, String>,
-    pub dict: bool,
-}
-
+use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 // Some classic Edit controls expose no UIA TextPattern. Use only the
 // documented selection and text messages on this control type.
 unsafe fn classic_edit(elem: &IUIAutomationElement) -> Option<String> {
@@ -86,7 +64,7 @@ unsafe fn wake_browser(h: windows_sys::Win32::Foundation::HWND) -> bool {
     let render = FindWindowExW(
         h,
         std::ptr::null_mut(),
-        crate::draw::wide("Chrome_RenderWidgetHostHWND").as_ptr(),
+        crate::platform::draw::wide("Chrome_RenderWidgetHostHWND").as_ptr(),
         std::ptr::null(),
     );
     if render.is_null() {
@@ -130,183 +108,49 @@ unsafe fn selection(u: &IUIAutomation, pt: POINT) -> Option<String> {
     }
 }
 
-// Each instance owns exactly one direction. Closing its stdin also ends it
-// if the desktop app exits, even during a translation.
-pub fn model_process() -> Result<(), Box<dyn std::error::Error>> {
-    let exe = std::env::current_exe()?;
-    let base = exe.parent().ok_or("目录异常")?;
-    engine::init(base)?;
-    let mut model: Option<engine::Engine> = None;
-    for row in io::stdin().lock().lines() {
-        let s: String = serde_json::from_str(&row?)?;
-        let pair = engine::direction(&s);
-        if model.as_ref().is_none_or(|m| m.pair != pair) {
-            drop(model.take());
-            model = Some(engine::Engine::load(base, pair)?);
-        }
-        let result = model
-            .as_mut()
-            .unwrap()
-            .translate(&s, || false)
-            .map_err(|e| e.to_string());
-        println!("{}", serde_json::to_string(&result)?);
-        io::stdout().flush()?;
+#[derive(Default)]
+pub struct Selection(Option<IUIAutomation>);
+impl Selection {
+    pub fn active(&self) -> bool {
+        self.0.is_some()
     }
-    Ok(())
-}
-struct Server {
-    child: Child,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
-}
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-impl Server {
-    fn new() -> io::Result<Self> {
-        let mut child = Command::new(std::env::current_exe()?)
-            .arg("--model")
-            .creation_flags(0x08000000)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        Ok(Self {
-            input: child.stdin.take().unwrap(),
-            output: BufReader::new(child.stdout.take().unwrap()),
-            child,
-        })
-    }
-    fn run(&mut self, s: &str) -> io::Result<Result<String, String>> {
-        writeln!(self.input, "{}", serde_json::to_string(s)?)?;
-        let mut line = String::new();
-        self.output.read_line(&mut line)?;
-        Ok(serde_json::from_str(&line)?)
-    }
-}
-pub fn start(hwnd: usize, low_memory: bool) -> (Sender<Job>, Receiver<Reply>) {
-    let (tx, rx) = channel::<Job>();
-    let (back, out) = channel::<Reply>();
-    std::thread::spawn(move || {
-        let base = std::env::current_exe()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .to_owned();
-        let mut server: Option<Server> = None;
+    pub fn read(
+        &mut self,
+        owner: usize,
+        hwnd: usize,
+        x: i32,
+        y: i32,
+        stale: impl Fn() -> bool,
+    ) -> String {
+        let uia = &mut self.0;
+        let pt = POINT { x, y };
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
-        let mut uia: Option<IUIAutomation> = None;
-        loop {
-            let incoming = if server.is_none() && uia.is_none() {
-                rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
-            } else {
-                rx.recv_timeout(Duration::from_secs(45))
-            };
-            let job = match incoming {
-                Ok(j) => j,
-                Err(RecvTimeoutError::Timeout) => {
-                    server = None;
-                    uia = None;
-                    continue;
-                }
-                Err(_) => break,
-            };
-            let id = job.id;
-            let stale = || GEN.load(Ordering::Acquire) != id;
-            if stale() {
-                continue;
+            if GetForegroundWindow() as usize != owner {
+                return String::new();
             }
-            let src = job.given.unwrap_or_else(|| unsafe {
-                if GetForegroundWindow() as usize != job.owner {
-                    return String::new();
+            if uia.is_none() {
+                *uia = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()
+            }
+            let chromium = wake_browser(owner as _);
+            let mut s = uia.as_ref().and_then(|u| selection(u, pt));
+            if chromium && s.is_none() && !stale() {
+                std::thread::sleep(Duration::from_millis(80));
+                if GetForegroundWindow() as usize == owner {
+                    s = uia.as_ref().and_then(|u| selection(u, pt));
                 }
-                if uia.is_none() {
-                    uia = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()
-                }
-                let chromium = wake_browser(job.owner as _);
-                let mut s = uia
-                    .as_ref()
-                    .and_then(|u| selection(u, POINT { x: job.x, y: job.y }));
-                if chromium && s.is_none() && job.allow_copy && !stale() {
-                    std::thread::sleep(Duration::from_millis(80));
-                    if GetForegroundWindow() as usize == job.owner {
-                        s = uia
-                            .as_ref()
-                            .and_then(|u| selection(u, POINT { x: job.x, y: job.y }));
-                    }
-                }
-                if GetForegroundWindow() as usize != job.owner {
-                    return String::new();
-                }
-                s.or_else(|| {
-                    if job.allow_copy {
-                        crate::compat::selected(job.owner, hwnd, stale)
-                    } else {
-                        None
-                    }
-                })
+            }
+            if GetForegroundWindow() as usize != owner {
+                return String::new();
+            }
+            s.or_else(|| crate::platform::compat::selected(owner, hwnd, stale))
                 .unwrap_or_default()
-            });
-            if stale() {
-                continue;
-            }
-            let mut dict = false;
-            let choice = provider::Choice::read();
-            let result = if src.is_empty() {
-                Err("未读到选区。请按 Ctrl + C 复制原文，再点上方「粘贴翻译」。".to_string())
-            } else if src.chars().count() > 4096 {
-                Err("选区过长，请分段划选".to_string())
-            } else if choice.is_none() {
-                Err(provider::SETUP_TIP.into())
-            } else if let Some(online) = choice.filter(|c| !c.offline()) {
-                server = None;
-                provider::translate(&base, &online, &src, stale)
-            } else if let Some(s) = engine::lookup(&base, &src) {
-                dict = true;
-                Ok(s)
-            } else {
-                if server.is_none() {
-                    server = Server::new().ok()
-                }
-                match server.as_mut().map(|m| m.run(&src)) {
-                    Some(Ok(v)) => v,
-                    _ => {
-                        server = None;
-                        Err("模型启动失败，请检查 models 文件夹和运行库。".into())
-                    }
-                }
-            };
-            if low_memory {
-                server = None;
-            }
-            if stale() {
-                continue;
-            }
-            let _ = back.send(Reply {
-                id,
-                src,
-                result,
-                dict,
-            });
-            unsafe {
-                PostMessageW(hwnd as _, READY, 0, 0);
-            }
         }
-        drop(uia);
-        unsafe { CoUninitialize() }
-    });
-    (tx, out)
+    }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::draw::wide;
+    use crate::platform::draw::wide;
     use std::ptr::null_mut;
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
     #[test]
@@ -393,7 +237,7 @@ fn browser_selection() {
         if result.as_deref() == Some("Selected sample text") {
             std::fs::write("target/edge-selection-ok", "passed").unwrap();
         } else {
-            assert!(crate::compat::is_browser(h));
+            assert!(crate::platform::compat::is_browser(h));
             eprintln!("UIA unavailable, desktop application uses browser compatibility mode");
         }
         drop(elem);

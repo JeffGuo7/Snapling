@@ -1,0 +1,75 @@
+use super::*;
+use snapling::{
+    ocr::{self, Recognizer},
+    tesseract::Tesseract,
+};
+use std::ffi::{CStr, CString, c_char, c_int};
+
+// Each returned string is allocated by the native bridge and freed once here.
+unsafe extern "C" {
+    fn snap_choose(title: *const c_char, names: *const c_char) -> c_int;
+    fn snap_key(provider: *const c_char) -> *mut c_char;
+    fn snap_store(provider: *const c_char) -> c_int;
+    fn snap_prompt() -> *mut c_char;
+    fn snap_show(text: *const c_char);
+    fn snap_vision(data: *const u8, width: i32, height: i32) -> *mut c_char;
+    fn snap_free(text: *mut c_char);
+}
+unsafe fn take(text: *mut c_char) -> Option<String> {
+    if text.is_null() {
+        return None;
+    }
+    let value = unsafe { CStr::from_ptr(text) }
+        .to_string_lossy()
+        .into_owned();
+    unsafe { snap_free(text) };
+    Some(value)
+}
+struct Vision;
+impl Recognizer for Vision {
+    fn read(&self, image: &GrayImage) -> std::result::Result<String, &'static str> {
+        unsafe {
+            take(snap_vision(
+                image.pixels.as_ptr(),
+                image.width,
+                image.height,
+            ))
+        }
+        .ok_or("Apple Vision 无法识别选区，请检查系统版本或安装本地 Tesseract。")
+    }
+}
+pub(super) fn recognize(image: &GrayImage) -> Result<String> {
+    ocr::recognize(image, &Vision, Tesseract::find).map_err(str::to_owned)
+}
+pub(super) fn capture() -> Result<Option<Vec<u8>>> {
+    capture_file("/usr/sbin/screencapture", &["-i", "-x", "-t", "png"])
+}
+pub(super) fn key(provider: &str) -> Option<String> {
+    let name = CString::new(provider).ok()?;
+    unsafe { take(snap_key(name.as_ptr())) }
+}
+
+pub(super) fn store_key(provider: &str) -> Result<bool> {
+    let name = CString::new(provider).map_err(|_| "无效服务")?;
+    match unsafe { snap_store(name.as_ptr()) } {
+        1 => Ok(true),
+        0 => Ok(false),
+        _ => Err("无法保存到 macOS 钥匙串。".into()),
+    }
+}
+pub(super) fn choose(title: &str, names: &[&str]) -> Result<Option<usize>> {
+    let title = CString::new(title).map_err(|_| "无效标题")?;
+    let values = CString::new(serde_json::to_string(names).unwrap()).unwrap();
+    let index = unsafe { snap_choose(title.as_ptr(), values.as_ptr()) } as usize;
+    Ok((index < names.len()).then_some(index))
+}
+pub(super) fn prompt() -> Result<Option<String>> {
+    Ok(unsafe { take(snap_prompt()) })
+}
+pub(super) fn show(text: &str) -> Result<()> {
+    let text = CString::new(text).map_err(|_| "文字格式错误")?;
+    unsafe {
+        snap_show(text.as_ptr());
+    }
+    Ok(())
+}

@@ -36,7 +36,7 @@ $main=[ordered]@{
     'snapling.exe'='portable\snapling.exe'
     '使用说明.txt'='portable\使用说明.txt'
     '来源与许可.txt'='portable\来源与许可.txt'
-    'snapling-03.ico'='target\redist\snapling-03.ico'
+    'snapling-swift.ico'='target\redist\snapling-swift.ico'
     'RustNotices.txt'='target\redist\RustNotices.txt'
 }
 foreach ($name in 'pi.cjs','node.exe','PiNotices.txt','models.json') {$main["kernel\$name"]="target\pi\$name"}
@@ -53,7 +53,7 @@ if ($Offline) {
     cargo build --locked --release
     if ($LASTEXITCODE) {throw 'Rust build failed'}
     Copy-Item target\release\snapling.exe portable\snapling.exe
-    Copy-Item assets\snapling.ico target\redist\snapling-03.ico
+    Copy-Item assets\snapling.ico target\redist\snapling-swift.ico
     $metadata=cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
     if ($LASTEXITCODE) {throw 'Cargo metadata failed'}
     $notices=foreach($dep in $metadata.packages){

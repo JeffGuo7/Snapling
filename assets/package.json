@@ -1,0 +1,6 @@
+{
+  "name": "snapling-artwork",
+  "private": true,
+  "scripts": { "render": "node render.mjs" },
+  "devDependencies": { "@resvg/resvg-js": "2.6.2", "pngjs": "7.0.0" }
+}

@@ -1,7 +1,31 @@
 #pragma code_page(65001)
 #include <winres.h>
-1 ICON "app.ico"
-101 DIALOGEX 0, 0, 310, 194
+1 ICON "snapling.ico"
+2 ICON "translate.ico"
+3 ICON "capture.ico"
+1 VERSIONINFO
+FILEVERSION 0,5,0,0
+PRODUCTVERSION 0,5,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404B0"
+        BEGIN
+            VALUE "FileDescription", "轻划 · 翻译与截图"
+            VALUE "FileVersion", "0.5.0"
+            VALUE "ProductName", "轻划 Snapling"
+            VALUE "ProductVersion", "0.5.0"
+            VALUE "OriginalFilename", "snapling.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0804, 1200
+    END
+END
+101 DIALOGEX 0, 0, 310, 221
 STYLE DS_SETFONT | DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "轻划 · 翻译模型"
 FONT 10, "Microsoft YaHei UI"
@@ -13,8 +37,10 @@ BEGIN
     LTEXT "API 密钥", -1, 14, 72, 56, 13
     EDITTEXT 112, 72, 69, 224, 17, ES_PASSWORD | ES_AUTOHSCROLL
     LTEXT "", 113, 72, 91, 224, 16
-    LTEXT "", 114, 14, 112, 282, 42
-    PUSHBUTTON "清除密钥", 115, 14, 160, 66, 21
-    DEFPUSHBUTTON "保存", IDOK, 167, 160, 60, 21
-    PUSHBUTTON "取消", IDCANCEL, 236, 160, 60, 21
+    LTEXT "截图识别", -1, 14, 113, 56, 13
+    COMBOBOX 116, 72, 110, 224, 96, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "", 114, 14, 139, 282, 42
+    PUSHBUTTON "清除密钥", 115, 14, 187, 66, 21
+    DEFPUSHBUTTON "保存", IDOK, 167, 187, 60, 21
+    PUSHBUTTON "取消", IDCANCEL, 236, 187, 60, 21
 END

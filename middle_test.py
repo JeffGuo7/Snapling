@@ -45,12 +45,12 @@ def middle():
     api.mouse_event(wm.MOUSEEVENTF_MIDDLEDOWN,0,0,0,0)
     api.mouse_event(wm.MOUSEEVENTF_MIDDLEUP,0,0,0,0)
 
-def button(fraction):
-    a,b,c,d=gui.GetWindowRect(pop)
-    assert gui.IsWindowVisible(pop)
-    msg=(round((d-b)/2)<<16)|round((c-a)*fraction)
-    gui.PostMessage(pop,wm.WM_LBUTTONDOWN,1,msg)
-    gui.PostMessage(pop,wm.WM_LBUTTONUP,0,msg)
+def button(y):
+    a,b,c,d=gui.GetWindowRect(bar)
+    assert gui.IsWindowVisible(bar)
+    msg=(round(y*(c-a)/440)<<16)|round((c-a)/3)
+    gui.PostMessage(bar,wm.WM_LBUTTONDOWN,1,msg)
+    gui.PostMessage(bar,wm.WM_LBUTTONUP,0,msg)
 
 wait(lambda: ((api.GetTickCount()-api.GetLastInputInfo())&0xffffffff)>1500, 30)
 point=api.GetCursorPos()
@@ -71,30 +71,33 @@ try:
         print('Original build, popup visible:',bool(gui.IsWindowVisible(pop)))
         assert not gui.IsWindowVisible(pop)
     else:
-        wait(lambda:gui.IsWindowVisible(pop))
+        wait(lambda:gui.IsWindowVisible(bar))
         print('Panel visible after',round((time.perf_counter()-start)*1000,1),'ms')
         time.sleep(.1)
-        assert gui.GetForegroundWindow()==before
+        assert gui.GetForegroundWindow()==bar
         assert seq==user.GetClipboardSequenceNumber()
         assert not app.children()
-        print('Original foreground and clipboard retained, no model process. Threads:',threads,app.num_threads())
-        a,b,c,d=gui.GetWindowRect(pop)
+        print('Search focused, clipboard retained, no model process. Threads:',threads,app.num_threads())
+        a,b,c,d=gui.GetWindowRect(bar)
         assert a-4<=point[0]<=c+4 and min(abs(point[1]-b),abs(point[1]-d))<100
-        if all(gui.WindowFromPoint(p)==pop for p in [(a+12,b+12),(c-12,d-12)]):
+        if all(gui.GetAncestor(gui.WindowFromPoint(p),2)==bar for p in [(a+12,b+12),(c-12,d-12)]):
             (root/'target').mkdir(exist_ok=True)
             ImageGrab.grab((a,b,c,d),all_screens=True).save(root/'target/middle-test.png')
         middle()
-        wait(lambda:not gui.IsWindowVisible(pop))
-        print('Second click dismissed panel')
+        wait(lambda:not gui.IsWindowVisible(bar))
+        assert gui.GetForegroundWindow()==before
+        print("Second click dismissed panel and restored focus")
         if '--actions' in sys.argv:
             middle()
-            wait(lambda:gui.IsWindowVisible(pop))
-            button(.52)
             wait(lambda:gui.IsWindowVisible(bar))
+            button(92)
+            wait(lambda:gui.GetClientRect(bar)[3]<(d-b)*.6)
             print('Translation input visible')
             middle()
-            wait(lambda:gui.IsWindowVisible(pop) and not gui.IsWindowVisible(bar))
-            button(.23)
+            wait(lambda:not gui.IsWindowVisible(bar))
+            middle()
+            wait(lambda:gui.IsWindowVisible(bar))
+            button(141)
             wait(lambda:gui.IsWindowVisible(overlay))
             print('Screenshot overlay visible',gui.GetWindowRect(overlay))
             gui.PostMessage(overlay,wm.WM_KEYDOWN,27,0)

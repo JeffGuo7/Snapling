@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.4.0"
+!define VERSION "0.5.0"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://github.com/JeffGuo7/Snapling"
@@ -34,7 +34,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "轻划已安装"
-!define MUI_FINISHPAGE_TEXT "按 Alt + Q，点「模型」选择服务并填入密钥。也可以另装离线组件。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选截图。$\r$\n$\r$\n点小面板或 Alt + Q 输入栏右侧的「退出」即可退出轻划。"
+!define MUI_FINISHPAGE_TEXT "按 Alt + Q，点「模型设置」选择服务并填入密钥。也可以另装离线组件。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选，按 T 翻译截图。$\r$\n$\r$\n点工具搜索右下角的「退出」即可退出轻划。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\snapling.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "立即启动轻划"
 !insertmacro MUI_PAGE_FINISH
@@ -82,9 +82,10 @@ Section "轻划"
   SetOverwrite on
   !include "..\target\installer-files.nsh"
   SetOutPath "$INSTDIR"
+  Delete "$INSTDIR\snapling-03.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-03.ico" 0 SW_SHOWNORMAL "" "Alt + Q 打开轻划，划词后按滚轮翻译，Ctrl + Alt + S 截图"
-  CreateShortcut "$SMPROGRAMS\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-03.ico" 0 SW_SHOWNORMAL "" "智能翻译与截图"
+  CreateShortcut "$DESKTOP\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "Alt + Q 打开轻划，划词后按滚轮翻译，Ctrl + Alt + S 截图"
+  CreateShortcut "$SMPROGRAMS\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "智能翻译与截图"
   ReadRegStr $1 HKCU "${KEY}" "DisplayVersion"
   StrCpy $0 $1 4
   ${If} $0 == "0.3."
@@ -111,6 +112,7 @@ Section "Uninstall"
   Delete "$DESKTOP\轻划.lnk"
   Delete "$SMPROGRAMS\轻划.lnk"
   !include "..\target\uninstaller-files.nsh"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Snapling"
   Delete "$INSTDIR\provider.json"
   System::Call 'advapi32::CredDeleteW(w "Snapling/deepseek", i 1, i 0)'
   System::Call 'advapi32::CredDeleteW(w "Snapling/opencode-go", i 1, i 0)'

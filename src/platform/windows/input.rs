@@ -22,25 +22,7 @@ fn selection_hit(a: POINT, b: POINT, p: POINT) -> bool {
         && (a.y.min(b.y) - 40..=a.y.max(b.y) + 40).contains(&p.y)
 }
 
-#[derive(Debug, PartialEq)]
-enum MiddleAction {
-    Pass,
-    Translate,
-    Panel,
-}
-
-fn middle_action(enabled: bool, panel: bool, modified: bool, selected: bool) -> MiddleAction {
-    if !enabled || modified {
-        MiddleAction::Pass
-    } else if selected {
-        MiddleAction::Translate
-    } else if panel {
-        MiddleAction::Panel
-    } else {
-        MiddleAction::Pass
-    }
-}
-
+use tools::{MiddleAction, middle_action};
 pub unsafe extern "system" fn hook(code: i32, msg: usize, data: isize) -> isize {
     unsafe {
         let event = msg as u32;

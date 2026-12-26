@@ -1,0 +1,278 @@
+//! Compact single-action desktop and stdin entry points for macOS and Linux.
+//! The OS can bind --capture or --prompt to a shortcut. No idle daemon required.
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod native;
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod native;
+
+use snapling::{
+    ocr::GrayImage,
+    provider::{self, Choice},
+    tools::{self, Action, Search},
+    translation::{Context, Translator},
+};
+use std::{
+    io::{self, Read},
+    path::PathBuf,
+    process::Command,
+};
+
+type Result<T> = std::result::Result<T, String>;
+const SETUP: &str = "请先打开轻划的「模型设置」选择翻译服务。";
+
+fn config() -> Result<PathBuf> {
+    let home = std::env::var_os("HOME").ok_or("未找到用户目录")?;
+    #[cfg(target_os = "linux")]
+    let root = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| PathBuf::from(home).join(".config"))
+        .join("snapling");
+    #[cfg(target_os = "macos")]
+    let root = PathBuf::from(home).join("Library/Application Support/Snapling");
+    Ok(root.join("provider.json"))
+}
+
+fn base() -> Result<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(PathBuf::from))
+        .ok_or_else(|| "未找到程序目录".into())
+}
+
+fn translate(text: String) -> Result<String> {
+    let dir = base()?;
+    let context = Context {
+        base: &dir,
+        choice: Choice::read(&config()?),
+        missing: SETUP,
+        key: native::key,
+    };
+    let reply = Translator::default()
+        .translate(0, Ok(text), context, || false)
+        .ok_or("已取消")?;
+    reply.result
+}
+
+fn configure(args: &[String]) -> Result<()> {
+    let name = args.first().ok_or(SETUP)?;
+    let dir = base()?;
+    if !provider::PROVIDERS.contains(&name.as_str()) {
+        return Err(SETUP.into());
+    }
+    let models = provider::models(&dir, name);
+    let model = if name == "offline" {
+        if !provider::offline_ready(&dir) {
+            return Err("请先安装当前平台的本地模型和 ONNX Runtime。".into());
+        }
+        models[0].clone()
+    } else {
+        let selected = args
+            .get(1)
+            .filter(|m| models.contains(m))
+            .ok_or_else(|| format!("请选择 kernel/models.json 中的模型。{}", models.join("、")))?;
+        if native::key(name).is_none() {
+            return Err("请先将服务密钥保存到系统钥匙串。".into());
+        }
+        selected.clone()
+    };
+    let path = config()?;
+    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    Choice {
+        provider: name.clone(),
+        model,
+        ocr: Default::default(),
+    }
+    .save(&path)
+    .map_err(|e| e.to_string())
+}
+
+fn settings() -> Result<()> {
+    let Some(index) = native::choose("翻译服务", &["DeepSeek", "OpenCode Go", "本地离线"])?
+    else {
+        return Ok(());
+    };
+    let provider = provider::PROVIDERS[index];
+    let mut args = vec![provider.to_string()];
+    if provider != "offline" {
+        let models = provider::models(&base()?, provider);
+        if models.is_empty() {
+            return Err("缺少当前平台的 Pi 内核，请检查 kernel 目录。".into());
+        }
+        let labels: Vec<_> = models.iter().map(String::as_str).collect();
+        let Some(model) = native::choose("在线翻译会向所选服务发送原文", &labels)?
+        else {
+            return Ok(());
+        };
+        args.push(models[model].clone());
+        if !native::store_key(provider)? {
+            return Ok(());
+        }
+    }
+    configure(&args)?;
+    native::show("已保存翻译设置。")
+}
+
+fn menu() -> Result<()> {
+    let mut names = tools::TOOLS
+        .iter()
+        .map(|tool| match tool.command {
+            tools::Command::Capture => "截图翻译",
+            _ => tool.name,
+        })
+        .collect::<Vec<_>>();
+    names.push("模型设置");
+    let Some(index) = native::choose("轻划", &names)? else {
+        return Ok(());
+    };
+    match tools::TOOLS.get(index).map(|t| t.command) {
+        Some(tools::Command::Translate) => prompt(false),
+        Some(tools::Command::Capture) => prompt(true),
+        None => settings(),
+    }
+}
+
+fn read_image(bytes: &[u8]) -> Result<String> {
+    let image = GrayImage::from_png(bytes)?;
+    native::recognize(&image)
+}
+
+fn prompt(capture: bool) -> Result<()> {
+    if Choice::read(&config()?).is_none() {
+        settings()?;
+        if Choice::read(&config()?).is_none() {
+            return Ok(());
+        }
+    }
+    if capture {
+        let Some(bytes) = native::capture()? else {
+            return Ok(());
+        };
+        let text = read_image(&bytes)?;
+        native::show(&translate(text)?)?;
+    } else {
+        let Some(text) = native::prompt()? else {
+            return Ok(());
+        };
+        if text.trim().is_empty() {
+            return Ok(());
+        }
+        native::show(&translate(text)?)?;
+    }
+    Ok(())
+}
+
+fn run(args: &[String]) -> Result<()> {
+    let option = args.first().map(String::as_str).unwrap_or("");
+    match option {
+        "--configure" => return configure(&args[1..]),
+        "--capture" => return prompt(true),
+        "--prompt" => return prompt(false),
+        "" => return menu(),
+        "--settings" => return settings(),
+        "--ocr" | "--translate-image" => {
+            let mut bytes = Vec::new();
+            io::stdin()
+                .take(70_000_001)
+                .read_to_end(&mut bytes)
+                .map_err(|e| e.to_string())?;
+            let text = read_image(&bytes)?;
+            println!(
+                "{}",
+                if option == "--ocr" {
+                    text
+                } else {
+                    translate(text)?
+                }
+            );
+        }
+        "--translate" | "--search" => {
+            let mut text = String::new();
+            io::stdin()
+                .take(16385)
+                .read_to_string(&mut text)
+                .map_err(|_| "请输入有效的 UTF-8 短文本。")?;
+            if text.len() > 16384 {
+                return Err("内容过长，请分段输入。".into());
+            }
+            if option == "--translate" {
+                println!("{}", translate(text.trim().to_owned())?);
+            } else {
+                let mut list = Search::default();
+                list.update(tools::TOOLS, &text);
+                for hit in list.results {
+                    if let Action::Tool(i) = hit {
+                        println!("{}", tools::TOOLS[i].name);
+                    }
+                }
+            }
+        }
+        "--help" => println!(
+            "snapling [--prompt | --capture | --settings | --configure PROVIDER [MODEL]]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)"
+        ),
+        _ => return Err("未知命令，请运行 snapling --help".into()),
+    }
+    Ok(())
+}
+
+pub fn main() {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if let Err(error) = run(&args) {
+        if args.is_empty() || matches!(args[0].as_str(), "--prompt" | "--capture" | "--settings") {
+            let _ = native::show(&error);
+        }
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}
+
+// Tools with no stdout image mode need a private path for a single capture.
+pub(super) fn capture_file(program: &str, args: &[&str]) -> Result<Option<Vec<u8>>> {
+    use std::{fs, os::unix::fs::DirBuilderExt};
+    struct Temporary(PathBuf);
+    impl Drop for Temporary {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(self.0.join("selection.png"));
+            let _ = fs::remove_dir(&self.0);
+        }
+    }
+    let path = std::env::temp_dir().join(format!(
+        "snapling-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&path)
+        .map_err(|e| e.to_string())?;
+    let temp = Temporary(path);
+    let file = temp.0.join("selection.png");
+    let status = Command::new(program)
+        .args(args)
+        .arg(&file)
+        .status()
+        .map_err(|_| "未找到系统截图工具。")?;
+    if !status.success() || !file.is_file() {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(file)
+        .and_then(|f| f.take(70_000_001).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    Ok(Some(bytes))
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn read_secret(program: &str, args: &[&str]) -> Option<String> {
+    let output = Command::new(program).args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let key = String::from_utf8(output.stdout).ok()?.trim().to_owned();
+    (!key.is_empty()).then_some(key)
+}

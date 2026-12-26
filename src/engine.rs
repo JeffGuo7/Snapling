@@ -19,10 +19,18 @@ pub fn direction(s: &str) -> &'static str {
     }
 }
 
+pub const RUNTIME: &str = if cfg!(windows) {
+    "onnxruntime.dll"
+} else if cfg!(target_os = "macos") {
+    "libonnxruntime.dylib"
+} else {
+    "libonnxruntime.so"
+};
+
 pub fn init(base: &Path) -> Result<()> {
-    let lib = base.join("onnxruntime.dll");
+    let lib = base.join(RUNTIME);
     if !lib.is_file() {
-        return Err("缺少 onnxruntime.dll".into());
+        return Err(format!("缺少 {RUNTIME}").into());
     }
     ort::init_from(lib.to_string_lossy())
         .with_telemetry(false)
@@ -218,6 +226,10 @@ mod tests {
         assert_eq!(direction("Middle mouse button"), "en-zh");
     }
     #[test]
+    #[cfg_attr(
+        not(windows),
+        ignore = "requires a native ONNX runtime and restored portable models"
+    )]
     fn offline() -> Result<()> {
         let base = Path::new("portable");
         init(base)?;
