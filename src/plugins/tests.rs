@@ -119,16 +119,40 @@ fn reject_invalid_or_active_content() {
         .is_err()
     );
 }
-#[test]
-fn install_pin_update_search_and_remove() {
-    let dir = Path::new("target").join(format!(
-        "snapling-catalog-{}-{:?}",
+fn scratch(label: &str) -> std::path::PathBuf {
+    Path::new("target").join(format!(
+        "snapling-catalog-{label}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos()
-    ));
+    ))
+}
+
+#[test]
+fn catalog_excludes_active_writers_but_releases_despite_duplicate_handles() {
+    let dir = scratch("lock");
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("plugins.json");
+    let first = CatalogLock::acquire(&file).unwrap();
+    // A second handle can outlive the write, for example across fork/exec.
+    let duplicate = first.0.try_clone().unwrap();
+    let mut catalog = Catalog::default();
+    assert!(catalog.change(&file, Change::Pin(0)).is_err());
+    assert!(!file.exists() && !catalog.entries[0].pinned);
+    drop(first);
+    catalog.change(&file, Change::Pin(0)).unwrap();
+    assert!(Catalog::load(&file).unwrap().entries[0].pinned);
+    drop(duplicate);
+    fs::remove_file(dir.join("plugins.lock")).unwrap();
+    fs::remove_file(file).unwrap();
+    fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn install_pin_update_search_and_remove() {
+    let dir = scratch("lifecycle");
     let file = dir.join("plugins.json");
     let mut lib = Catalog::load(&file).unwrap();
     let mut stale = lib.clone();

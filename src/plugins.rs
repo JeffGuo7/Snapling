@@ -441,6 +441,31 @@ pub enum Difference {
     Older,
 }
 
+struct CatalogLock(fs::File);
+impl CatalogLock {
+    fn acquire(path: &Path) -> Result<Self> {
+        let lock = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path.with_extension("lock"))
+            .map_err(|_| "无法写入插件目录。")?;
+        lock.try_lock().map_err(|err| match err {
+            fs::TryLockError::WouldBlock => "插件配置正在更新，请稍后重试。",
+            fs::TryLockError::Error(_) => "无法写入插件目录。",
+        })?;
+        Ok(Self(lock))
+    }
+}
+
+impl Drop for CatalogLock {
+    fn drop(&mut self) {
+        // Closing a handle alone can leave the lock alive in a concurrently
+        // started child. End the transaction explicitly on every return path.
+        let _ = self.0.unlock();
+    }
+}
+
 #[derive(Clone)]
 pub struct Catalog {
     pub entries: Vec<Plugin>,
@@ -654,14 +679,7 @@ impl Catalog {
         if let Some(d) = path.parent() {
             fs::create_dir_all(d).map_err(|_| "不能创建插件配置目录。")?;
         }
-        let lock = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(path.with_extension("lock"))
-            .map_err(|_| "无法写入插件目录。")?;
-        lock.try_lock()
-            .map_err(|_| "插件配置正在更新，请稍后重试。")?;
+        let _lock = CatalogLock::acquire(path)?;
         if Self::load(path)?.document() != self.document() {
             return Err("插件列表已更新，请重新打开后再试。".into());
         }
