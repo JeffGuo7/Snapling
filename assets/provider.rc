@@ -4,8 +4,8 @@
 2 ICON "translate.ico"
 3 ICON "capture.ico"
 1 VERSIONINFO
-FILEVERSION 0,6,0,0
-PRODUCTVERSION 0,6,0,0
+FILEVERSION 0,6,1,0
+PRODUCTVERSION 0,6,1,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -14,9 +14,9 @@ BEGIN
         BLOCK "080404B0"
         BEGIN
             VALUE "FileDescription", "轻划 · 翻译与截图"
-            VALUE "FileVersion", "0.6.0"
+            VALUE "FileVersion", "0.6.1"
             VALUE "ProductName", "轻划 Snapling"
-            VALUE "ProductVersion", "0.6.0"
+            VALUE "ProductVersion", "0.6.1"
             VALUE "OriginalFilename", "snapling.exe"
         END
     END
@@ -41,7 +41,7 @@ BEGIN
     PUSHBUTTON "关闭", 118, 0, 0, 10, 10, BS_OWNERDRAW
 END
 102 DIALOGEX 0, 0, 200, 120
-STYLE DS_SETFONT | WS_POPUP | WS_CLIPCHILDREN
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS
 CAPTION "选择模型"
 FONT 10, "Microsoft YaHei UI"
 BEGIN

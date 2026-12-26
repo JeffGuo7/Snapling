@@ -5,7 +5,7 @@
 
 轻划在鼠标旁打开工具搜索，输入文字可以找工具或直接翻译。先拖选或双击选词，再按中键，直接看到译文。
 
-当前发布的是 Windows x64 版 0.6.0。macOS 和 Linux 已有实验性入口，详见[跨平台支持与验证](docs/跨平台架构.md)。
+当前发布的是 Windows x64 版 0.6.1。macOS 和 Linux 已有实验性入口，详见[跨平台支持与验证](docs/跨平台架构.md)。
 
 <p align="center"><img src="previews/launcher.png" width="516" alt="搜索工具和输入翻译文字"></p>
 

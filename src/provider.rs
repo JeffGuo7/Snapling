@@ -82,7 +82,7 @@ impl Choice {
         Self::parse(&fs::read(path).ok()?)
     }
     // Keep preferences separate from secrets. Also migrate the active pair in legacy files.
-    fn preferences(path: &Path) -> BTreeMap<String, String> {
+    pub fn preferences(path: &Path) -> BTreeMap<String, String> {
         let bytes = fs::read(path).unwrap_or_default();
         let saved: Value = serde_json::from_slice(&bytes).unwrap_or_default();
         let mut names = BTreeMap::new();
@@ -122,34 +122,48 @@ impl Choice {
         })
     }
     pub fn supports_image(&self, base: &Path) -> bool {
-        if self.offline() {
-            return false;
-        }
-        let Ok(bytes) = fs::read(base.join("kernel/models.json")) else {
-            return false;
-        };
-        let catalog: Value = serde_json::from_slice(&bytes).unwrap_or_default();
-        catalog["vision"][&self.provider]
-            .as_array()
-            .is_some_and(|models| {
-                models
-                    .iter()
-                    .any(|m| m.as_str() == Some(self.model.as_str()))
-            })
+        !self.offline() && ModelCatalog::load(base).supports_image(&self.provider, &self.model)
     }
     pub fn offline(&self) -> bool {
         self.provider == "offline"
     }
 }
-pub fn models(base: &Path, provider: &str) -> Vec<String> {
-    let offline = provider == "offline";
-    if offline {
-        vec!["OPUS-MT  ·  中英双向".into()]
-    } else {
+
+/// One snapshot per settings session. Saving and dispatch still check the on-disk catalog.
+#[derive(Default)]
+pub struct ModelCatalog(Value);
+
+impl ModelCatalog {
+    pub fn load(base: &Path) -> Self {
         let data = fs::read(base.join("kernel/models.json")).unwrap_or_default();
-        let catalog: Value = serde_json::from_slice(&data).unwrap_or_default();
-        serde_json::from_value(catalog[provider].clone()).unwrap_or_default()
+        Self(serde_json::from_slice(&data).unwrap_or_default())
     }
+
+    pub fn supports_image(&self, provider: &str, model: &str) -> bool {
+        self.0["vision"][provider]
+            .as_array()
+            .is_some_and(|list| list.iter().any(|m| m.as_str() == Some(model)))
+    }
+
+    pub fn models(&self, provider: &str) -> Vec<String> {
+        if provider == "offline" {
+            vec!["OPUS-MT  ·  中英双向".into()]
+        } else {
+            self.0[provider]
+                .as_array()
+                .and_then(|names| {
+                    names
+                        .iter()
+                        .map(|name| name.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
+    }
+}
+
+pub fn models(base: &Path, provider: &str) -> Vec<String> {
+    ModelCatalog::load(base).models(provider)
 }
 fn response(line: &str) -> Result<String, String> {
     let v: Value = serde_json::from_str(line).map_err(|_| KERNEL_ERROR)?;

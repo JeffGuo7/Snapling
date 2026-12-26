@@ -19,6 +19,10 @@ fn credential_name(provider: &str) -> Vec<u16> {
     wide(&format!("Snapling/{provider}"))
 }
 pub fn key(provider: &str) -> Option<String> {
+    read_credential(provider, str::to_owned)
+}
+
+fn read_credential<T>(provider: &str, read: impl FnOnce(&str) -> T) -> Option<T> {
     unsafe {
         let mut p = null_mut();
         if CredReadW(
@@ -34,11 +38,8 @@ pub fn key(provider: &str) -> Option<String> {
         let value = if c.CredentialBlob.is_null() || c.CredentialBlobSize == 0 {
             None
         } else {
-            String::from_utf8(
-                std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize)
-                    .to_vec(),
-            )
-            .ok()
+            let bytes = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize);
+            std::str::from_utf8(bytes).ok().map(read)
         };
         CredFree(p.cast());
         value

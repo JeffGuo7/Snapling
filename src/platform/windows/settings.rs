@@ -1,7 +1,7 @@
 //! Native controls retain IME, password masking, tab order and accessible names.
 //! Both dialogs share the same filtered list and the launcher's drawing primitives.
 use super::*;
-use snapling::provider::{PROVIDERS, models};
+use snapling::provider::{ModelCatalog, PROVIDERS};
 use std::cell::Cell;
 use windows_sys::Win32::UI::Controls::{
     DRAWITEMSTRUCT, EM_EMPTYUNDOBUFFER, EM_SETCUEBANNER, EM_SETLIMITTEXT, ODS_FOCUS, ODS_SELECTED,
@@ -15,6 +15,7 @@ const OCR: i32 = 116;
 const SEARCH: i32 = 117;
 const CLOSE: i32 = 118;
 const PICK: u32 = WM_APP + 37;
+const CHECK_FOCUS: u32 = WM_APP + 38;
 const WIDTH: i32 = 660;
 const HEIGHT: i32 = 454;
 const SIDE: i32 = 214;
@@ -36,10 +37,29 @@ fn brand_icon(id: &str) -> Option<u16> {
         .map(|i| 10 + i as u16)
 }
 
+// Child controls paint their own contents. Reuse the rest of the panel when
+// the chooser closes or a window is exposed, without caching input or key text.
+#[derive(PartialEq)]
+struct Background {
+    service: usize,
+    saved: bool,
+    vision: bool,
+    ocr: OcrMode,
+    search_focus: bool,
+    key_focus: bool,
+    empty: bool,
+}
 #[derive(Default)]
 struct Form {
-    // Empty for the main settings dialog. The nested chooser owns its model names.
-    options: Vec<String>,
+    catalog: ModelCatalog,
+    services: Vec<Service>,
+    popup: Cell<HWND>,
+    listed_service: Cell<Option<usize>>,
+    hover: Cell<Option<(HWND, usize)>>,
+    row_frame: Cell<Option<Surface>>,
+    field_frame: Cell<Option<Surface>>,
+    main_frame: Cell<Option<(Background, Surface)>>,
+    picker_frame: Cell<Option<(Background, Surface)>>,
     selected: Cell<usize>,
     ocr: Cell<OcrMode>,
     saved: Cell<bool>,
@@ -47,6 +67,12 @@ struct Form {
     vision: Cell<bool>,
     dpi: Cell<i32>,
     font: EditorFont,
+}
+struct Service {
+    names: Vec<String>,
+    search: Vec<String>,
+    model: Cell<usize>,
+    has_key: Cell<Option<bool>>,
 }
 #[derive(Default)]
 struct EditorFont(Cell<HFONT>);
@@ -60,8 +86,15 @@ impl Drop for EditorFont {
     }
 }
 impl Form {
-    fn picker(&self) -> bool {
-        !self.options.is_empty()
+    fn picker(&self, h: HWND) -> bool {
+        h == self.popup.get()
+    }
+
+    fn service(&self) -> &Service {
+        &self.services[self.selected.get()]
+    }
+    fn listed(&self) -> &Service {
+        &self.services[self.listed_service.get().unwrap_or(self.selected.get())]
     }
     fn z(&self, x: i32) -> i32 {
         (x * self.dpi.get() + 48) / 96
@@ -86,7 +119,8 @@ impl Form {
     }
     unsafe fn update_model(&self, h: HWND, name: &str) {
         SetDlgItemTextW(h, MODEL, wide(name).as_ptr());
-        self.vision.set(self.choice(h).supports_image(&base()));
+        self.vision
+            .set(self.catalog.supports_image(self.provider(), name));
         if !self.vision.get() && self.ocr.get() == OcrMode::Vision {
             self.ocr.set(OcrMode::Auto);
         }
@@ -103,10 +137,16 @@ impl Form {
     unsafe fn refresh(&self, h: HWND) {
         let id = self.provider();
         let offline = id == "offline";
-        let saved = !offline && key(id).is_some();
+        let service = self.service();
+        // Only keep a presence flag. Never put credential bytes in the settings snapshot.
+        let saved = service.has_key.get().unwrap_or_else(|| {
+            let found = !offline && read_credential(id, |_| ()).is_some();
+            service.has_key.set(Some(found));
+            found
+        });
         self.saved.set(saved);
-        let names = models(&base(), id);
-        let model = names.get(Choice::preferred(&config(), id, &names));
+        let names = &service.names;
+        let model = names.get(service.model.get());
         self.update_model(h, model.map(String::as_str).unwrap_or("未找到模型"));
         EnableWindow(GetDlgItem(h, MODEL), (names.len() > 1) as _);
         SetDlgItemTextW(h, KEY, wide("").as_ptr());
@@ -124,6 +164,12 @@ impl Form {
     unsafe fn filter(&self, h: HWND) {
         let q = value(h, SEARCH).to_lowercase();
         let list = GetDlgItem(h, LIST);
+        let had_rows = SendMessageW(list, LB_GETCOUNT, 0, 0) > 0;
+        let selected = if self.picker(h) {
+            self.listed().model.get()
+        } else {
+            self.selected.get()
+        };
         SendMessageW(list, WM_SETREDRAW, 0, 0);
         SendMessageW(list, LB_RESETCONTENT, 0, 0);
         let mut chosen = None;
@@ -131,14 +177,15 @@ impl Form {
             let row = SendMessageW(list, LB_ADDSTRING, 0, wide(name).as_ptr() as _);
             if row >= 0 {
                 SendMessageW(list, LB_SETITEMDATA, row as _, i as _);
-                if i == self.selected.get() {
+                if i == selected {
                     chosen = Some(row);
                 }
             }
         };
-        if self.picker() {
-            for (i, name) in self.options.iter().enumerate() {
-                if name.to_lowercase().contains(&q) {
+        if self.picker(h) {
+            let items = self.listed();
+            for (i, name) in items.names.iter().enumerate() {
+                if items.search[i].contains(&q) {
                     add(i, name)
                 }
             }
@@ -149,14 +196,20 @@ impl Form {
                 }
             }
         }
-        if let Some(row) = chosen.or_else(|| self.picker().then_some(0)) {
+        if let Some(row) = chosen.or_else(|| self.picker(h).then_some(0)) {
             SendMessageW(list, LB_SETCURSEL, row as _, 0);
         }
         let any = SendMessageW(list, LB_GETCOUNT, 0, 0) > 0;
         SendMessageW(list, WM_SETREDRAW, 1, 0);
-        ShowWindow(list, if any { SW_SHOW } else { SW_HIDE });
+        // WM_SETREDRAW(TRUE) can set WS_VISIBLE even on an empty list.
+        if !any || !had_rows {
+            ShowWindow(list, if any { SW_SHOWNOACTIVATE } else { SW_HIDE });
+        }
+        self.hover.set(None);
         InvalidateRect(list, null(), 0);
-        InvalidateRect(h, null(), 0);
+        if any != had_rows {
+            InvalidateRect(h, null(), 0);
+        }
     }
     unsafe fn select(&self, h: HWND, first: bool) {
         let mut row = SendDlgItemMessageW(h, LIST, LB_GETCURSEL, 0, 0);
@@ -167,32 +220,103 @@ impl Form {
             return;
         }
         let index = SendDlgItemMessageW(h, LIST, LB_GETITEMDATA, row as _, 0) as usize;
-        if self.picker() {
-            if index < self.options.len() {
-                EndDialog(h, index as isize + 1);
+        if self.picker(h) {
+            if IsWindowVisible(h) != 0
+                && let Some(model) = self.listed().names.get(index)
+            {
+                let parent = GetParent(h);
+                self.listed().model.set(index);
+                self.dismiss(true);
+                self.update_model(parent, model);
             }
         } else if index < PROVIDERS.len() && index != self.selected.replace(index) {
+            self.dismiss(false);
             self.refresh(h);
         }
     }
+    unsafe fn expanded(&self) -> bool {
+        !self.popup.get().is_null() && IsWindowVisible(self.popup.get()) != 0
+    }
+    unsafe fn dismiss(&self, restore: bool) {
+        let popup = self.popup.get();
+        if self.expanded() {
+            ShowWindow(popup, SW_HIDE);
+            self.hover.set(None);
+            let model = GetDlgItem(GetParent(popup), MODEL);
+            if restore && GetFocus() != model {
+                // The owner-drawn button repaints on focus, including its arrow.
+                SetFocus(model);
+            } else {
+                InvalidateRect(model, null(), 0);
+            }
+        }
+    }
+    // A single child dialog shares this form's lifetime. The owner stays clickable.
     unsafe fn picker_open(&self, h: HWND) {
-        let options = models(&base(), self.provider());
-        if options.len() < 2 {
+        if self.expanded() {
+            self.dismiss(true);
             return;
         }
-        let name = value(h, MODEL);
-        let selected = options.iter().position(|m| *m == name).unwrap_or_default();
-        let picker = Form {
-            options,
-            selected: Cell::new(selected),
-            ..Default::default()
-        };
-        let result = picker.open(h, 102);
-        if result > 0
-            && let Some(model) = picker.options.get(result as usize - 1)
-        {
-            self.update_model(h, model)
+        if self.service().names.len() < 2 {
+            return;
         }
+        if self.popup.get().is_null() {
+            let handle = CreateDialogParamW(
+                GetModuleHandleW(null()),
+                102 as _,
+                h,
+                Some(dialog),
+                self as *const _ as isize,
+            );
+            if handle.is_null() {
+                notice("无法打开模型列表。");
+                return;
+            }
+        }
+        let popup = self.popup.get();
+        let changed =
+            self.listed_service.replace(Some(self.selected.get())) != Some(self.selected.get());
+        let items = self.listed();
+        if changed {
+            self.layout_picker(popup);
+            let hint = format!("搜索模型名称（共 {} 个）", items.names.len());
+            SendDlgItemMessageW(popup, SEARCH, EM_SETCUEBANNER, 1, wide(&hint).as_ptr() as _);
+        }
+        if GetWindowTextLengthW(GetDlgItem(popup, SEARCH)) > 0 {
+            SetDlgItemTextW(popup, SEARCH, wide("").as_ptr());
+        } else if changed {
+            self.filter(popup);
+        } else {
+            SendDlgItemMessageW(popup, LIST, LB_SETCURSEL, items.model.get(), 0);
+        }
+        ShowWindow(popup, SW_SHOWNOACTIVATE);
+        InvalidateRect(GetDlgItem(h, MODEL), null(), 0);
+        SetFocus(GetDlgItem(popup, SEARCH));
+    }
+
+    unsafe fn layout_picker(&self, h: HWND) {
+        let z = |v| self.z(v);
+        let rows = self.listed().names.len().min(6) as i32;
+        SetWindowPos(
+            h,
+            HWND_TOP,
+            z(LEFT),
+            z(137),
+            z(FIELD),
+            z(64 + 30 * rows),
+            SWP_NOACTIVATE,
+        );
+        MoveWindow(GetDlgItem(h, SEARCH), z(40), z(17), z(330), z(21), 0);
+        MoveWindow(
+            GetDlgItem(h, LIST),
+            z(6),
+            z(54),
+            z(FIELD - 12),
+            z(30) * rows,
+            0,
+        );
+        SendDlgItemMessageW(h, SEARCH, WM_SETFONT, self.font.0.get() as _, 0);
+        SendDlgItemMessageW(h, LIST, LB_SETITEMHEIGHT, 0, z(30) as _);
     }
     unsafe fn ocr_menu(&self, h: HWND) {
         let menu = CreatePopupMenu();
@@ -226,10 +350,10 @@ impl Form {
             self.update_ocr(h);
         }
     }
-    unsafe fn open(&self, parent: HWND, id: usize) -> isize {
+    unsafe fn open(&self, parent: HWND) -> isize {
         DialogBoxParamW(
             GetModuleHandleW(null()),
-            id as _,
+            101 as _,
             parent,
             Some(dialog),
             self as *const _ as isize,
@@ -249,23 +373,10 @@ impl Form {
             .min((work.bottom - work.top - 12) * 96 / HEIGHT);
         self.dpi.set((dpi as i32).min(max_dpi).max(60));
         let z = |v| self.z(v);
-        let (w, height, x, y) = if self.picker() {
-            let mut r = RECT::default();
-            GetWindowRect(GetDlgItem(GetParent(h), MODEL), &mut r);
-            (
-                z(FIELD),
-                z(64 + 32 * self.options.len().min(8) as i32),
-                r.left,
-                r.bottom + z(3),
-            )
-        } else {
-            (
-                z(WIDTH),
-                z(HEIGHT),
-                (work.left + work.right - z(WIDTH)) / 2,
-                (work.top + work.bottom - z(HEIGHT)) / 2,
-            )
-        };
+        let w = z(WIDTH);
+        let height = z(HEIGHT);
+        let x = (work.left + work.right - w) / 2;
+        let y = (work.top + work.bottom - height) / 2;
         SetWindowPos(
             h,
             null_mut(),
@@ -296,43 +407,55 @@ impl Form {
         );
         let previous = self.font.0.replace(font);
         SendDlgItemMessageW(h, SEARCH, WM_SETFONT, font as _, 0);
-        if self.picker() {
-            place(SEARCH, 40, 17, 330, 21);
-            place(
-                LIST,
-                6,
-                54,
-                FIELD - 12,
-                32 * self.options.len().min(8) as i32,
-            );
-        } else {
-            place(SEARCH, 45, 69, 140, 21);
-            place(LIST, 9, 108, SIDE - 18, 9 * 37);
-            place(MODEL, LEFT, 96, FIELD, 38);
-            place(KEY, LEFT + 12, 181, FIELD - 24, 21);
-            place(CLEAR, LEFT + 310, 143, 80, 26);
-            place(OCR, LEFT, 248, FIELD, 38);
-            place(CLOSE, WIDTH - 48, 15, 32, 32);
-            place(IDCANCEL, WIDTH - 212, 399, 80, 36);
-            place(IDOK, WIDTH - 120, 399, 92, 36);
-            SendDlgItemMessageW(h, KEY, WM_SETFONT, font as _, 0);
+        place(SEARCH, 45, 69, 140, 21);
+        place(LIST, 9, 108, SIDE - 18, 9 * 37);
+        place(MODEL, LEFT, 96, FIELD, 38);
+        place(KEY, LEFT + 12, 181, FIELD - 24, 21);
+        place(CLEAR, LEFT + 310, 143, 80, 26);
+        place(OCR, LEFT, 248, FIELD, 38);
+        place(CLOSE, WIDTH - 48, 15, 32, 32);
+        place(IDCANCEL, WIDTH - 212, 399, 80, 36);
+        place(IDOK, WIDTH - 120, 399, 92, 36);
+        SendDlgItemMessageW(h, KEY, WM_SETFONT, font as _, 0);
+        if !self.popup.get().is_null() {
+            self.layout_picker(self.popup.get());
         }
         if !previous.is_null() {
             DeleteObject(previous);
         }
-        SendDlgItemMessageW(
-            h,
-            LIST,
-            LB_SETITEMHEIGHT,
-            0,
-            z(if self.picker() { 32 } else { 37 }) as _,
-        );
+        SendDlgItemMessageW(h, LIST, LB_SETITEMHEIGHT, 0, z(37) as _);
     }
     unsafe fn paint(&self, h: HWND, dc: HDC) {
         let mut bounds = RECT::default();
         GetClientRect(h, &mut bounds);
-        let Some(s) = Surface::new(bounds.right, bounds.bottom, None) else {
-            return;
+        let frame = if self.picker(h) {
+            &self.picker_frame
+        } else {
+            &self.main_frame
+        };
+        let focus = GetFocus();
+        let state = Background {
+            service: self.selected.get(),
+            saved: self.saved.get(),
+            vision: self.vision.get(),
+            ocr: self.ocr.get(),
+            search_focus: focus == GetDlgItem(h, SEARCH),
+            key_focus: !self.picker(h) && focus == GetDlgItem(h, KEY),
+            empty: SendDlgItemMessageW(h, LIST, LB_GETCOUNT, 0, 0) == 0,
+        };
+        let s = match frame.take() {
+            Some((last, s)) if s.w == bounds.right && s.h == bounds.bottom => {
+                if state == last {
+                    BitBlt(dc, 0, 0, s.w, s.h, s.dc, 0, 0, SRCCOPY);
+                    frame.set(Some((last, s)));
+                    return;
+                }
+                s
+            }
+            _ => match Surface::new(bounds.right, bounds.bottom, None) {
+                Some(s) => s,
+                None => return,
+            },
         };
         let z = |x| self.z(x);
         let area = |x, y, w, h| self.area(x, y, w, h);
@@ -346,7 +469,7 @@ impl Form {
             s.rounded(inner, z(8) - 1, WHITE);
         };
         s.fill(bounds, WHITE);
-        if !self.picker() {
+        if !self.picker(h) {
             let id = self.provider();
             let offline = id == "offline";
             s.fill(area(0, 0, SIDE, HEIGHT), SOFT);
@@ -464,7 +587,7 @@ impl Form {
                 );
             }
         }
-        let (x, y, w) = if self.picker() {
+        let (x, y, w) = if self.picker(h) {
             (10, 9, FIELD - 20)
         } else {
             (16, 61, SIDE - 32)
@@ -485,25 +608,35 @@ impl Form {
             z(1).max(1),
             MUTED,
         );
-        if SendDlgItemMessageW(h, LIST, LB_GETCOUNT, 0, 0) == 0 {
+        if state.empty {
             s.label("没有匹配项", area(x, y + 44, w, 42), z(13), MUTED, false);
         }
         s.border(bounds, LINE);
         BitBlt(dc, 0, 0, bounds.right, bounds.bottom, s.dc, 0, 0, SRCCOPY);
+        frame.set(Some((state, s)));
     }
 
     unsafe fn draw(&self, h: HWND, d: &DRAWITEMSTRUCT) {
         let r = d.rcItem;
         let (w, height) = (r.right - r.left, r.bottom - r.top);
-        let Some(s) = Surface::new(w, height, None) else {
+        let id = d.CtlID as i32;
+        let frame = match id {
+            LIST => Some(&self.row_frame),
+            MODEL | OCR => Some(&self.field_frame),
+            _ => None,
+        };
+        let Some(s) = frame
+            .and_then(Cell::take)
+            .filter(|s| s.w == w && s.h == height)
+            .or_else(|| Surface::new(w, height, None))
+        else {
             return;
         };
         let z = |x| self.z(x);
-        let id = d.CtlID as i32;
         let all = rect(0, 0, w, height);
         s.fill(
             all,
-            if id == LIST && !self.picker() {
+            if id == LIST && !self.picker(h) {
                 SOFT
             } else {
                 WHITE
@@ -516,21 +649,27 @@ impl Form {
                 return;
             }
             let i = d.itemData;
-            let label = if self.picker() {
-                self.options.get(i)
+            let label = if self.picker(h) {
+                self.listed().names.get(i)
             } else {
                 PROVIDERS.get(i).map(|p| &p.name)
             };
             let Some(text) = label else { return };
-            let active = if self.picker() {
-                pressed
-            } else {
-                self.selected.get() == i
-            };
-            if active {
-                s.rounded(rect(0, z(1), w, height - z(2)), z(7), color(0xdaf1ec));
+            // WM_DRAWITEM runs before LBN_SELCHANGE. Use the native selection immediately.
+            let active = pressed;
+            let hovered = self.hover.get() == Some((d.hwndItem, d.itemID as usize));
+            if active || hovered {
+                s.rounded(
+                    rect(0, z(1), w, height - z(2)),
+                    z(7),
+                    if active {
+                        color(0xdaf1ec)
+                    } else {
+                        color(0xeaf4f2)
+                    },
+                );
             }
-            let offset = if self.picker() {
+            let offset = if self.picker(h) {
                 z(10)
             } else {
                 let size = z(20);
@@ -557,7 +696,16 @@ impl Form {
             );
         } else if id == MODEL || id == OCR {
             let enabled = IsWindowEnabled(d.hwndItem) != 0;
-            s.rounded(all, z(8), if focus || pressed { TEAL } else { LINE });
+            let expanded = id == MODEL && self.expanded();
+            s.rounded(
+                all,
+                z(8),
+                if focus || pressed || expanded {
+                    TEAL
+                } else {
+                    LINE
+                },
+            );
             s.rounded(
                 rect(1, 1, w - 2, height - 2),
                 z(8) - 1,
@@ -573,12 +721,9 @@ impl Form {
             );
             if enabled {
                 let (cx, cy) = (w - z(20), height / 2);
+                let dy = if expanded { -z(2) } else { z(2) };
                 s.stroke(
-                    &[
-                        (cx - z(4), cy - z(2)),
-                        (cx, cy + z(2)),
-                        (cx + z(4), cy - z(2)),
-                    ],
+                    &[(cx - z(4), cy - dy), (cx, cy + dy), (cx + z(4), cy - dy)],
                     z(2),
                     MUTED,
                 );
@@ -620,6 +765,9 @@ impl Form {
             DrawFocusRect(s.dc, &inside);
         }
         BitBlt(d.hDC, r.left, r.top, w, height, s.dc, 0, 0, SRCCOPY);
+        if let Some(frame) = frame {
+            frame.set(Some(s));
+        }
     }
 }
 
@@ -632,6 +780,47 @@ unsafe extern "system" fn control(
     picker: usize,
 ) -> isize {
     let parent = GetParent(h);
+    if id == LIST as usize
+        && matches!(m, WM_MOUSEMOVE | WM_MOUSELEAVE | WM_MOUSEWHEEL | WM_VSCROLL)
+        && let Some(form) = (GetWindowLongPtrW(parent, GWLP_USERDATA) as *const Form).as_ref()
+    {
+        let next = if m == WM_MOUSEMOVE {
+            let row = SendMessageW(h, LB_ITEMFROMPOINT, 0, l);
+            (row >> 16 == 0).then_some((h, row as usize))
+        } else {
+            None
+        };
+        let old = form.hover.replace(next);
+        if next != old {
+            if next.is_some() && old.is_none_or(|(list, _)| list != h) {
+                TrackMouseEvent(&mut TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as _,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: h,
+                    dwHoverTime: 0,
+                });
+            }
+            for (list, row) in [old, next].into_iter().flatten() {
+                let mut r = RECT::default();
+                if SendMessageW(list, LB_GETITEMRECT, row, &mut r as *mut _ as _) >= 0 {
+                    InvalidateRect(list, &r, 0);
+                }
+            }
+        }
+    }
+    if picker == 1 {
+        match m {
+            WM_KILLFOCUS => {
+                PostMessageW(parent, CHECK_FOCUS, 0, 0);
+            }
+            WM_GETDLGCODE if w == VK_ESCAPE as usize => return DLGC_WANTMESSAGE as _,
+            WM_KEYDOWN if w == VK_ESCAPE as usize => {
+                PostMessageW(parent, WM_CLOSE, 0, 0);
+                return 0;
+            }
+            _ => {}
+        }
+    }
     if m == WM_GETDLGCODE
         && (w == VK_RETURN as usize || w == VK_UP as usize || w == VK_DOWN as usize)
     {
@@ -675,10 +864,34 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
     let Some(form) = (GetWindowLongPtrW(h, GWLP_USERDATA) as *const Form).as_ref() else {
         return 0;
     };
-    let picker = form.picker();
+    if m == WM_INITDIALOG && GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_CHILD != 0 {
+        form.popup.set(h);
+    }
+    let picker = form.picker(h);
     match m {
         WM_INITDIALOG => {
+            for id in [SEARCH, LIST] {
+                let child = GetDlgItem(h, id);
+                SetWindowSubclass(child, Some(control), id as _, picker as _);
+            }
+            SendDlgItemMessageW(h, SEARCH, EM_SETLIMITTEXT, 128, 0);
+            if picker {
+                SetWindowLongPtrW(
+                    h,
+                    GWL_STYLE,
+                    (WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | DS_CONTROL as u32) as _,
+                );
+                return 0;
+            }
             SetWindowLongPtrW(h, GWL_STYLE, (WS_POPUP | WS_CLIPCHILDREN) as _);
+            for id in [KEY, CLEAR, OCR, IDOK, IDCANCEL] {
+                let control = GetDlgItem(h, id);
+                SetWindowLongPtrW(
+                    control,
+                    GWL_STYLE,
+                    GetWindowLongPtrW(control, GWL_STYLE) | WS_CLIPSIBLINGS as isize,
+                );
+            }
             let corners = 2i32;
             DwmSetWindowAttribute(
                 h,
@@ -686,26 +899,16 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                 (&corners as *const i32).cast(),
                 4,
             );
-            let mut origin = cursor();
-            if picker {
-                origin = POINT::default();
-                ClientToScreen(GetParent(h), &mut origin);
-            }
-            form.layout(h, origin);
-            for id in [SEARCH, LIST] {
-                SetWindowSubclass(GetDlgItem(h, id), Some(control), id as _, picker as _);
-            }
-            let hint = if picker {
-                format!("搜索模型名称（共 {} 个）", form.options.len())
-            } else {
-                "搜索服务商".to_owned()
-            };
-            SendDlgItemMessageW(h, SEARCH, EM_SETCUEBANNER, 1, wide(&hint).as_ptr() as _);
-            SendDlgItemMessageW(h, SEARCH, EM_SETLIMITTEXT, 128, 0);
-            if !picker {
-                SendDlgItemMessageW(h, KEY, EM_SETLIMITTEXT, 1024, 0);
-                form.refresh(h);
-            }
+            form.layout(h, cursor());
+            SendDlgItemMessageW(
+                h,
+                SEARCH,
+                EM_SETCUEBANNER,
+                1,
+                wide("搜索服务商").as_ptr() as _,
+            );
+            SendDlgItemMessageW(h, KEY, EM_SETLIMITTEXT, 1024, 0);
+            form.refresh(h);
             form.filter(h);
             SetFocus(GetDlgItem(h, SEARCH));
             return 0;
@@ -730,11 +933,20 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
             SetDCBrushColor(w as _, bg);
             return GetStockObject(DC_BRUSH) as _;
         }
-        WM_LBUTTONDOWN if !picker && ((l >> 16) as i16 as i32) < form.z(55) => {
-            ReleaseCapture();
-            SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as _, 0);
+        WM_LBUTTONDOWN if !picker => {
+            form.dismiss(true);
+            if ((l >> 16) as i16 as i32) < form.z(55) {
+                ReleaseCapture();
+                SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as _, 0);
+            }
         }
-        WM_DPICHANGED => {
+        CHECK_FOCUS if picker => {
+            let focus = GetFocus();
+            if IsChild(h, focus) == 0 && focus != GetDlgItem(GetParent(h), MODEL) {
+                form.dismiss(false);
+            }
+        }
+        WM_DPICHANGED if !picker => {
             let r = *(l as *const RECT);
             form.layout(
                 h,
@@ -745,10 +957,10 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
             );
             InvalidateRect(h, null(), 0);
         }
-        WM_ACTIVATE if picker && w & 65535 == WA_INACTIVE as usize => {
-            // Deactivation also fires inside EndDialog. Don't overwrite a selection.
-            PostMessageW(h, WM_CLOSE, 0, 0);
+        WM_ACTIVATE if !picker && w & 65535 == WA_INACTIVE as usize => {
+            form.dismiss(false);
         }
+        WM_CLOSE if picker => form.dismiss(true),
         WM_CLOSE => {
             EndDialog(h, 0);
         }
@@ -766,12 +978,18 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                     InvalidateRect(h, null(), 0);
                 }
                 LIST if !picker && event == LBN_SELCHANGE => form.select(h, false),
+                IDCANCEL if picker || (form.expanded() && l == 0) => form.dismiss(true),
                 IDCANCEL | CLOSE => {
                     EndDialog(h, 0);
                 }
-                IDOK if picker => form.select(h, true),
+                IDOK if picker || (form.expanded() && l == 0) => {
+                    form.select(form.popup.get(), true)
+                }
                 MODEL if !picker => form.picker_open(h),
-                OCR if !picker => form.ocr_menu(h),
+                OCR if !picker => {
+                    form.dismiss(false);
+                    form.ocr_menu(h);
+                }
                 CLEAR if !picker && form.saved.get() => {
                     let id = form.provider();
                     let message = format!(
@@ -789,6 +1007,7 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                             notice("清除失败，请检查系统凭据。");
                         } else {
                             form.saved.set(false);
+                            form.service().has_key.set(Some(false));
                             ShowWindow(GetDlgItem(h, CLEAR), SW_HIDE);
                             SendDlgItemMessageW(
                                 h,
@@ -824,7 +1043,28 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
 }
 pub unsafe fn settings(parent: HWND) {
     let old = Choice::read(&config());
+    let base_dir = base();
+    let catalog = ModelCatalog::load(&base_dir);
+    let prefs = Choice::preferences(&config());
+    let services = PROVIDERS
+        .iter()
+        .map(|service| {
+            let names = catalog.models(&service.id);
+            let model = prefs
+                .get(&service.id)
+                .and_then(|last| names.iter().position(|m| m == last))
+                .unwrap_or_default();
+            Service {
+                search: names.iter().map(|m| m.to_lowercase()).collect(),
+                names,
+                model: Cell::new(model),
+                has_key: Cell::new(None),
+            }
+        })
+        .collect();
     let form = Form {
+        services,
+        catalog,
         installed: snapling::provider::offline_ready(&base()),
         ..Default::default()
     };
@@ -837,7 +1077,7 @@ pub unsafe fn settings(parent: HWND) {
         );
         form.ocr.set(choice.ocr);
     }
-    if form.open(parent, 101) < 0 {
+    if form.open(parent) < 0 {
         notice("无法打开模型设置。")
     }
 }
