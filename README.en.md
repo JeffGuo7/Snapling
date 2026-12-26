@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/swift.png" width="80" alt="Snapling"></p>
 <h1 align="center">Snapling · 轻划</h1>
-<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <p align="center">Middle-click selected text to translate it. Capture a region and press T to read the translation in place.</p>
 <p align="center">
   <a href="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml"><img src="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -9,105 +9,72 @@
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">Download for Windows x64</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases">Release notes</a>
+  · <a href="https://github.com/JeffGuo7/Snapling/releases">Releases</a> · <a href="https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US">Plugins</a>
 </p>
 
-<p align="center"><img src="previews/screenshot-translation.png" width="608" alt="A meeting reminder translated in place, preserving the dark header, colored text and divider"></p>
 
-Snapling is a Rust desktop app for Chinese–English translation and screenshots. **Screen capture works immediately.** For translation, connect an online provider through the built-in Pi client. Screen capture, local OCR and local tools also work without internet access. The Windows interface is in Chinese. This guide includes the labels to look for. Experimental macOS and Linux versions [build from source](CONTRIBUTING.md#english).
+<p align="center"><img src="previews/reading-en.png" width="388" alt="Translation card showing the Chinese source, English translation and text size controls"></p>
+
+Snapling is a small Rust desktop app. Start with translation and screen capture, then pin your favorite tools. Capture, local OCR and local text tools work without a key. For translation, connect your own provider through the bundled Pi client. Windows users do not need to install Pi, Node.js or Python separately.
+
+> This guide covers **0.9.0 source builds**. The current **0.8.0 installer** predates the four-language interface, plugin pages and LAN transfer. Use [compatible text plugins](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) with 0.8.0, or [build the current source](CONTRIBUTING.md#english).
 
 ## Get started
 
-1. Run [Snapling-Setup-x64.exe](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) and leave **立即启动轻划** (launch Snapling) checked. The installer includes the Pi model client and runtime. No separate Pi, Node.js or Python installation is needed.
-2. Press **Alt + Q** and open **模型设置** (model settings). Choose a provider and model, enter its API key and click **保存** (save).
-3. Select an English or Chinese sentence and click the mouse wheel. Double-click the translation to copy it, or click outside to dismiss it.
+1. Press **Alt + Q**. Press **F2** or select the globe to choose the interface language, translation target, local OCR language and text size independently.
+2. Open **Models**, pick a provider and model, enter an API key and save. There are 23 online entries, including DeepSeek, OpenCode Go, OpenAI, Gemini, Claude, Kimi and OpenRouter. [Provider notes](docs/模型接入.md)
+3. Drag to select a sentence and middle-click near the selection. Choose **Source** for the full original. Double-click the translation to copy it. Middle-click without selecting text to open the launcher near your pointer.
 
-The selected provider receives the text you choose to translate. Access and fees depend on your account. If you previously selected a local translation engine, select and save an online provider before translating. Snapling never chooses one automatically.
+<p align="center"><img src="previews/home-en.png" width="516" alt="The Snapling launcher with a search field, Translate and Capture"></p>
 
-The [catalog](kernel/providers.json) includes 23 online entries, including DeepSeek, OpenCode Go, OpenAI, Gemini, Claude, Kimi, MiniMax and OpenRouter. You can search providers in English or Chinese. Each entry remembers its own key and model. Some providers have separate regional endpoints and plans.
+Snapling follows the system language by default. It supports Simplified Chinese, US English, Japanese and Korean. Auto translates to your interface language. If the source already matches it, Auto translates to English, or to Chinese for an English interface. Set a fixed target for mixed text and short phrases.
 
 <details>
-<summary>View model settings and search</summary>
+<summary>Models, shortcuts and startup</summary>
 
-<p align="center"><img src="previews/model-search.png" width="660" alt="Provider list, model search and image support indicator"></p>
+<p align="center"><img src="previews/model-en.png" width="660" alt="The provider list, model picker, key field and OCR preferences"></p>
 
+Use **Keys** to customize hotkeys and middle-click behavior. Hold Alt while middle-clicking to bypass Snapling. Startup is optional and off by default. The × button hides the window. Choose **Quit** or the tray menu to exit.
 </details>
 
-## Default shortcuts
+## Default controls
 
-| Action | Result |
+| Task | Action |
 | --- | --- |
-| Middle-click selected text or press `Ctrl + Alt + T` | Open the translation card. Scroll to read long translations. |
-| Middle-click without a selection | Open the launcher at the pointer. Click again in the same spot to close it. |
-| `Alt + Q` or click the tray icon | Search for tools using aliases such as `jt`, `fanyi` or `screenshot`. Use arrow keys and Enter to open a tool. |
-| Type a sentence and press Enter | Translate it. Press Enter again to copy. `Ctrl + Enter` translates even when the input matches a tool name. |
-| `Ctrl + Alt + S` | Select a region. Press `T` to translate, Enter or double-click to copy the original, or `S` to save a PNG. |
-| `Alt` + middle-click | Pass the click through to the active app. |
-| `Esc` | Cancel a capture, dismiss a card or return from a translation to the launcher. |
+| Translate a keyboard selection | Ctrl + Alt + T |
+| Translate typed or pasted text | Alt + Q, type and press Enter. Press Enter again to copy. Ctrl + Enter translates even if the text matches a command |
+| Read long results | Scroll to read. Ctrl + wheel changes the text size from 14 to 26. Click the number to reset to 18 |
+| Capture a region | Ctrl + Alt + S, then Enter to copy, S to save a PNG or Esc to cancel |
+| Extract text locally | Search for `extract`, select an area and press Enter |
+| Translate a screenshot | Press T after selecting a region. Switch between the original and the result. Copy or save the translated image at its original resolution |
+| Manage tools | Open Plugins, use Tab to change filters, Page Up / Down to browse and F1 for details |
 
-<p align="center"><img src="previews/launcher.png" width="516" alt="Snapling launcher with translation and screenshot tools"></p>
-<p align="center"><img src="previews/translation-card.png" width="388" alt="Translation card for selected text"></p>
+<p align="center"><img src="previews/screenshot-translation.png" width="608" alt="In-place translation of a meeting reminder"></p>
 
-## Plugins
+Horizontal text on a plain background works best. Small or rotated text and complex backgrounds can cause recognition errors. If positions, line mapping or text fit are unreliable, Snapling shows the translation as text. Ordinary screenshots never start a translation.
 
-Download tools from the [plugin repository](https://github.com/JeffGuo7/Snapling-Plugins) or build your own with the [authoring skill](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/skills/snapling-plugin). Windows development builds with LAN transfer support can open a native sharing window by searching for `lan` after importing that plugin. The public 0.8.0 build lacks this capability.
+## Add plugins
 
-## What’s new in Windows 0.8.0
+Calculator, unit converter, quick note, text extraction and color picker are built in. [Browse the catalog](https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US) for JSON tools, character count, proofreading and LAN transfer. Double-click a `.snapling` file or open Plugins to drop, paste or select files with Ctrl + I. Review the actions and permissions before confirming.
 
-Install over 0.7.0 to keep your model settings. Custom plugins can be imported and updated separately.
+<p align="center"><img src="previews/plugins-en.png" width="516" alt="Search and page through plugins, filter by origin or pin to Home"></p>
 
-- Click **插件** (plugins) to find the calculator, unit converter, quick note, local text extraction and color picker. Pin favorites to the launcher or select **导入插件** to import a single `.snapling` file. See the [plugin guide (Chinese)](docs/轻划插件.md) or give your agent the [authoring skill](skills/snapling-plugin).
-- Search for [settings](previews/find-settings.png) to open [activation and shortcuts](previews/wake.png) or [model settings](previews/model-setup.png). Search for `ocr` to find screenshot translation. Press `Ctrl + Enter` to translate the search term itself.
-- To **customize middle-click**, click **唤醒** at the bottom of the launcher or choose **唤醒与快捷键** (activation and shortcuts) in the tray menu. Disable the launcher when nothing is selected, or turn off middle-click entirely. Changes are saved automatically and persist across restarts.
-- To **change a global shortcut**, click the row for search, selection translation or capture in the same window and press the new shortcut. Use `Ctrl` or `Alt` with a letter or digit, or use `F1`–`F11`. Common editing shortcuts such as `Ctrl + C` and `Ctrl + V` stay available to the active app. If a shortcut is taken or saving fails, Snapling keeps the previous binding. Press `Delete` to restore the selected row’s default or `Esc` to cancel editing.
-- In model settings, **测试连接** (test connection) translates only `Hello` with the selected online model. Charges may apply. The test neither saves settings nor checks screenshot recognition.
-- **Adjust a capture** by dragging inside the selection to move it, dragging any edge or corner to resize it, or dragging outside to start over. Press `T` when ready to translate.
-- If recognition succeeds but translation fails, **重试文字翻译** (retry text translation) uses the recognized text alone. It never resends the image. Choose **重新框选** to capture a region again for an in-place translation.
+- Ctrl + D pins or unpins a tool. Ctrl + S exports a custom plugin. Ctrl + Delete asks before removal. **Library** opens the web catalog.
+- After importing [LAN transfer](https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US#id=studio.lan-transfer), search for `lan` and start sharing. Anyone on the subnet with the link can upload and download over unencrypted HTTP. Use a trusted network. Save incoming files before ending the session.
+- Give your agent the entire [authoring skill](skills/snapling-plugin/) and an input/output example. [Preview or submit a plugin](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md#contribute-a-plugin).
 
-<details>
-<summary>Preview plugin management and a custom plugin</summary>
+## Data and updates
 
-<p align="center"><img src="previews/plugins.png" width="516" alt="Pin tools or import a Snapling plugin"></p>
-<p align="center"><img src="previews/plugin-result.png" width="516" alt="A local plugin turns a title into a slug"></p>
+- Translation sends text to your chosen provider and may incur charges. Local OCR sends only the recognized text for translation. Vision mode asks before sending a grayscale crop. Model plugins ask for confirmation on every run.
+- Windows Credential Manager stores keys per user and provider. Snapling keeps no translation history and does not read personal Pi settings, sessions or extensions.
+- Selection uses Windows accessibility features. In supported browsers a fallback may simulate Ctrl + C and try to restore plain text. Clipboard history may retain the copied selection. Use Alt + Q to paste manually when selection is unavailable.
+- Installation is per user in `%LOCALAPPDATA%\Programs\Snapling`. Save incoming files before updating. Version 0.9.0 no longer loads legacy offline translation models. Uninstall keeps `plugins.json` and the plain-text `note.txt`.
+- The installer is unsigned. Compare `Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256` with the checksum on the [release page](https://github.com/JeffGuo7/Snapling/releases/latest).
 
-Try [product title formatting](skills/snapling-plugin/assets/new-product-title.snapling) locally. The [Chinese editing plugin](skills/snapling-plugin/assets/polish.snapling) sends its instruction and your input to the selected online model after confirmation for each run. Charges may apply. Windows keeps imported plugins and the plain-text quick note after uninstall.
+## Development
 
-</details>
+[Build and test](CONTRIBUTING.md#english) · [Platform support](docs/跨平台架构.md) · [Language design](docs/国际化.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/JeffGuo7/Snapling/issues/new/choose)
 
-## Translate a screenshot in place
+Windows x64 is the main desktop platform. macOS and Linux have experimental dialogs and CLI entry points. Include the OS, version, scale and reproduction steps when reporting issues. Remove keys and personal information first.
 
-Select an image, subtitle or scanned passage and press **T**. Snapling shows the original crop first, then places the translation over the source text. Switch between **看原图** (original) and **看译图** (translation). **复制译图** copies the translated image and **存译图** saves it. Both export at the original resolution without the toolbar. You can also copy either text separately.
-
-<p align="center"><img src="previews/screenshot.png" width="520" alt="Capture toolbar with copy, translate, save and cancel controls"></p>
-
-By default, Windows recognizes text locally. Snapling can fall back to an installed copy of Tesseract if the Windows component is unavailable. This lets text-only models translate screenshots. Horizontal text on a plain background works best. Tiny, rotated or tightly packed text and complex backgrounds can reduce accuracy. If locations are unreliable, lines cannot be matched or the translation will not fit, Snapling shows a text result.
-
-## Privacy and troubleshooting
-
-- **Are screenshots uploaded?** Ordinary capture never starts translation. With local recognition, online providers receive only the recognized text. If you explicitly select a vision model, Snapling asks before sending a grayscale image of the selection each time.
-- **Where are keys stored?** Windows Credential Manager stores them per user and provider. Remove a key in model settings. Snapling keeps no translation history and does not read your personal Pi setup, conversations or extensions.
-- **Selection unavailable?** Snapling uses Windows accessibility APIs first. In some browsers it may briefly simulate `Ctrl + C` and try to restore the previous clipboard text. Clipboard history may retain the selection. You can also paste into `Alt + Q`. Check your translation mode and clipboard settings before handling sensitive text.
-- **Middle-click conflicts?** Hold `Alt` to bypass Snapling for one click. For selection translation only, turn off the middle-click launcher in the tray menu. Middle-click preferences persist across restarts.
-- **Start at login or quit?** **开机自启** is off by default. Toggle it in the launcher or tray menu for the current user. The × hides the window. Use **退出** in the launcher or **退出轻划** in the tray menu to quit.
-
-<details>
-<summary>Installation, upgrades, removal and checksums</summary>
-
-The installer creates desktop and Start menu shortcuts and installs under `%LOCALAPPDATA%\Programs\Snapling`. Save your settings before upgrading. To uninstall, search for **轻划** in Windows Installed apps.
-
-The installers are unsigned. Run this in your download folder and compare the SHA-256 digest with the [release notes](https://github.com/JeffGuo7/Snapling/releases/latest).
-
-```powershell
-Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256
-```
-
-</details>
-
-## Development and feedback
-
-- [Build, test and contribute](CONTRIBUTING.md#english) · [Platform notes (Chinese)](docs/跨平台架构.md) · [Tool registry](src/tools.rs)
-- [Report a problem](https://github.com/JeffGuo7/Snapling/issues/new/choose) with your app version, operating system and reproduction steps. Remove credentials and personal information from screenshots and logs.
-
-## License
-
-Snapling's own code is licensed under the [MIT License](LICENSE). Third-party software and provider logos retain their respective terms. See [third-party notices](portable/来源与许可.txt), the [Pi license](kernel/licenses/pi.txt) and the [Node.js license](kernel/licenses/node.txt). Provider trademarks belong to their owners.
+Snapling code is licensed under [MIT](LICENSE). Third-party packages and icons retain their own terms. See [credits](portable/来源与许可.txt), [Pi](kernel/licenses/pi.txt) and [Node.js](kernel/licenses/node.txt).

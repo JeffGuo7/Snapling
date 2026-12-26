@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-26-intel, ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,8 +53,16 @@ jobs:
         run: cargo +stable clippy --locked --release --all-targets -- -D warnings
       - name: Build the native application
         run: cargo +stable build --release --locked
+      - name: Cross-build the Apple Silicon app with the macOS SDK
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add --toolchain stable aarch64-apple-darwin
+          cargo +stable build --release --locked --target aarch64-apple-darwin
       - name: Test the native application
         run: cargo +stable test --release --locked
+      - name: Check plugin imports and translated labels against the native host
+        shell: bash
+        run: cargo +stable run --locked --release --example check_plugins -- skills/snapling-plugin/assets/*.snapling
       - name: Test sign-in preferences with a volatile registry key
         if: runner.os == 'Windows'
         run: cargo +stable test --locked --release roundtrip_in_scratch_key -- --ignored

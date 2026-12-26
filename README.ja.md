@@ -1,0 +1,45 @@
+<p align="center"><img src="assets/swift.png" width="80" alt="Snapling"></p>
+<h1 align="center">Snapling · 轻划</h1>
+
+<p align="center"><a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <strong>日本語</strong> · <a href="README.ko.md">한국어</a></p>
+
+選択したテキストをマウスの中ボタンで翻訳。画面を範囲選択して T を押すと、元の画像の上に訳文を表示します。
+
+[Windows x64 版をダウンロード](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [プラグイン一覧](https://jeffguo7.github.io/Snapling-Plugins/?lang=ja-JP) · [リリース](https://github.com/JeffGuo7/Snapling/releases)
+
+> このページは **0.9.0 のソース版**を紹介しています。公開中のインストーラーは **0.8.0** で、日本語 UI、プラグインのページ切り替え、LAN 転送には対応していません。[0.8.0 互換プラグイン](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [ビルド手順](CONTRIBUTING.md#english)
+
+<p align="center"><img src="previews/reading-ja.png" width="388" alt="原文と日本語訳、文字サイズ、コピーの操作"></p>
+
+## 最初の設定
+
+1. **Alt + Q** でツールを開き、**F2** または地球のアイコンから「表示言語」を選びます。初期設定はシステムの言語です。簡体字中国語、英語（米国）、日本語、韓国語に対応します。
+2. 「翻訳先」と「端末での認識言語」は別々に設定できます。「自動切替」では日本語の画面で英文が日本語になり、日本語の文章は英語になります。漢字だけの短文では翻訳先を固定すると便利です。
+3. 「モデル」でサービスとモデルを選び、API キーを保存します。翻訳には内蔵の Pi を使います。画面キャプチャ、端末での文字抽出、ローカルのテキスト処理には API キーは不要です。
+
+<p align="center"><img src="previews/home-ja.png" width="516" alt="日本語の検索パネル"></p>
+
+| 操作 | 方法 |
+| --- | --- |
+| 選択した文章を翻訳 | 選択範囲の近くで中クリック、または Ctrl + Alt + T |
+| 入力した文章を翻訳 | Alt + Q で入力し Enter。再度 Enter でコピー。コマンド名を訳すときは Ctrl + Enter |
+| 長い訳文を読む | ホイールでスクロール。Ctrl + ホイールで 14～26 に変更。数値を押すと 18 に戻ります |
+| 画面を取り込む | Ctrl + Alt + S で範囲を指定し、Enter でコピー、S で PNG 保存、Esc で中止 |
+| 画像を翻訳 | 範囲を指定して T。元画像との比較、訳画像のコピーや保存が可能です |
+| 閉じる | × で非表示。右下の「終了」でアプリを終了。自動起動は初期状態ではオフです |
+
+小さい文字や複雑な背景では読み間違いが生じます。位置が特定できないときは訳文だけを表示します。日本語の読み取りには対応する OCR 言語データが必要です。
+
+## プラグイン
+
+[一覧](https://jeffguo7.github.io/Snapling-Plugins/?lang=ja-JP)から `.snapling` をダウンロードし、ダブルクリックして内容を確認します。「拡張」では Ctrl + I で複数選択、Tab で絞り込み、Page Up / Down でページ切り替え、F1 で詳細表示、Ctrl + D でホームへの固定ができます。
+
+[LAN 転送](https://jeffguo7.github.io/Snapling-Plugins/?lang=ja-JP#id=studio.lan-transfer)を追加したら `lan` を検索してください。共有開始後、同じサブネットでリンクを知る人はファイルを送受信できます。暗号化されない HTTP のため、信頼できるネットワークでのみ使用し、受信ファイルは共有を終了する前に保存してください。
+
+## データの扱い
+
+- 翻訳時には選択したサービスに原文を送り、料金が発生する場合があります。通常の画面キャプチャでは送信しません。画像翻訳は端末で文字を認識し、標準設定ではテキストだけを送ります。視覚モデルでは毎回確認後に選択範囲のグレースケール画像を送ります。
+- API キーは Windows 資格情報マネージャーに保存します。一部のブラウザーでは文字の取得時に Ctrl + C を使うため、クリップボード履歴に残る場合があります。
+- 主な対応環境は Windows x64 です。macOS と Linux は[実験版](docs/跨平台架构.md)です。インストーラーは未署名です。
+
+[作成用スキル](skills/snapling-plugin/) · [不具合の報告](https://github.com/JeffGuo7/Snapling/issues/new/choose) · [MIT ライセンス](LICENSE) · [第三者のライセンス](portable/来源与许可.txt)

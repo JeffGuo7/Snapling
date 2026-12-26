@@ -1,0 +1,45 @@
+<p align="center"><img src="assets/swift.png" width="80" alt="Snapling"></p>
+<h1 align="center">Snapling · 轻划</h1>
+
+<p align="center"><a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <strong>한국어</strong></p>
+
+텍스트를 선택하고 마우스 가운데 버튼을 누르면 바로 번역됩니다. 화면 영역을 선택한 뒤 T를 누르면 원문 자리에 번역문이 표시됩니다.
+
+[Windows x64 다운로드](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [플러그인 목록](https://jeffguo7.github.io/Snapling-Plugins/?lang=ko-KR) · [릴리스](https://github.com/JeffGuo7/Snapling/releases)
+
+> 이 문서는 **0.9.0 소스 버전**을 기준으로 합니다. 공개 설치 파일은 **0.8.0**이며 한국어 UI, 플러그인 페이지 이동, LAN 전송을 지원하지 않습니다. [0.8.0 호환 플러그인](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [빌드 방법](CONTRIBUTING.md#english)
+
+<p align="center"><img src="previews/reading-ko.png" width="388" alt="영어 원문과 한국어 번역, 글자 크기 및 복사 버튼"></p>
+
+## 시작하기
+
+1. **Alt + Q**를 누른 뒤 **F2** 또는 지구본 아이콘으로 표시 언어를 선택하세요. 기본값은 시스템 언어입니다. 중국어 간체, 미국 영어, 일본어, 한국어를 지원합니다.
+2. 번역 언어와 기기 문자 인식 언어를 각각 선택할 수 있습니다. 한국어 화면에서 자동 전환을 선택하면 영어는 한국어로, 한국어는 영어로 번역합니다. 언어가 섞인 짧은 글은 번역 언어를 직접 지정하세요.
+3. **모델**에서 서비스와 모델을 선택하고 API 키를 저장하세요. 번역은 내장 Pi를 사용합니다. 캡처, 기기 내 문자 추출, 로컬 텍스트 도구는 API 키 없이 사용할 수 있습니다.
+
+<p align="center"><img src="previews/home-ko.png" width="516" alt="한국어 도구 검색창"></p>
+
+| 작업 | 사용 방법 |
+| --- | --- |
+| 선택한 글 번역 | 선택한 위치 근처에서 마우스 가운데 버튼을 누르거나 Ctrl + Alt + T |
+| 입력한 글 번역 | Alt + Q에 입력하고 Enter로 번역, 다시 Enter로 복사. 도구 이름과 같은 문구는 Ctrl + Enter |
+| 긴 번역 읽기 | 휠로 스크롤합니다. Ctrl + 휠로 글자 크기를 14~26으로 조절하고, 숫자를 클릭하면 기본 크기인 18로 돌아갑니다 |
+| 화면 캡처 | Ctrl + Alt + S로 영역을 고르고 Enter로 복사, S로 PNG 저장, Esc로 취소 |
+| 이미지 번역 | 영역 선택 후 T를 눌러 원본과 비교하고 번역 이미지를 복사하거나 저장합니다 |
+| 앱 종료 | ×를 누르면 창만 숨겨집니다. 오른쪽 아래의 종료를 눌러 앱을 닫습니다. 자동 시작은 기본적으로 꺼져 있습니다 |
+
+작은 글자나 복잡한 배경은 인식 오류를 일으킬 수 있습니다. 위치가 불확실하면 번역문만 표시됩니다. 한국어 문자 인식에는 기기에 해당 언어 데이터가 필요합니다.
+
+## 플러그인
+
+[목록](https://jeffguo7.github.io/Snapling-Plugins/?lang=ko-KR)에서 `.snapling` 파일을 받아 두 번 클릭하고 내용을 확인하세요. 플러그인 화면에서 Ctrl + I로 여러 파일 선택, Tab으로 분류 전환, Page Up / Down으로 페이지 이동, F1로 상세 정보 확인, Ctrl + D로 홈 고정이 가능합니다.
+
+[LAN 전송](https://jeffguo7.github.io/Snapling-Plugins/?lang=ko-KR#id=studio.lan-transfer)을 추가한 뒤 `lan` 을 검색하세요. 공유를 시작하면 같은 서브넷에서 링크를 가진 사람은 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰할 수 있는 네트워크에서만 사용하고 종료 전에 받은 파일을 저장하세요.
+
+## 데이터 처리
+
+- 번역할 원문을 선택한 서비스에 보내며 비용이 발생할 수 있습니다. 일반 캡처는 전송하지 않습니다. 기본 설정에서는 기기에서 문자를 인식해 텍스트만 전송합니다. 시각 모델은 매번 확인을 거쳐 선택한 영역의 회색조 이미지를 전송합니다.
+- API 키는 Windows 자격 증명 관리자에 저장합니다. 일부 브라우저에서 텍스트를 읽을 때 Ctrl + C를 사용하므로 클립보드 기록에 남을 수 있습니다.
+- Windows x64가 기본 지원 환경입니다. macOS 및 Linux는 [실험 단계](docs/跨平台架构.md)입니다. 설치 파일에는 디지털 서명이 없습니다.
+
+[제작 스킬](skills/snapling-plugin/) · [문제 신고](https://github.com/JeffGuo7/Snapling/issues/new/choose) · [MIT 라이선스](LICENSE) · [제삼자 라이선스](portable/来源与许可.txt)

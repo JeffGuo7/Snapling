@@ -1,0 +1,32 @@
+# 轻划更新记录 · Snapling changelog
+
+## 0.9.0 · 源码版 / Source tree
+
+此处列出相对 [0.8.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.8.0) 的变化。请按[开发指南](CONTRIBUTING.md)从源码运行，公开安装包版本以[下载页](https://github.com/JeffGuo7/Snapling/releases/latest)为准。
+
+### 主要变化
+
+- 按 Alt + Q 后按 F2，分别设置简体中文、英语、日语或韩语界面，翻译目标、本机识别语言和译文字号也可单独修改。支持跟随系统和自动互译。[选择语言](docs/国际化.md)
+- 长译文支持滚动阅读，原文和译文分别保留阅读位置。Ctrl + 滚轮调整字号，点字号恢复默认。正常截图始终在本机处理。
+- 插件页增加分类、分页、名称与说明搜索。用 F1 看详情、Ctrl + D 固定、Ctrl + I 批量导入、Ctrl + S 单独导出。确认前查看数据用途。整批检查通过后再写入。[插件指南](docs/轻划插件.md)
+- [插件库](https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN)提供四语介绍和文件校验。安装局域网传文件后搜索 `lan`。点开始共享才开放访问。活跃会话在最小化时继续工作，空闲小窗最小化时释放辅助进程。仅用于可信网络，结束前请保存收到的文件。
+- 翻译统一使用内置 Pi 与自行配置的在线服务。原离线模型不再加载。截图、提取文字和本地文本工具无需模型。视觉翻译每次发送选区前都要确认。
+- macOS、Linux 实验版增加 `--languages` 和四语搜索。平台差异见[功能表](docs/跨平台架构.md)。
+
+### 升级和回退
+
+退出前先保存传输文件。备份安装目录里的 `plugins.json`、`note.txt`、`shortcuts.json` 和 `provider.json`（如有），妥善保管，不要上传。回退到 0.8.0 时恢复升级前的插件清单。旧版不支持多语言字段、新图标和局域网传输。可从[兼容目录](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy)重新导入文本插件。
+
+### English
+
+- Open the launcher with Alt + Q and press F2. Pick a UI language, translation target, OCR language and reading size independently. Simplified Chinese, US English, Japanese and Korean are available. Ctrl + wheel resizes text. Click the size to reset it.
+- Search, filter and page through plugins. Press F1 for details, Ctrl + D to pin, Ctrl + I to import a batch and Ctrl + S to export one plugin. Browse the [catalog](https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US) for localized manifests and the optional LAN tool. Save received files before ending a session. Use it only on trusted networks.
+- Translation now uses the bundled Pi runtime and a configured online provider. Offline translation models no longer load. Capture, local OCR and local text tools need no model. Sending an image for translation requires confirmation every time.
+- Experimental macOS and Linux builds add `--languages` and localized search. See the [build guide](CONTRIBUTING.md#english).
+- Keep a private copy of your existing configuration, notes and `plugins.json`. Restore the original catalog if you return to 0.8.0. That version accepts the [legacy text plugins](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) and cannot load new localized manifests or LAN transfer.
+
+## [0.8.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.8.0)
+
+加入插件机制、五个内置工具和插件制作 Skill。
+
+Introduced plugin manifests, five built-in tools and a skill for creating plugins.

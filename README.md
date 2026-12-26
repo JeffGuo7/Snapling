@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/swift.png" width="80" alt="轻划"></p>
 <h1 align="center">轻划 · Snapling</h1>
-<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <p align="center">选中文字，按一下鼠标中键看译文。框选屏幕，按 T 在原图上看翻译。</p>
 <p align="center">
   <a href="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml"><img src="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml/badge.svg?branch=main" alt="持续集成"></a>
@@ -9,105 +9,74 @@
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">下载 Windows x64 安装程序</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases">更新记录</a>
+  · <a href="https://github.com/JeffGuo7/Snapling/releases">发布记录</a> · <a href="https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN">插件库</a>
 </p>
 
-<p align="center"><img src="previews/screenshot-translation.png" width="608" alt="原位翻译示例，标题和正文保留各自位置、颜色和背景，底部可对照原图或复制译图"></p>
 
-轻划是用 Rust 编写的桌面中英翻译和截图工具。**截图装好就能用**。翻译通过内置 Pi 调用你选择的在线模型。网络不可用时仍可截图、在本机提取文字和运行本地工具。当前提供 Windows x64 安装包，macOS 和 Linux 的[实验性入口](docs/跨平台架构.md)需要从源码构建。
+<p align="center"><img src="previews/translation-card.png" width="388" alt="在鼠标旁对照英文原文和中文译文，支持调整字号和复制"></p>
 
-## 第一次使用
+轻划是一个用 Rust 编写的桌面工具。首页只放翻译和截图，常用插件可以自己固定。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
 
-1. 运行 [Snapling-Setup-x64.exe](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe)，完成后勾选「立即启动轻划」。主程序自带 Pi 模型调用模块和运行环境，无需另装 Pi、Node.js 或 Python。
-2. 按 **Alt + Q** 打开工具搜索，点击「模型设置」，选择服务商和模型，填入对应的 API 密钥并保存。
-3. 选中一句英文或中文，按一下鼠标中键。双击译文即可复制，点击窗口外部收起。
+> 本页介绍 **0.9.0 源码**。当前公开安装包为 **0.8.0**，其中没有四语界面、插件分页和局域网传文件。可使用[兼容版文本插件](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy)，或按[构建说明](CONTRIBUTING.md)运行新版源码。
 
-主动翻译的原文会发给所选服务，费用和权限取决于账号。旧版本曾选本地翻译的用户，需要手动配置并保存在线服务。轻划不会自动切换服务商。
+## 第一次用轻划
 
-内置 23 个在线入口，包括 DeepSeek、OpenCode Go、OpenAI、Gemini、Claude、Kimi、MiniMax 和 OpenRouter。可按中英文名称搜索，各入口分别保存密钥和模型选择。查看[服务商与套餐说明](docs/模型接入.md)。
+1. 按 **Alt + Q** 打开工具搜索。按 **F2** 或点右上角的地球，分别选择界面语言、翻译目标、本机识别语言和字号。
+2. 点「模型设置」，选择服务商和模型，填入自己的 API 密钥并保存。内置 23 个在线入口，包括 DeepSeek、OpenCode Go、OpenAI、Gemini、Claude、Kimi 和 OpenRouter。[服务商与密钥说明](docs/模型接入.md)
+3. 拖选一句文字，在松开鼠标的位置附近按一下中键。点「看原文」对照，双击译文复制。没有选中文字时，中键会在鼠标旁打开工具列表。
+
+<p align="center"><img src="previews/launcher.png" width="516" alt="轻划搜索框与精简的翻译、截图入口"></p>
+
+默认跟随系统，支持简体中文、美式英语、日语和韩语。自动互译优先译成界面语言，原文与界面同语种时译成英语，英语界面中的英语译成中文。想固定翻译成日语，保留中文界面，在 F2 菜单只改「翻译为」。[语言选择和识别限制](docs/国际化.md)
 
 <details>
-<summary>查看模型设置与搜索界面</summary>
+<summary>查看模型设置、快捷键与开机自启</summary>
 
-<p align="center"><img src="previews/model-search.png" width="660" alt="按服务商筛选，搜索模型名称，查看图片支持情况"></p>
+<p align="center"><img src="previews/model-setup.png" width="660" alt="搜索服务商、选择模型、填写 API 密钥和选择截图识别方式"></p>
 
+点「唤醒」可修改中键行为和快捷键。按住 Alt 再点中键可临时跳过轻划。开机自启默认关闭，可在工具搜索或托盘菜单切换。点 × 收起窗口，点「退出」或托盘里的「退出轻划」才结束程序。
+
+<p align="center"><img src="previews/wake.png" width="500" alt="唤醒和快捷键设置"></p>
 </details>
 
-## 默认快捷操作
+## 快捷操作
 
-| 操作 | 效果 |
+| 想做什么 | 默认操作 |
 | --- | --- |
-| 划词后按中键，或按 `Ctrl + Alt + T` | 弹出译文。长译文可滚动 |
-| 未划词时按中键 | 在指针旁打开工具搜索，在原处再按一次收起 |
-| `Alt + Q` 或单击托盘图标 | 搜索工具，支持 `jt`、`fanyi`、`screenshot` 等别名。方向键选择，回车打开 |
-| 输入整句后按回车 | 翻译，完成后再按回车复制。`Ctrl + Enter` 可强制翻译与工具同名的文字 |
-| `Ctrl + Alt + S` | 框选屏幕。按 `T` 翻译，回车或双击复制原图，`S` 保存 PNG |
-| `Alt` + 中键 | 本次中键交给当前应用 |
-| `Esc` | 取消截图、关闭小窗，或从翻译页返回工具搜索 |
+| 翻译键盘选中的文字 | Ctrl + Alt + T |
+| 输入整句翻译 | Alt + Q 输入文字，Enter 翻译，再按一次复制。Ctrl + Enter 强制翻译和工具同名的文字 |
+| 看长文 | 滚轮滚动，Ctrl + 滚轮调字号。点数字恢复 18，字号可选 14–26 |
+| 复制或保存截图 | Ctrl + Alt + S 框选，Enter 复制，S 保存 PNG，Esc 取消 |
+| 只识别文字 | 搜 `extract`，框选后按 Enter，本机完成 |
+| 翻译图片 | 框选后按 T，点「看原图」对照。可复制或保存原尺寸译图 |
+| 管理插件 | Alt + Q → 插件。Tab 切分类，Page Up / Page Down 翻页，F1 查看详情 |
 
-<p align="center"><img src="previews/launcher.png" width="516" alt="中键工具搜索面板"></p>
-<p align="center"><img src="previews/translation-card.png" width="388" alt="中键划词翻译小窗"></p>
+<p align="center"><img src="previews/screenshot-translation.png" width="608" alt="译文覆盖原文位置，保留原图背景，可对照和导出"></p>
 
-## 插件目录
+原位翻译适合横排、背景清晰的画面。小字、斜排、复杂纹理可能造成错字。识别位置不可靠、行号不匹配或文字放不下时，轻划会显示文字结果。普通截图不会触发翻译。
 
-从[轻划插件仓库](https://github.com/JeffGuo7/Snapling-Plugins)下载工具，或用[制作 Skill](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/skills/snapling-plugin)开发插件。支持局域网传文件的 Windows 开发版可在导入后搜索 `lan`，打开独立小窗。公开版 0.8.0 尚不支持这项能力。
+## 按需添加工具
 
-## Windows 0.8.0 新功能
+计算器、单位换算、速记、提取文字和屏幕取色已内置。[打开四语插件库](https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN)可以找到 JSON 美化、字符统计、校对、局域网传文件等工具。下载 `.snapling` 后双击，或在插件页拖入、粘贴文件、按 Ctrl + I 多选。核对用途和数据去向后确认。
 
-从 0.7.0 直接覆盖升级即可。主程序保留原有模型配置，自定义插件可独立导入和更新。
+<p align="center"><img src="previews/plugins.png" width="516" alt="插件管理可搜索、切换分类、翻页和固定到首页"></p>
 
-- **插件**　点底栏「插件」可打开计算器、单位换算、速记、提取文字和屏幕取色。常用项可加入首页。选择「导入插件」载入单个 `.snapling` 文件。查看[插件指南](docs/轻划插件.md)或把[制作 Skill](skills/snapling-plugin)交给自己的 Agent。
-- **搜索设置**　输入 [设置](previews/find-settings.png) 可选[唤醒与快捷键](previews/wake.png)或[模型设置](previews/model-setup.png)。搜 `ocr` 会显示「截图翻译」及操作提示。按 `Ctrl + Enter` 仍可翻译输入的词。
-- **中键开关**　点工具搜索底部的「唤醒」，或右键托盘图标选「唤醒与快捷键」。可关闭无选区时的搜索面板，或停用整个中键功能。修改自动保存，重启后仍生效。
-- **全局快捷键**　在同一窗口点选搜索、划词翻译或截图，再按新组合键。支持 `Ctrl` 或 `Alt` 加字母或数字，也可用 `F1`–`F11`。`Ctrl + C`、`Ctrl + V` 等常用编辑键保留给原应用。新键被占用或保存失败时保留原键。按 `Delete` 恢复选中行的默认键，按 `Esc` 取消改键。
-- **测试连接**　在「模型设置」中点击「测试连接」，只用 `Hello` 作为原文请求所选在线模型。测试可能计费，不会保存配置，也不测试截图识别。
-- **调整截图**　框选后拖动选区内部可移动，拖动任意边或角可调整大小。选区外拖动可重新框选。调整好再按 `T` 翻译。
-- **重试文字翻译**　截图已识别出原文但翻译失败时，此按钮只重试文字，不会重新发送图片。需要译图时请点「重新框选」。
+- Ctrl + D 切换首页固定。Ctrl + S 导出自定义插件，Ctrl + Delete 确认移除。点击「插件库」打开浏览器。
+- 导入[局域网传文件](https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN#id=studio.lan-transfer)后搜 `lan`。点「开始共享」才开放访问。同网段持有链接的人均可通过明文 HTTP 收发文件，仅用于可信网络。结束前请另存收到的文件。
+- 把[制作 Skill](skills/snapling-plugin/)交给 Agent，提供一个输入输出例子，生成自己的工具。[插件指南](docs/轻划插件.md) · [预览、投稿或推荐](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md)
 
-<details>
-<summary>查看插件管理和自定义插件效果</summary>
+## 数据与升级
 
-<p align="center"><img src="previews/plugins.png" width="516" alt="切换首页插件或导入自定义插件"></p>
-<p align="center"><img src="previews/plugin-result.png" width="516" alt="标题转短链名插件的本地处理结果"></p>
-
-直接试用[新品商品名](skills/snapling-plugin/assets/new-product-title.snapling)或[中文润色](skills/snapling-plugin/assets/polish.snapling)。前者在本地处理。后者每次确认后才将插件指令和当前输入发送到所选在线模型，可能计费。速记使用本地明文文件。卸载时保留便笺和插件配置。
-
-</details>
-
-## 截图原位翻译
-
-框选图片、视频字幕或扫描件，松开鼠标后按 **T**。轻划先显示选区原图，再把译文放回原文位置。点「看原图」对照，点「看译图」返回。**复制译图**和**存译图**导出原尺寸图片，不包含工具栏。也可以单独复制原文或译文。
-
-<p align="center"><img src="previews/screenshot.png" width="520" alt="框选后可复制、翻译、保存或取消"></p>
-
-默认用 Windows 在本机识别文字，系统组件不可用时尝试已安装的 Tesseract。这样即使模型只支持文字，也能翻译截图。横排文字和纯色背景效果较好。小字、复杂纹理或斜排可能影响识别。位置不可靠、行数不匹配或译文放不下时会显示文字结果。
-
-## 隐私与常见问题
-
-- **截图会上传吗？** 普通截图不会触发翻译。默认识别模式下，在线服务只收到识别出的文字。手动选择视觉模式后，每次都会列出服务商和模型，确认后才会发送选区灰度图。
-- **密钥存在哪里？** Windows 凭据管理器按当前用户和服务商保存密钥，可在「模型设置」清除。轻划不保存翻译历史，也不读取个人 Pi 配置、会话或扩展。
-- **划词读不到怎么办？** 优先使用 Windows 辅助功能。部分浏览器下会临时模拟 `Ctrl + C` 并尝试恢复原文字剪贴板，剪贴板历史仍可能保留内容。可改用 `Alt + Q` 粘贴翻译。处理敏感内容前请检查翻译方式和剪贴板设置。
-- **中键与其他软件冲突？** 按住 `Alt` 再按中键可临时跳过轻划。若只需划词翻译，在托盘菜单关闭未划词时的中键面板。中键开关重启后仍会保留。
-- **如何自启或完全退出？** 默认不开机自启。工具搜索和托盘菜单均可切换当前用户的登录启动项。点「×」只收起窗口，点「退出」或托盘菜单的「退出轻划」才结束进程。
-
-<details>
-<summary>安装位置、升级、卸载和文件校验</summary>
-
-按当前用户安装到 `%LOCALAPPDATA%\Programs\Snapling`，创建桌面和开始菜单快捷方式。升级前请保存设置。卸载时在 Windows「已安装的应用」中搜索「轻划」。
-
-安装包暂未数字签名。在下载目录运行以下命令，与[发布页](https://github.com/JeffGuo7/Snapling/releases/latest)中的 SHA-256 对照。
-
-```powershell
-Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256
-```
-
-</details>
+- **翻译会发送什么？** 在线翻译会将原文发给所选服务，可能计费。默认在本机识别截图，发送识别出的文字。视觉模式每次确认后才发送框选灰度图。模型插件每次执行也会先询问。
+- **密钥存在哪里？** Windows 凭据管理器按用户与服务商保存密钥。轻划不保存翻译历史，不读取个人 Pi 配置、会话或扩展。
+- **划词读不到怎么办？** 轻划优先使用 Windows 辅助功能。在部分浏览器中可能尝试 Ctrl + C 并恢复原文字剪贴板，剪贴板历史仍可能保留此次复制。可用 Alt + Q 手动粘贴。请勿翻译敏感信息。
+- **安装和卸载**　默认安装在 `%LOCALAPPDATA%\Programs\Snapling`。升级前请保存文件并结束共享。0.9.0 不再加载旧版离线翻译模型。卸载会保留 `plugins.json` 与 `note.txt`，速记是明文。
+- **校验下载**　安装包暂未数字签名。用 `Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256` 与[发布页](https://github.com/JeffGuo7/Snapling/releases/latest)的校验值对照。
 
 ## 开发与反馈
 
-- [构建、测试与贡献](CONTRIBUTING.md) · [跨平台架构](docs/跨平台架构.md) · [工具扩展设计](docs/uTools-交互调研与扩展设计.md)
-- [提交问题](https://github.com/JeffGuo7/Snapling/issues/new/choose)时请附版本、系统和复现步骤，移除密钥及截图中的个人信息。
+[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.9.0 变更](CHANGELOG.md) · [反馈问题](https://github.com/JeffGuo7/Snapling/issues/new/choose)
 
-## 许可证
+Windows x64 是主要桌面版本。macOS、Linux 提供实验性窗口和命令行入口。请在反馈中注明平台、版本、缩放和复现步骤，移除密钥及私人信息。
 
-轻划自有代码采用 [MIT 许可证](LICENSE)。第三方软件和服务商图标沿用各自的许可。详见[第三方来源与许可](portable/来源与许可.txt)、[Pi 许可](kernel/licenses/pi.txt)和 [Node.js 许可](kernel/licenses/node.txt)。服务商商标归各自所有者所有。
+轻划自有代码采用 [MIT 许可证](LICENSE)。第三方软件、图标及商标各有归属，见[来源与许可](portable/来源与许可.txt)、[Pi](kernel/licenses/pi.txt) 和 [Node.js](kernel/licenses/node.txt)。
