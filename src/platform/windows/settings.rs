@@ -7,6 +7,10 @@ use windows_sys::Win32::UI::Controls::{
     DRAWITEMSTRUCT, EM_EMPTYUNDOBUFFER, EM_SETCUEBANNER, EM_SETLIMITTEXT, ODS_FOCUS, ODS_SELECTED,
 };
 
+#[path = "settings_tasks.rs"]
+mod tasks;
+use tasks::{Reply, Tasks};
+
 const LIST: i32 = 110;
 const MODEL: i32 = 111;
 const KEY: i32 = 112;
@@ -14,14 +18,17 @@ const CLEAR: i32 = 115;
 const OCR: i32 = 116;
 const SEARCH: i32 = 117;
 const CLOSE: i32 = 118;
+const TEST: i32 = 119;
 const PICK: u32 = WM_APP + 37;
 const CHECK_FOCUS: u32 = WM_APP + 38;
+const FINISHED: u32 = WM_APP + 39;
 const WIDTH: i32 = 660;
-const HEIGHT: i32 = 454;
+const HEIGHT: i32 = 480;
 const SIDE: i32 = 214;
 const LEFT: i32 = 242;
 const FIELD: i32 = 390;
 const LINE: u32 = color(0xd7e1e6);
+const ERROR: u32 = color(0xa34439);
 const OCR_NAMES: [&str; 4] = [
     "自动（仅本机）",
     "Windows 文字识别",
@@ -37,12 +44,32 @@ fn brand_icon(id: &str) -> Option<u16> {
         .map(|i| 10 + i as u16)
 }
 
+#[derive(Default, Clone, Copy, Eq, PartialEq)]
+enum Credential {
+    #[default]
+    Unchecked,
+    Pending,
+    Present,
+    Missing,
+}
+
+#[derive(Default, Clone, Eq, PartialEq)]
+enum Probe {
+    #[default]
+    Idle,
+    Testing,
+    Passed,
+    Failed(String),
+}
+
 // Child controls paint their own contents. Reuse the rest of the panel when
 // the chooser closes or a window is exposed, without caching input or key text.
 #[derive(PartialEq)]
 struct Background {
     service: usize,
-    saved: bool,
+    credential: Credential,
+    probe: Probe,
+    typed: bool,
     vision: bool,
     ocr: OcrMode,
     search_focus: bool,
@@ -62,7 +89,8 @@ struct Form {
     picker_frame: Cell<Option<(Background, Surface)>>,
     selected: Cell<usize>,
     ocr: Cell<OcrMode>,
-    saved: Cell<bool>,
+    tasks: OnceCell<Tasks>,
+    probe: RefCell<Probe>,
     installed: bool,
     vision: Cell<bool>,
     dpi: Cell<i32>,
@@ -72,7 +100,7 @@ struct Service {
     names: Vec<String>,
     search: Vec<String>,
     model: Cell<usize>,
-    has_key: Cell<Option<bool>>,
+    credential: Cell<Credential>,
 }
 #[derive(Default)]
 struct EditorFont(Cell<HFONT>);
@@ -127,6 +155,7 @@ impl Form {
         self.update_ocr(h);
     }
     unsafe fn update_ocr(&self, h: HWND) {
+        self.cancel_test(h);
         let mode = OcrMode::ALL
             .iter()
             .position(|v| *v == self.ocr.get())
@@ -135,31 +164,119 @@ impl Form {
         InvalidateRect(h, null(), 0);
     }
     unsafe fn refresh(&self, h: HWND) {
-        let id = self.provider();
-        let offline = id == "offline";
+        let offline = self.provider() == "offline";
         let service = self.service();
-        // Only keep a presence flag. Never put credential bytes in the settings snapshot.
-        let saved = service.has_key.get().unwrap_or_else(|| {
-            let found = !offline && read_credential(id, |_| ()).is_some();
-            service.has_key.set(Some(found));
-            found
-        });
-        self.saved.set(saved);
+        // Never carry draft keys or the edit's undo history across providers.
+        self.erase_input(h);
+        if !offline && service.credential.get() == Credential::Unchecked {
+            let worker = self.tasks.get_or_init(|| Tasks::start(h));
+            service
+                .credential
+                .set(if worker.check(self.selected.get()) {
+                    Credential::Pending
+                } else {
+                    Credential::Missing
+                });
+        }
         let names = &service.names;
         let model = names.get(service.model.get());
         self.update_model(h, model.map(String::as_str).unwrap_or("未找到模型"));
         EnableWindow(GetDlgItem(h, MODEL), (names.len() > 1) as _);
+        for control in [KEY, TEST] {
+            ShowWindow(
+                GetDlgItem(h, control),
+                if offline { SW_HIDE } else { SW_SHOW },
+            );
+        }
+        self.show_credential(h);
+    }
+    unsafe fn erase_input(&self, h: HWND) {
         SetDlgItemTextW(h, KEY, wide("").as_ptr());
         SendDlgItemMessageW(h, KEY, EM_EMPTYUNDOBUFFER, 0, 0);
-        ShowWindow(GetDlgItem(h, CLEAR), if saved { SW_SHOW } else { SW_HIDE });
-        ShowWindow(GetDlgItem(h, KEY), if offline { SW_HIDE } else { SW_SHOW });
-        let cue = if saved {
-            "已保存，留空可沿用原密钥"
-        } else {
-            "粘贴此服务商的 API 密钥"
+    }
+    unsafe fn show_credential(&self, h: HWND) {
+        let status = self.service().credential.get();
+        ShowWindow(
+            GetDlgItem(h, CLEAR),
+            if status == Credential::Present {
+                SW_SHOW
+            } else {
+                SW_HIDE
+            },
+        );
+        let cue = match status {
+            Credential::Present => "留空沿用原密钥，输入可替换",
+            Credential::Pending => "正在检查本机密钥，也可直接粘贴",
+            _ => "粘贴此服务商的 API 密钥",
         };
         SendDlgItemMessageW(h, KEY, EM_SETCUEBANNER, 1, wide(cue).as_ptr() as _);
         InvalidateRect(h, null(), 0);
+    }
+    unsafe fn cancel_test(&self, h: HWND) {
+        if let Some(tasks) = self.tasks.get() {
+            tasks.cancel();
+        }
+        if *self.probe.borrow() != Probe::Idle {
+            self.show_probe(h, Probe::Idle);
+        }
+    }
+    unsafe fn show_probe(&self, h: HWND, probe: Probe) {
+        let label = match probe {
+            Probe::Testing => "测试中…",
+            Probe::Failed(_) => "重新测试",
+            _ => "测试连接",
+        };
+        let running = probe == Probe::Testing;
+        self.probe.replace(probe);
+        SetDlgItemTextW(h, TEST, wide(label).as_ptr());
+        EnableWindow(GetDlgItem(h, TEST), (!running) as _);
+        InvalidateRect(h, null(), 0);
+    }
+    unsafe fn start_test(&self, h: HWND) {
+        if self.provider() == "offline" || *self.probe.borrow() == Probe::Testing {
+            return;
+        }
+        if self.service().names.is_empty() {
+            self.show_probe(h, Probe::Failed(KERNEL_ERROR.into()));
+            return;
+        }
+        let choice = self.choice(h);
+        if self
+            .tasks
+            .get()
+            .is_some_and(|t| t.test(choice, value(h, KEY)))
+        {
+            self.show_probe(h, Probe::Testing);
+        } else {
+            self.show_probe(
+                h,
+                Probe::Failed("无法启动测试，请重新打开模型设置。".into()),
+            );
+        }
+    }
+    unsafe fn finish(&self, h: HWND) {
+        let Some(tasks) = self.tasks.get() else {
+            return;
+        };
+        while let Some(reply) = tasks.next() {
+            match reply {
+                Reply::Presence(index, present) => {
+                    let status = &self.services[index].credential;
+                    if status.get() == Credential::Pending {
+                        status.set(if present {
+                            Credential::Present
+                        } else {
+                            Credential::Missing
+                        });
+                        if index == self.selected.get() {
+                            self.show_credential(h);
+                        }
+                    }
+                }
+                Reply::Tested(Ok(())) => self.show_probe(h, Probe::Passed),
+                Reply::Tested(Err(message)) => self.show_probe(h, Probe::Failed(message)),
+            }
+        }
     }
     unsafe fn filter(&self, h: HWND) {
         let q = value(h, SEARCH).to_lowercase();
@@ -408,14 +525,15 @@ impl Form {
         let previous = self.font.0.replace(font);
         SendDlgItemMessageW(h, SEARCH, WM_SETFONT, font as _, 0);
         place(SEARCH, 45, 69, 140, 21);
-        place(LIST, 9, 108, SIDE - 18, 9 * 37);
+        place(LIST, 9, 108, SIDE - 18, 10 * 36);
         place(MODEL, LEFT, 96, FIELD, 38);
         place(KEY, LEFT + 12, 181, FIELD - 24, 21);
         place(CLEAR, LEFT + 310, 143, 80, 26);
         place(OCR, LEFT, 248, FIELD, 38);
         place(CLOSE, WIDTH - 48, 15, 32, 32);
-        place(IDCANCEL, WIDTH - 212, 399, 80, 36);
-        place(IDOK, WIDTH - 120, 399, 92, 36);
+        place(TEST, LEFT, 425, 96, 36);
+        place(IDCANCEL, WIDTH - 212, 425, 80, 36);
+        place(IDOK, WIDTH - 120, 425, 92, 36);
         SendDlgItemMessageW(h, KEY, WM_SETFONT, font as _, 0);
         if !self.popup.get().is_null() {
             self.layout_picker(self.popup.get());
@@ -423,7 +541,7 @@ impl Form {
         if !previous.is_null() {
             DeleteObject(previous);
         }
-        SendDlgItemMessageW(h, LIST, LB_SETITEMHEIGHT, 0, z(37) as _);
+        SendDlgItemMessageW(h, LIST, LB_SETITEMHEIGHT, 0, z(36) as _);
     }
     unsafe fn paint(&self, h: HWND, dc: HDC) {
         let mut bounds = RECT::default();
@@ -436,7 +554,9 @@ impl Form {
         let focus = GetFocus();
         let state = Background {
             service: self.selected.get(),
-            saved: self.saved.get(),
+            credential: self.service().credential.get(),
+            probe: self.probe.borrow().clone(),
+            typed: !self.picker(h) && GetWindowTextLengthW(GetDlgItem(h, KEY)) > 0,
             vision: self.vision.get(),
             ocr: self.ocr.get(),
             search_focus: focus == GetDlgItem(h, SEARCH),
@@ -460,7 +580,14 @@ impl Form {
         let z = |x| self.z(x);
         let area = |x, y, w, h| self.area(x, y, w, h);
         let line = |text: &str, r, size, ink, bold| {
-            s.text(text, r, z(size), bold, ink, DT_SINGLELINE | DT_VCENTER);
+            s.text(
+                text,
+                r,
+                z(size),
+                bold,
+                ink,
+                DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
         };
         let outline = |r: RECT, focus: bool| {
             s.rounded(r, z(8), if focus { TEAL } else { LINE });
@@ -484,6 +611,13 @@ impl Form {
                 true,
             );
             line("模型", area(LEFT, 66, 94, 26), 14, DARK, true);
+            line(
+                "划词、输入和截图翻译共用",
+                area(LEFT + 42, 66, 254, 26),
+                12,
+                MUTED,
+                false,
+            );
             if !offline {
                 let (text, bg, ink) = if self.vision.get() {
                     ("支持图片", MINT, TEAL)
@@ -509,27 +643,27 @@ impl Form {
                 );
             } else {
                 line("API 密钥", area(LEFT, 143, 90, 26), 14, DARK, true);
+                let hint = match (state.typed, state.credential) {
+                    (true, Credential::Present) => "保存后替换本机密钥",
+                    (true, _) => "尚未保存，切换服务商将清空",
+                    (_, Credential::Present) => "已保存在本机",
+                    (_, Credential::Pending) => "正在检查本机密钥…",
+                    _ => "仅保存在本机",
+                };
+                line(hint, area(LEFT + 74, 143, 228, 26), 12, MUTED, false);
                 outline(area(LEFT, 172, FIELD, 38), GetFocus() == GetDlgItem(h, KEY));
             }
             line("截图识别", area(LEFT, 219, 100, 26), 14, DARK, true);
             let (first, second) = if offline {
                 ("文字和截图均在本机处理。", "中英双向翻译，无需 API 密钥。")
-            } else if self.ocr.get() == OcrMode::Vision {
-                (
-                    "每次确认后才会把截图选区发送给当前服务。",
-                    "调用在线模型可能产生费用。",
-                )
             } else {
                 (
-                    "截图在本机识别，仅将原文发送给当前服务。",
-                    if id.starts_with("opencode")
-                        || id.contains("coding")
-                        || id.contains("token-plan")
-                    {
-                        "请确认套餐支持当前用途，并留意服务费用。"
+                    if state.ocr == OcrMode::Vision {
+                        "文字发送原文，截图选区逐次确认后才发送。"
                     } else {
-                        "调用在线模型可能产生费用。"
+                        "截图在本机识别，仅将文字发送给当前服务。"
                     },
+                    "测试只翻译 Hello，不保存设置。在线调用可能计费。",
                 )
             };
             s.rounded(area(LEFT, 304, FIELD, 62), z(9), color(0xf1f8f7));
@@ -572,19 +706,22 @@ impl Form {
                 MUTED,
                 false,
             );
-            s.fill(rect(z(SIDE), z(382), bounds.right - z(SIDE), 1), HAIRLINE);
+            s.fill(rect(z(SIDE), z(408), bounds.right - z(SIDE), 1), HAIRLINE);
             if !offline {
-                line(
-                    if self.saved.get() {
-                        "密钥已保存在本机"
-                    } else {
-                        "密钥仅保存在本机"
-                    },
-                    area(LEFT, 399, 172, 36),
-                    12,
-                    MUTED,
-                    false,
-                );
+                let (message, ink) = match &state.probe {
+                    Probe::Testing => ("正在请求当前模型，修改配置会停止测试。", MUTED),
+                    Probe::Passed => ("文字测试通过，尚未验证截图识别。", TEAL),
+                    Probe::Failed(error) => (error.as_str(), ERROR),
+                    Probe::Idle
+                        if id.starts_with("opencode")
+                            || id.contains("coding")
+                            || id.contains("token-plan") =>
+                    {
+                        ("请确认套餐支持当前用途。", MUTED)
+                    }
+                    Probe::Idle => ("保存后，新的翻译请求将使用此配置。", MUTED),
+                };
+                line(message, area(LEFT, 370, FIELD, 32), 13, ink, false);
             }
         }
         let (x, y, w) = if self.picker(h) {
@@ -732,13 +869,13 @@ impl Form {
             s.close_button(&mut Controls::default(), all);
         } else {
             let primary = id == IDOK;
-            if primary || focus || pressed || id == IDCANCEL {
+            if primary || focus || pressed || id == IDCANCEL || id == TEST {
                 s.rounded(
                     all,
                     z(8),
                     if primary {
                         if pressed { color(0x055e57) } else { TEAL }
-                    } else if pressed {
+                    } else if pressed || id == TEST {
                         MINT
                     } else {
                         SOFT
@@ -752,7 +889,13 @@ impl Form {
                 if primary {
                     WHITE
                 } else if id == CLEAR {
-                    color(0xa34439)
+                    ERROR
+                } else if id == TEST {
+                    if IsWindowEnabled(d.hwndItem) != 0 {
+                        TEAL
+                    } else {
+                        MUTED
+                    }
                 } else {
                     DARK
                 },
@@ -884,6 +1027,31 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                 return 0;
             }
             SetWindowLongPtrW(h, GWL_STYLE, (WS_POPUP | WS_CLIPCHILDREN) as _);
+            let button = CreateWindowExW(
+                0,
+                wide("BUTTON").as_ptr(),
+                wide("测试连接").as_ptr(),
+                WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS | BS_OWNERDRAW as u32,
+                0,
+                0,
+                0,
+                0,
+                h,
+                TEST as _,
+                GetModuleHandleW(null()),
+                null(),
+            );
+            if !button.is_null() {
+                SetWindowPos(
+                    button,
+                    GetDlgItem(h, OCR),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOMOVE,
+                );
+            }
             for id in [KEY, CLEAR, OCR, IDOK, IDCANCEL] {
                 let control = GetDlgItem(h, id);
                 SetWindowLongPtrW(
@@ -970,10 +1138,15 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                 SetFocus(GetDlgItem(h, MODEL));
             }
         }
+        FINISHED if !picker => form.finish(h),
         WM_COMMAND => {
             let event = (w >> 16) as u32;
             match (w & 65535) as i32 {
                 SEARCH if event == EN_CHANGE => form.filter(h),
+                KEY if event == EN_CHANGE && !picker => {
+                    form.cancel_test(h);
+                    InvalidateRect(h, null(), 0);
+                }
                 SEARCH | KEY if event == EN_SETFOCUS || event == EN_KILLFOCUS => {
                     InvalidateRect(h, null(), 0);
                 }
@@ -990,50 +1163,51 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                     form.dismiss(false);
                     form.ocr_menu(h);
                 }
-                CLEAR if !picker && form.saved.get() => {
+                TEST if !picker && event == BN_CLICKED => {
+                    form.dismiss(false);
+                    form.start_test(h);
+                }
+                CLEAR if !picker && form.service().credential.get() == Credential::Present => {
                     let id = form.provider();
                     let message = format!(
-                        "从本机清除 {} 的密钥？清除后需要重新输入。",
+                        "立即清除本机保存的 {} 密钥？\n\n该服务商下的所有模型都需要重新填写密钥。当前输入也会清空。取消设置无法撤销此操作。",
                         PROVIDERS[form.selected.get()].name
                     );
                     if MessageBoxW(
                         h,
                         wide(&message).as_ptr(),
-                        wide("轻划").as_ptr(),
-                        MB_YESNO | MB_DEFBUTTON2,
+                        wide("轻划 · 清除密钥").as_ptr(),
+                        MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
                     ) == IDYES
+                        && id == form.provider()
                     {
+                        form.cancel_test(h);
                         if CredDeleteW(credential_name(id).as_ptr(), CRED_TYPE_GENERIC, 0) == 0 {
                             notice("清除失败，请检查系统凭据。");
                         } else {
-                            form.saved.set(false);
-                            form.service().has_key.set(Some(false));
-                            ShowWindow(GetDlgItem(h, CLEAR), SW_HIDE);
-                            SendDlgItemMessageW(
-                                h,
-                                KEY,
-                                EM_SETCUEBANNER,
-                                1,
-                                wide("粘贴此服务商的 API 密钥").as_ptr() as _,
-                            );
+                            form.service().credential.set(Credential::Missing);
+                            form.erase_input(h);
+                            form.show_credential(h);
                             SetFocus(GetDlgItem(h, KEY));
-                            InvalidateRect(h, null(), 0);
                         }
                     }
                 }
-                IDOK => match save(h, form.choice(h)) {
-                    Ok(()) => {
-                        EndDialog(h, 1);
+                IDOK => {
+                    form.cancel_test(h);
+                    match save(h, form.choice(h)) {
+                        Ok(()) => {
+                            EndDialog(h, 1);
+                        }
+                        Err(msg) => {
+                            MessageBoxW(
+                                h,
+                                wide(msg).as_ptr(),
+                                wide("轻划 · 模型设置").as_ptr(),
+                                MB_OK | MB_ICONINFORMATION,
+                            );
+                        }
                     }
-                    Err(msg) => {
-                        MessageBoxW(
-                            h,
-                            wide(msg).as_ptr(),
-                            wide("轻划 · 模型设置").as_ptr(),
-                            MB_OK | MB_ICONINFORMATION,
-                        );
-                    }
-                },
+                }
                 _ => return 0,
             }
         }
@@ -1058,7 +1232,7 @@ pub unsafe fn settings(parent: HWND) {
                 search: names.iter().map(|m| m.to_lowercase()).collect(),
                 names,
                 model: Cell::new(model),
-                has_key: Cell::new(None),
+                credential: Cell::default(),
             }
         })
         .collect();
@@ -1085,6 +1259,64 @@ pub unsafe fn settings(parent: HWND) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn changing_providers_erases_drafts_and_resets_the_test_without_hiding_the_list() {
+        use windows_sys::Win32::UI::Controls::{EM_CANUNDO, EM_REPLACESEL};
+        // Hidden native dialog, a disconnected worker and synthetic models.
+        // Never query the Windows credential manager or start Pi in this test.
+        let form = Form {
+            tasks: OnceCell::from(Tasks::default()),
+            services: PROVIDERS
+                .iter()
+                .map(|_| Service {
+                    names: vec!["a".into(), "b".into()],
+                    search: vec!["a".into(), "b".into()],
+                    model: Cell::default(),
+                    credential: Cell::default(),
+                })
+                .collect(),
+            ..Default::default()
+        };
+        unsafe {
+            let h = CreateDialogParamW(
+                GetModuleHandleW(null()),
+                101 as _,
+                null_mut(),
+                Some(dialog),
+                &form as *const _ as isize,
+            );
+            assert!(!h.is_null());
+            let visible =
+                |id| GetWindowLongPtrW(GetDlgItem(h, id), GWL_STYLE) as u32 & WS_VISIBLE != 0;
+            let select = |provider: &str| {
+                let row = PROVIDERS.iter().position(|p| p.id == provider).unwrap();
+                SendDlgItemMessageW(h, LIST, LB_SETCURSEL, row, 0);
+                form.select(h, false);
+            };
+            select("deepseek");
+            assert!(visible(TEST));
+            SendDlgItemMessageW(h, KEY, EM_REPLACESEL, 1, wide("mock-draft").as_ptr() as _);
+            assert_ne!(SendDlgItemMessageW(h, KEY, EM_CANUNDO, 0, 0), 0);
+            form.show_probe(h, Probe::Testing);
+            assert_eq!(IsWindowEnabled(GetDlgItem(h, TEST)), 0);
+            for id in [LIST, SEARCH, MODEL, OCR, KEY] {
+                assert_ne!(IsWindowEnabled(GetDlgItem(h, id)), 0);
+            }
+            select("openai");
+            assert_eq!(form.provider(), "openai");
+            assert!(value(h, KEY).is_empty());
+            assert_eq!(SendDlgItemMessageW(h, KEY, EM_CANUNDO, 0, 0), 0);
+            assert!(*form.probe.borrow() == Probe::Idle);
+            assert_ne!(IsWindowEnabled(GetDlgItem(h, TEST)), 0);
+            form.show_probe(h, Probe::Passed);
+            SetDlgItemTextW(h, KEY, wide("changed").as_ptr());
+            assert!(*form.probe.borrow() == Probe::Idle);
+            select("offline");
+            assert!(!visible(KEY) && !visible(TEST) && !visible(CLEAR));
+            DestroyWindow(h);
+        }
+    }
+
     #[test]
     fn every_online_provider_has_a_loadable_logo() {
         for service in PROVIDERS.iter() {

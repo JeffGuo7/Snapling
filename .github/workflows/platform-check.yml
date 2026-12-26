@@ -26,6 +26,11 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 .github/check-repository.py
+      - name: Validate plugin examples with the Agent skill
+        run: |
+          for plugin in skills/snapling-plugin/assets/*.snapling; do
+            python3 skills/snapling-plugin/scripts/build.py --check "$plugin"
+          done
 
   native:
     name: Rust and Pi (${{ matrix.os }})

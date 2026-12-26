@@ -1,5 +1,19 @@
 //! Windows accessibility objects are created and released on the worker thread.
 use std::time::Duration;
+use windows::core::Interface;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Miss {
+    Empty,
+    Unavailable,
+    Abandoned,
+}
+impl Miss {
+    pub fn show_panel(self, middle: bool, enabled: bool) -> bool {
+        self == Self::Empty && middle && enabled
+    }
+}
+
 use windows::Win32::{Foundation::POINT, System::Com::*, UI::Accessibility::*};
 use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 // Some classic Edit controls expose no UIA TextPattern. Use only the
@@ -32,14 +46,14 @@ unsafe fn classic_edit(elem: &IUIAutomationElement) -> Option<String> {
     }
     let (start, end) = (sel & 65535, (sel >> 16) & 65535);
     if end <= start {
-        return None;
+        return Some(String::new());
     }
     let mut buf = vec![0u16; end + 1];
     if send(WM_GETTEXT, buf.len(), buf.as_mut_ptr() as isize)? < end || send(0xb0, 0, 0)? != sel {
         return None;
     }
     let value = String::from_utf16_lossy(&buf[start..end]).trim().to_owned();
-    (!value.is_empty()).then_some(value)
+    Some(value)
 }
 
 unsafe fn read_range(elem: &IUIAutomationElement) -> Option<String> {
@@ -52,11 +66,11 @@ unsafe fn read_range(elem: &IUIAutomationElement) -> Option<String> {
         };
         let ranges = p.GetSelection().ok()?;
         if ranges.Length().ok()? < 1 {
-            return None;
+            return Some(String::new());
         }
         let s = ranges.GetElement(0).ok()?.GetText(4097).ok()?.to_string();
         let s = s.trim();
-        (!s.is_empty()).then(|| s.to_string())
+        Some(s.to_owned())
     }
 }
 unsafe fn wake_browser(h: windows_sys::Win32::Foundation::HWND) -> bool {
@@ -82,30 +96,68 @@ unsafe fn wake_browser(h: windows_sys::Win32::Foundation::HWND) -> bool {
     );
     true
 }
-unsafe fn selection(u: &IUIAutomation, pt: POINT) -> Option<String> {
-    unsafe {
-        let focus = u.GetFocusedElement().ok();
-        if let Some(f) = &focus {
-            if f.CurrentIsPassword().is_ok_and(|b| b.as_bool()) {
-                return Some(String::new());
-            }
-            if let Some(s) = read_range(f) {
-                return Some(s);
-            }
+// Empty is positive evidence from a text control. A failed accessibility
+// call, password control or unsupported format must not open an active window.
+enum Probe {
+    Text(String),
+    Empty,
+    Unknown,
+    Protected,
+}
+
+unsafe fn selection(u: &IUIAutomation, pt: POINT, owner: usize, stop: impl Fn() -> bool) -> Probe {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
+    if stop() {
+        return Probe::Unknown;
+    }
+    let mut found = Probe::Unknown;
+    let mut probe = |elem: &IUIAutomationElement| {
+        if stop() {
+            return Some(Probe::Unknown);
         }
-        let mut cur = u.ElementFromPoint(pt).ok()?;
-        let walker = u.ControlViewWalker().ok()?;
-        for _ in 0..8 {
-            if cur.CurrentIsPassword().is_ok_and(|b| b.as_bool()) {
-                return Some(String::new());
+        if elem.CurrentIsPassword().is_ok_and(|b| b.as_bool()) {
+            return Some(Probe::Protected);
+        }
+        if let Some(s) = read_range(elem) {
+            if !s.is_empty() {
+                return Some(Probe::Text(s));
             }
-            if let Some(s) = read_range(&cur) {
-                return Some(s);
-            }
-            cur = walker.GetParentElement(&cur).ok()?;
+            found = Probe::Empty;
         }
         None
+    };
+    if let Ok(f) = u.GetFocusedElement()
+        && let Some(hit) = probe(&f)
+    {
+        return hit;
     }
+    // The keyboard shortcut can be pressed while the pointer hovers a
+    // completely different application. Never translate its old selection.
+    let under = WindowFromPoint(windows_sys::Win32::Foundation::POINT { x: pt.x, y: pt.y });
+    if under.is_null() || GetAncestor(under, GA_ROOT) as usize != owner {
+        return found;
+    }
+    if let (Ok(mut cur), Ok(walker)) = (u.ElementFromPoint(pt), u.ControlViewWalker()) {
+        for _ in 0..8 {
+            if stop() {
+                break;
+            }
+            if let Ok(h) = cur.CurrentNativeWindowHandle()
+                && !h.0.is_null()
+                && GetAncestor(h.0, GA_ROOT) as usize != owner
+            {
+                break;
+            }
+            if let Some(hit) = probe(&cur) {
+                return hit;
+            }
+            let Ok(parent) = walker.GetParentElement(&cur) else {
+                break;
+            };
+            cur = parent;
+        }
+    }
+    found
 }
 
 #[derive(Default)]
@@ -121,29 +173,55 @@ impl Selection {
         x: i32,
         y: i32,
         stale: impl Fn() -> bool,
-    ) -> String {
-        let uia = &mut self.0;
+    ) -> Result<String, Miss> {
         let pt = POINT { x, y };
         unsafe {
-            if GetForegroundWindow() as usize != owner {
-                return String::new();
+            let abandoned = || stale() || owner == 0 || GetForegroundWindow() as usize != owner;
+            if abandoned() {
+                return Err(Miss::Abandoned);
             }
-            if uia.is_none() {
-                *uia = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()
-            }
-            let chromium = wake_browser(owner as _);
-            let mut s = uia.as_ref().and_then(|u| selection(u, pt));
-            if chromium && s.is_none() && !stale() {
-                std::thread::sleep(Duration::from_millis(80));
-                if GetForegroundWindow() as usize == owner {
-                    s = uia.as_ref().and_then(|u| selection(u, pt));
+            if self.0.is_none() {
+                self.0 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok();
+                if let Some(ui) = &self.0
+                    && let Ok(limits) = ui.cast::<IUIAutomation2>()
+                {
+                    let _ = limits.SetConnectionTimeout(750);
+                    let _ = limits.SetTransactionTimeout(1000);
                 }
             }
-            if GetForegroundWindow() as usize != owner {
-                return String::new();
+            let ui = &self.0;
+            let chromium = wake_browser(owner as _);
+            let inspect = || {
+                ui.as_ref()
+                    .map_or(Probe::Unknown, |u| selection(u, pt, owner, abandoned))
+            };
+            let mut hit = inspect();
+            if chromium && matches!(hit, Probe::Unknown | Probe::Empty) && !abandoned() {
+                std::thread::sleep(Duration::from_millis(80));
+                if abandoned() {
+                    return Err(Miss::Abandoned);
+                }
+                hit = inspect();
             }
-            s.or_else(|| crate::platform::compat::selected(owner, hwnd, stale))
-                .unwrap_or_default()
+            if abandoned() {
+                return Err(Miss::Abandoned);
+            }
+            let result = match hit {
+                Probe::Text(s) => Ok(s),
+                Probe::Protected => Err(Miss::Unavailable),
+                other => crate::platform::compat::selected(owner, hwnd, abandoned).ok_or(
+                    if matches!(other, Probe::Empty) {
+                        Miss::Empty
+                    } else {
+                        Miss::Unavailable
+                    },
+                ),
+            };
+            if abandoned() {
+                Err(Miss::Abandoned)
+            } else {
+                result
+            }
         }
     }
 }
@@ -153,6 +231,16 @@ mod tests {
     use crate::platform::draw::wide;
     use std::ptr::null_mut;
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    #[test]
+    fn only_an_empty_selection_can_open_a_panel() {
+        assert!(Miss::Empty.show_panel(true, true));
+        assert!(!Miss::Empty.show_panel(true, false));
+        assert!(!Miss::Empty.show_panel(false, true));
+        for reason in [Miss::Abandoned, Miss::Unavailable] {
+            assert!(!reason.show_panel(true, true));
+        }
+    }
+
     #[test]
     fn native_selection() {
         unsafe {
@@ -184,7 +272,10 @@ mod tests {
                     if pass { None } else { Some("Settings") }
                 );
                 SendMessageW(h, 0xb1, 0, 0);
-                assert!(read_range(&elem).is_none());
+                assert_eq!(
+                    read_range(&elem).as_deref(),
+                    if pass { None } else { Some("") }
+                );
                 DestroyWindow(h);
             }
             drop(ui);

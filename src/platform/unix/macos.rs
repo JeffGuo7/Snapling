@@ -10,7 +10,9 @@ unsafe extern "C" {
     fn snap_choose(title: *const c_char, names: *const c_char) -> c_int;
     fn snap_key(provider: *const c_char) -> *mut c_char;
     fn snap_store(provider: *const c_char) -> c_int;
-    fn snap_prompt() -> *mut c_char;
+    fn snap_prompt(title: *const c_char, hint: *const c_char, action: *const c_char)
+    -> *mut c_char;
+    fn snap_plugin_file() -> *mut c_char;
     fn snap_show(text: *const c_char);
     fn snap_vision(data: *const u8, width: i32, height: i32) -> *mut c_char;
     fn snap_free(text: *mut c_char);
@@ -63,8 +65,14 @@ pub(super) fn choose(title: &str, names: &[&str]) -> Result<Option<usize>> {
     let index = unsafe { snap_choose(title.as_ptr(), values.as_ptr()) } as usize;
     Ok((index < names.len()).then_some(index))
 }
-pub(super) fn prompt() -> Result<Option<String>> {
-    Ok(unsafe { take(snap_prompt()) })
+pub(super) fn prompt(title: &str, hint: &str, action: &str) -> Result<Option<String>> {
+    let title = CString::new(title).map_err(|_| "无效标题")?;
+    let hint = CString::new(hint).map_err(|_| "无效提示")?;
+    let action = CString::new(action).map_err(|_| "无效操作")?;
+    Ok(unsafe { take(snap_prompt(title.as_ptr(), hint.as_ptr(), action.as_ptr())) })
+}
+pub(super) fn plugin_file() -> Result<Option<PathBuf>> {
+    Ok(unsafe { take(snap_plugin_file()) }.map(PathBuf::from))
 }
 pub(super) fn show(text: &str) -> Result<()> {
     let text = CString::new(text).map_err(|_| "文字格式错误")?;

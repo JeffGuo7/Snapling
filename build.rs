@@ -52,6 +52,15 @@ fn main() {
         println!("cargo:rerun-if-changed=assets/{name}");
         fs::copy(format!("assets/{name}"), out.join(name)).unwrap();
     }
+    println!("cargo:rerun-if-changed=assets/plugins");
+    let icons = out.join("plugins");
+    fs::create_dir_all(&icons).unwrap();
+    for entry in fs::read_dir("assets/plugins").unwrap() {
+        let entry = entry.unwrap();
+        if entry.path().extension().is_some_and(|ext| ext == "ico") {
+            fs::copy(entry.path(), icons.join(entry.file_name())).unwrap();
+        }
+    }
     println!("cargo:rerun-if-changed=assets/provider.rc");
     let mut rc_source = fs::read_to_string("assets/provider.rc").unwrap();
     println!("cargo:rerun-if-changed=assets/brands.txt");

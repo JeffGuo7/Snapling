@@ -37,7 +37,7 @@ The [catalog](kernel/providers.json) includes 23 online entries, including DeepS
 
 </details>
 
-## Shortcuts
+## Default shortcuts
 
 | Action | Result |
 | --- | --- |
@@ -52,6 +52,28 @@ The [catalog](kernel/providers.json) includes 23 online entries, including DeepS
 <p align="center"><img src="previews/launcher.png" width="516" alt="Snapling launcher with translation and screenshot tools"></p>
 <p align="center"><img src="previews/translation-card.png" width="388" alt="Translation card for selected text"></p>
 
+## What’s new in Windows 0.8.0
+
+Install over 0.7.0 to keep your model settings. Custom plugins can be imported and updated separately.
+
+- Click **插件** (plugins) to find the calculator, unit converter, quick note, local text extraction and color picker. Pin favorites to the launcher or select **导入插件** to import a single `.snapling` file. See the [plugin guide (Chinese)](docs/轻划插件.md) or give your agent the [authoring skill](skills/snapling-plugin).
+- Search for [settings](previews/find-settings.png) to open [activation and shortcuts](previews/wake.png) or [model settings](previews/model-setup.png). Search for `ocr` to find screenshot translation. Press `Ctrl + Enter` to translate the search term itself.
+- To **customize middle-click**, click **唤醒** at the bottom of the launcher or choose **唤醒与快捷键** (activation and shortcuts) in the tray menu. Disable the launcher when nothing is selected, or turn off middle-click entirely. Changes are saved automatically and persist across restarts.
+- To **change a global shortcut**, click the row for search, selection translation or capture in the same window and press the new shortcut. Use `Ctrl` or `Alt` with a letter or digit, or use `F1`–`F11`. Common editing shortcuts such as `Ctrl + C` and `Ctrl + V` stay available to the active app. If a shortcut is taken or saving fails, Snapling keeps the previous binding. Press `Delete` to restore the selected row’s default or `Esc` to cancel editing.
+- In model settings, **测试连接** (test connection) translates only `Hello` with the selected online model. Charges may apply. The test neither saves settings nor checks screenshot recognition.
+- **Adjust a capture** by dragging inside the selection to move it, dragging any edge or corner to resize it, or dragging outside to start over. Press `T` when ready to translate.
+- If recognition succeeds but translation fails, **重试文字翻译** (retry text translation) uses the recognized text alone. It never resends the image. Choose **重新框选** to capture a region again for an in-place translation.
+
+<details>
+<summary>Preview plugin management and a custom plugin</summary>
+
+<p align="center"><img src="previews/plugins.png" width="516" alt="Pin tools or import a Snapling plugin"></p>
+<p align="center"><img src="previews/plugin-result.png" width="516" alt="A local plugin turns a title into a slug"></p>
+
+Try [product title formatting](skills/snapling-plugin/assets/new-product-title.snapling) locally. The [Chinese editing plugin](skills/snapling-plugin/assets/polish.snapling) sends its instruction and your input to the selected online model after confirmation for each run. Charges may apply. Windows keeps imported plugins and the plain-text quick note after uninstall.
+
+</details>
+
 ## Translate a screenshot in place
 
 Select an image, subtitle or scanned passage and press **T**. Snapling shows the original crop first, then places the translation over the source text. Switch between **看原图** (original) and **看译图** (translation). **复制译图** copies the translated image and **存译图** saves it. Both export at the original resolution without the toolbar. You can also copy either text separately.
@@ -65,7 +87,7 @@ By default, Windows recognizes text locally. Snapling can fall back to an instal
 - **Are screenshots uploaded?** Ordinary capture never starts translation. With local recognition, online providers receive only the recognized text. If you explicitly select a vision model, Snapling asks before sending a grayscale image of the selection each time.
 - **Where are keys stored?** Windows Credential Manager stores them per user and provider. Remove a key in model settings. Snapling keeps no translation history and does not read your personal Pi setup, conversations or extensions.
 - **Selection unavailable?** Snapling uses Windows accessibility APIs first. In some browsers it may briefly simulate `Ctrl + C` and try to restore the previous clipboard text. Clipboard history may retain the selection. You can also paste into `Alt + Q`. Check your translation mode and clipboard settings before handling sensitive text.
-- **Middle-click conflicts?** In the tray menu, disable **未划词时中键打开小面板** to use middle-click only for selections, or disable **启用鼠标中键** to pause it entirely. These switches reset on restart.
+- **Middle-click conflicts?** Hold `Alt` to bypass Snapling for one click. For selection translation only, turn off the middle-click launcher in the tray menu. Middle-click preferences persist across restarts.
 - **Start at login or quit?** **开机自启** is off by default. Toggle it in the launcher or tray menu for the current user. The × hides the window. Use **退出** in the launcher or **退出轻划** in the tray menu to quit.
 - **Offline memory use?** Models unload after 45 seconds of inactivity. Enable **离线省内存模式** in the tray menu to release them after each translation. The next sentence reloads the model.
 

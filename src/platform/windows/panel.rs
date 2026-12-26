@@ -8,6 +8,7 @@ pub struct Card {
     pub paste: bool,
     pub copied: bool,
     pub screenshot: bool,
+    pub extract: bool,
     pub preview: Option<picture::Preview>,
     pub source_copied: bool,
     pub scroll: i32,
@@ -16,6 +17,7 @@ pub struct Card {
     pub wheel: Wheel,
     pub controls: Controls,
     pub middle: bool,
+    pub owner: Option<usize>,
     pub failed: bool,
 }
 impl Card {
@@ -39,6 +41,7 @@ impl Card {
             paste: false,
             copied: false,
             screenshot: false,
+            extract: false,
             preview: None,
             source_copied: false,
             scroll: 0,
@@ -47,8 +50,13 @@ impl Card {
             wheel: Wheel::default(),
             controls: Controls::default(),
             middle: false,
+            owner: None,
             failed: false,
         }
+    }
+    pub fn lost_focus(&self) -> bool {
+        self.owner
+            .is_some_and(|owner| unsafe { GetForegroundWindow() as usize != owner })
     }
     pub fn render(&mut self) -> Option<(Surface, POINT)> {
         let mut info = MONITORINFO {
@@ -76,7 +84,10 @@ impl Card {
         let scale = self.scale;
         let z = |v: i32| (v * scale + 48) / 96;
         let w = z(
-            if self.body.chars().count() > 76 || self.source.chars().count() > 90 {
+            if (self.failed && self.screenshot)
+                || self.body.chars().count() > 76
+                || self.source.chars().count() > 90
+            {
                 456
             } else {
                 388
@@ -112,7 +123,12 @@ impl Card {
         let s = Surface::frame(w, h)?;
         s.fill(rect(0, 0, w, h), WHITE);
         self.controls.clear();
-        tools::TRANSLATE_ICON.paint(&s, pad, z(14), z(22));
+        (if self.extract {
+            tools::Icon::Plugin(104)
+        } else {
+            tools::TRANSLATE_ICON
+        })
+        .paint(&s, pad, z(14), z(22));
         s.text(
             &self.title,
             rect(pad + z(30), z(9), area - z(68), z(32)),
@@ -161,9 +177,16 @@ impl Card {
         }
         self.controls.button(
             &s,
-            btn(z(81), if self.screenshot { 74 } else { 48 }),
+            btn(
+                z(81),
+                if self.screenshot || self.extract {
+                    74
+                } else {
+                    48
+                },
+            ),
             Action::Capture,
-            if self.screenshot {
+            if self.screenshot || self.extract {
                 "重新框选"
             } else {
                 "截图"
@@ -176,23 +199,44 @@ impl Card {
                 if self.copied {
                     "已复制"
                 } else {
-                    "复制译文"
+                    if self.extract {
+                        "复制文字"
+                    } else {
+                        "复制译文"
+                    }
                 },
             )
         } else if self.paste {
             (Action::Paste, "粘贴翻译")
-        } else if self.failed && self.screenshot && self.source.is_empty() {
+        } else if !self.extract && self.failed && self.screenshot && self.source.is_empty() {
             (Action::Settings, "模型设置")
         } else if self.failed && !self.source.is_empty() {
-            self.controls
-                .button(&s, btn(w - z(168), 65), Action::Settings, "模型设置", z(13));
-            (Action::Retry, "重新翻译")
+            self.controls.button(
+                &s,
+                btn(w - z(if self.screenshot { 189 } else { 168 }), 65),
+                Action::Settings,
+                "模型设置",
+                z(13),
+            );
+            (
+                Action::Retry,
+                if self.screenshot {
+                    "重试文字翻译"
+                } else {
+                    "重新翻译"
+                },
+            )
         } else {
             (Action::None, "")
         };
         if action != Action::None {
+            let width = if action == Action::Retry && self.screenshot {
+                103
+            } else {
+                84
+            };
             self.controls
-                .button(&s, btn(w - z(98), 84), action, title, z(13))
+                .button(&s, btn(w - z(width + 14), width), action, title, z(13))
         }
         Some((s, near_cursor(work, self.point, w, h, z(6))))
     }
@@ -252,13 +296,12 @@ const SHOT_BUTTONS: [(ShotAction, i32, i32, &str); 4] = [
     (ShotAction::Cancel, 290, 40, "×"),
 ];
 pub struct Shot {
+    pub extract: bool,
     last_drag: Option<(RECT, RECT)>,
     pub origin: POINT,
     pub original: Surface,
-    shade: Surface,
-    pub anchor: Option<POINT>,
+    pub drag: Option<region::Drag>,
     pub area: RECT,
-    pub dragging: bool,
     buttons: [RECT; SHOT_BUTTONS.len()],
     pub monitor: RECT,
     pub factor: i32,
@@ -279,15 +322,34 @@ impl Shot {
             let w = GetSystemMetrics(SM_CXVIRTUALSCREEN);
             let h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
             let original = Surface::new(w, h, Some(origin))?;
-            let shade = Surface::new(w, h, None)?;
-            shade.fill(rect(0, 0, w, h), color(0x0b1825));
+            let mut v = Self {
+                origin,
+                original,
+                drag: None,
+                last_drag: None,
+                extract: false,
+                area: RECT::default(),
+                buttons: [RECT::default(); SHOT_BUTTONS.len()],
+                monitor: RECT::default(),
+                factor: 96,
+            };
+            v.target(cursor());
+            Some(v)
+        }
+    }
+    // Blend into the clipped destination. A third desktop-sized bitmap
+    // would cost another 31.6 MiB at 4K, even before extracting the crop.
+    fn dim(&self, s: &Surface) {
+        let (w, h) = (s.w, s.h);
+        s.fill(rect(0, 0, w, h), color(0x0b1825));
+        unsafe {
             if GdiAlphaBlend(
-                shade.dc,
+                s.dc,
                 0,
                 0,
                 w,
                 h,
-                original.dc,
+                self.original.dc,
                 0,
                 0,
                 w,
@@ -300,22 +362,8 @@ impl Shot {
                 },
             ) == 0
             {
-                return None;
+                s.blit(&self.original, rect(0, 0, w, h));
             }
-            let mut v = Self {
-                origin,
-                original,
-                shade,
-                anchor: None,
-                last_drag: None,
-                area: RECT::default(),
-                dragging: false,
-                buttons: [RECT::default(); SHOT_BUTTONS.len()],
-                monitor: RECT::default(),
-                factor: 96,
-            };
-            v.target(cursor());
-            Some(v)
         }
     }
     pub fn target(&mut self, p: POINT) {
@@ -333,11 +381,17 @@ impl Shot {
             self.factor = x as i32;
         }
     }
+    pub fn begin(&mut self, p: POINT) {
+        self.drag = Some(region::Drag {
+            start: p,
+            original: self.area,
+            edit: region::hit(self.area, p, self.factor),
+        });
+        self.update(p);
+    }
     pub fn update(&mut self, p: POINT) {
-        if let Some(a) = self.anchor {
-            let x = p.x.clamp(0, self.original.w);
-            let y = p.y.clamp(0, self.original.h);
-            self.area = rect(x.min(a.x), y.min(a.y), (x - a.x).abs(), (y - a.y).abs())
+        if let Some(drag) = self.drag {
+            self.area = drag.bounds(p, self.original.w, self.original.h);
         }
     }
     pub fn render(&mut self, s: &Surface) -> Option<Damage> {
@@ -348,7 +402,7 @@ impl Shot {
         self.buttons = [RECT::default(); SHOT_BUTTONS.len()];
         let (w, h) = (r.right - r.left, r.bottom - r.top);
         if w < 2 || h < 2 {
-            s.blit(&self.shade, rect(0, 0, s.w, s.h));
+            self.dim(s);
             let hint = rect(
                 (m.left + m.right - z(318)) / 2,
                 m.top + z(35),
@@ -371,14 +425,14 @@ impl Shot {
             z(122),
             z(26),
         );
-        let damage = if self.dragging {
+        let damage = if self.drag.is_some() {
             self.last_drag = Some((r, size));
             prev.and_then(|old| unsafe { Damage::between(old, r, size) })
                 .filter(|d| unsafe { SelectClipRgn(s.dc, d.0) != 0 })
         } else {
             None
         };
-        s.blit(&self.shade, rect(0, 0, s.w, s.h));
+        self.dim(s);
         s.blit(&self.original, r);
         s.border(rect(r.left - 1, r.top - 1, w + 2, h + 2), color(0x24e1be));
         if damage.is_some() {
@@ -388,8 +442,22 @@ impl Shot {
         }
         s.rounded(size, z(6), DARK);
         s.label(&format!("{w} × {h}"), size, z(13), WHITE, true);
-        if self.dragging {
+        if self.drag.is_some() {
             return damage;
+        }
+        // Handles are an overlay only. Copy, save and OCR read the original pixels.
+        if w >= z(26) && h >= z(26) {
+            let a = z(4).max(2);
+            for x in [r.left, (r.left + r.right) / 2, r.right] {
+                for y in [r.top, (r.top + r.bottom) / 2, r.bottom] {
+                    if x != r.left && x != r.right && y != r.top && y != r.bottom {
+                        continue;
+                    }
+                    s.rounded(rect(x - a, y - a, 2 * a, 2 * a), a, TEAL);
+                    let v = (a - z(1).max(1)).max(1);
+                    s.rounded(rect(x - v, y - v, 2 * v, 2 * v), v, WHITE);
+                }
+            }
         }
         // Keep all actions reachable on narrow portrait displays.
         let scale = self.factor.min(((m.right - m.left) * 96 / 348).max(1));
@@ -412,11 +480,21 @@ impl Shot {
                 }
                 ShotAction::Translate => {
                     s.rounded(b, z(7), MINT);
-                    tools::TRANSLATE_ICON.paint(s, b.left + z(8), b.top + z(6), z(22));
+                    (if self.extract {
+                        tools::Icon::Plugin(104)
+                    } else {
+                        tools::TRANSLATE_ICON
+                    })
+                    .paint(s, b.left + z(8), b.top + z(6), z(22));
                     b.left += z(25);
                     TEAL
                 }
                 _ => DARK,
+            };
+            let label = match action {
+                ShotAction::Copy if self.extract => "复制 C",
+                ShotAction::Translate if self.extract => "提取 ↵",
+                _ => label,
             };
             s.label(
                 label,
@@ -440,18 +518,17 @@ mod tests {
         let mut shot = Shot {
             origin: POINT::default(),
             original: Surface::new(w, h, None).unwrap(),
-            shade: Surface::new(w, h, None).unwrap(),
             last_drag: None,
-            anchor: Some(POINT { x: 90, y: 120 }),
+            extract: false,
+            drag: None,
             area: RECT::default(),
-            dragging: true,
             buttons: [RECT::default(); SHOT_BUTTONS.len()],
             monitor: rect(0, 0, w, h),
             factor: 144,
         };
         shot.original.fill(shot.monitor, WHITE);
-        shot.shade.fill(shot.monitor, DARK);
         let frame = Surface::new(w, h, None).unwrap();
+        shot.begin(POINT { x: 90, y: 120 });
         let mut samples = vec![];
         for i in 0..210 {
             let start = std::time::Instant::now();
@@ -651,41 +728,20 @@ mod tests {
             MUTED,
             DT_SINGLELINE,
         );
-        let shade = Surface::new(w, h, None).unwrap();
-        shade.fill(rect(0, 0, w, h), DARK);
-        unsafe {
-            GdiAlphaBlend(
-                shade.dc,
-                0,
-                0,
-                w,
-                h,
-                src.dc,
-                0,
-                0,
-                w,
-                h,
-                BLENDFUNCTION {
-                    BlendOp: 0,
-                    BlendFlags: 0,
-                    SourceConstantAlpha: 148,
-                    AlphaFormat: 0,
-                },
-            );
-        }
         let mut shot = Shot {
             origin: POINT { x: -1080, y: -127 },
             original: src,
-            shade,
             last_drag: None,
-            anchor: Some(POINT { x: 571, y: 193 }),
+            extract: false,
+            drag: None,
             area: RECT::default(),
-            dragging: false,
             buttons: [RECT::default(); SHOT_BUTTONS.len()],
             monitor: rect(0, 0, w, h),
             factor: 120,
         };
+        shot.begin(POINT { x: 571, y: 193 });
         shot.update(POINT { x: 86, y: 70 });
+        let drag = shot.drag.take();
         assert_eq!(shot.area.left, 86);
         assert_eq!(shot.area.bottom, 193);
         let dst = Surface::new(w, h, None).unwrap();
@@ -717,7 +773,7 @@ mod tests {
         .unwrap();
         // Change direction, cross the anchor, hit edges and shrink to zero.
         let reference = Surface::new(w, h, None).unwrap();
-        shot.dragging = true;
+        shot.drag = drag;
         for (x, y) in [
             (0, 0),
             (40, 2),

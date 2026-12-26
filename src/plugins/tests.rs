@@ -1,0 +1,144 @@
+use super::*;
+const SLUG: &[u8] = include_bytes!("../../skills/snapling-plugin/assets/slug.snapling");
+const POLISH: &[u8] = include_bytes!("../../skills/snapling-plugin/assets/polish.snapling");
+const PRETTY: &[u8] = include_bytes!("../../skills/snapling-plugin/assets/json.snapling");
+#[test]
+fn samples_and_execution_boundaries() {
+    let sample = Plugin::parse(include_bytes!(
+        "../../skills/snapling-plugin/assets/new-product-title.snapling"
+    ))
+    .unwrap();
+    assert_eq!(sample.transform("new  hat").unwrap(), "【新品】 NEW HAT");
+    let slug = Plugin::parse(SLUG).unwrap();
+    assert_eq!(
+        slug.transform("中文   Home 2026").unwrap(),
+        "中文-home-2026"
+    );
+    assert!(Plugin::parse(PRETTY).unwrap().transform("invalid").is_err());
+    assert!(
+        Plugin::parse(POLISH)
+            .unwrap()
+            .transform("never send")
+            .is_err()
+    );
+    for (steps, text, expect) in [
+        (json!(["url_encode", "url_decode"]), "a b+中文", "a b+中文"),
+        (
+            json!(["upper","nospace",{"op":"template","value":"({input})"}]),
+            "a 1",
+            "(A1)",
+        ),
+        (json!(["reverse", "count"]), "A🐇", "2"),
+    ] {
+        let mut raw: Value = serde_json::from_slice(SLUG).unwrap();
+        raw.as_object_mut().unwrap().remove("example");
+        raw["steps"] = steps;
+        assert_eq!(
+            Plugin::from_value(raw, true)
+                .unwrap()
+                .transform(text)
+                .unwrap(),
+            expect
+        );
+    }
+}
+#[test]
+fn reject_invalid_or_active_content() {
+    for data in [
+        br#"{"name":"a","name":"b"}"#.as_slice(),
+        br#"{"steps":[{"op":"replace","op":"template"}]}"#.as_slice(),
+    ] {
+        assert!(manifest::decode(data).is_err());
+    }
+    for (field, value) in [
+        ("path", json!("./file")),
+        ("command", json!("any")),
+        ("steps", json!(["unknown"])),
+        ("schema", json!(2)),
+        ("name", json!("退出")),
+        ("name", json!("截图翻译")),
+        ("id", json!("system.test")),
+        ("id", json!("../bad")),
+        ("aliases", json!(["SLUG", "slug"])),
+        ("version", json!("0")),
+        ("icon", json!("file")),
+        ("name", json!("a\u{202e}bc")),
+        ("prompt", json!("not both")),
+        ("steps", json!(["trim"])),
+    ] {
+        let mut raw: Value = serde_json::from_slice(SLUG).unwrap();
+        raw[field] = value;
+        assert!(
+            Plugin::parse(&serde_json::to_vec(&raw).unwrap()).is_err(),
+            "{field}"
+        );
+    }
+    assert!(Plugin::parse(&vec![b' '; LIMIT as usize + 1]).is_err());
+    assert!(pipeline::transform(&[pipeline::Step::Decode], "%00").is_err());
+    assert!(
+        pipeline::transform(
+            &[pipeline::Step::Replace("a".into(), "a".repeat(256))],
+            &"a".repeat(4096)
+        )
+        .is_err()
+    );
+}
+#[test]
+fn install_pin_update_search_and_remove() {
+    let dir = Path::new("target").join(format!(
+        "snapling-catalog-{}-{:?}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let file = dir.join("plugins.json");
+    let mut lib = Catalog::load(&file).unwrap();
+    let mut stale = lib.clone();
+    let mut s = Search::default();
+    lib.search(&mut s, "", false);
+    assert_eq!(s.results.len(), 2);
+    lib.search(&mut s, "calc", false);
+    assert_eq!(s.current(), Action::Plugin(0));
+    lib.change(
+        &file,
+        Change::Install(Box::new(Plugin::parse(SLUG).unwrap())),
+    )
+    .unwrap();
+    assert!(stale.change(&file, Change::Pin(1)).is_err());
+    assert!(lib.change(&file, Change::Remove(0)).is_err());
+    lib = Catalog::load(&file).unwrap();
+    let idx = lib.find("example.slug").unwrap();
+    lib.search(&mut s, "", false);
+    assert_eq!(s.results.len(), 3);
+    lib.change(&file, Change::Pin(idx)).unwrap();
+    lib.change(&file, Change::Pin(0)).unwrap();
+    let mut raw: Value = serde_json::from_slice(SLUG).unwrap();
+    raw["id"] = json!("second.slug");
+    assert!(
+        lib.add(Plugin::from_value(raw.clone(), true).unwrap())
+            .is_err()
+    );
+    raw["id"] = json!("example.slug");
+    raw["version"] = json!("1.2.0");
+    lib.change(
+        &file,
+        Change::Install(Box::new(Plugin::from_value(raw, true).unwrap())),
+    )
+    .unwrap();
+    lib = Catalog::load(&file).unwrap();
+    assert_eq!(lib.entries[idx].version, "1.2.0");
+    assert!(!lib.entries[idx].pinned);
+    assert!(lib.entries[0].pinned);
+    lib.search(&mut s, "SLUG", false);
+    assert_eq!(s.results, [Action::Plugin(idx), Action::TranslateText]);
+    lib.change(&file, Change::Remove(idx)).unwrap();
+    assert!(Catalog::load(&file).unwrap().find("example.slug").is_none());
+    fs::write(&file, b"bad").unwrap();
+    assert!(lib.change(&file, Change::Pin(0)).is_err());
+    assert_eq!(fs::read(&file).unwrap(), b"bad");
+    fs::remove_file(file).unwrap();
+    fs::remove_file(dir.join("plugins.lock")).unwrap();
+    fs::remove_dir(dir).unwrap();
+}

@@ -3,7 +3,7 @@ use snapling::provider::OcrMode;
 use snapling::provider::{Choice, KERNEL_ERROR, KEY_ERROR};
 use std::path::PathBuf;
 use windows_sys::Win32::Security::Credentials::*;
-pub const SETUP_TIP: &str = "请按 Alt + Q，点「模型设置」选择服务商和模型并保存。";
+pub const SETUP_TIP: &str = "请打开轻划，在「模型设置」选择服务商和模型并保存。";
 const OFFLINE_MISSING: &str = "请从轻划 GitHub 发布页安装 Snapling-Offline-x64.exe。";
 fn base() -> PathBuf {
     std::env::current_exe()
@@ -97,4 +97,7 @@ unsafe fn save(h: HWND, choice: Choice) -> Result<(), &'static str> {
 
 #[path = "settings.rs"]
 mod ui;
-pub use ui::settings;
+pub unsafe fn settings(parent: HWND) {
+    let _modal = input::Modal::begin();
+    ui::settings(parent);
+}

@@ -79,8 +79,26 @@ pub(super) fn store_key(provider: &str) -> Result<bool> {
     }
     Ok(true)
 }
-pub(super) fn prompt() -> Result<Option<String>> {
-    dialog(&["--entry", "--text=输入或粘贴要翻译的文字"])
+pub(super) fn prompt(title: &str, hint: &str, action: &str) -> Result<Option<String>> {
+    // Plugin labels are plain text. Keep them out of Zenity option names
+    // and escape any Pango markup in this prompt.
+    let text = format!("{title}\n{hint}")
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    dialog(&[
+        "--entry",
+        &format!("--text={text}"),
+        &format!("--ok-label={action}"),
+    ])
+}
+pub(super) fn plugin_file() -> Result<Option<PathBuf>> {
+    Ok(dialog(&[
+        "--file-selection",
+        "--file-filter=轻划插件 | *.snapling",
+        "--file-filter=所有文件 | *",
+    ])?
+    .map(PathBuf::from))
 }
 pub(super) fn show(text: &str) -> Result<()> {
     let mut child = Command::new(ZENITY)

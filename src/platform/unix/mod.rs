@@ -6,11 +6,12 @@ mod native;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod native;
+mod plugins;
 
 use snapling::{
     ocr::GrayImage,
     provider::{self, Choice},
-    tools::{self, Action, Search},
+    tools,
     translation::{Context, Translator},
 };
 use std::{
@@ -128,13 +129,14 @@ fn menu() -> Result<()> {
             _ => tool.name,
         })
         .collect::<Vec<_>>();
-    names.push("模型设置");
+    names.extend(["模型设置", "插件"]);
     let Some(index) = native::choose("轻划", &names)? else {
         return Ok(());
     };
     match tools::TOOLS.get(index).map(|t| t.command) {
         Some(tools::Command::Translate) => prompt(false),
         Some(tools::Command::Capture) => prompt(true),
+        None if index == tools::TOOLS.len() + 1 => plugins::menu(),
         None => settings(),
     }
 }
@@ -158,7 +160,8 @@ fn prompt(capture: bool) -> Result<()> {
         let text = read_image(&bytes)?;
         native::show(&translate(text)?)?;
     } else {
-        let Some(text) = native::prompt()? else {
+        let Some(text) = native::prompt("轻划 · 中英互译", "输入或粘贴要翻译的文字", "翻译")?
+        else {
             return Ok(());
         };
         if text.trim().is_empty() {
@@ -169,6 +172,27 @@ fn prompt(capture: bool) -> Result<()> {
     Ok(())
 }
 
+fn stdin_text() -> Result<String> {
+    let mut text = String::new();
+    io::stdin()
+        .take(16385)
+        .read_to_string(&mut text)
+        .map_err(|_| "请输入有效的 UTF-8 短文本。")?;
+    if text.len() > 16384 {
+        return Err("内容过长，请分段输入。".into());
+    }
+    Ok(text)
+}
+
+fn stdin_image() -> Result<String> {
+    let mut bytes = Vec::new();
+    io::stdin()
+        .take(70_000_001)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    read_image(&bytes)
+}
+
 fn run(args: &[String]) -> Result<()> {
     let option = args.first().map(String::as_str).unwrap_or("");
     match option {
@@ -177,13 +201,12 @@ fn run(args: &[String]) -> Result<()> {
         "--prompt" => return prompt(false),
         "" => return menu(),
         "--settings" => return settings(),
+        "--plugins" => return plugins::menu(),
+        "--install-plugin" | "--remove-plugin" | "--list-plugins" | "--run-plugin" => {
+            return plugins::command(args);
+        }
         "--ocr" | "--translate-image" => {
-            let mut bytes = Vec::new();
-            io::stdin()
-                .take(70_000_001)
-                .read_to_end(&mut bytes)
-                .map_err(|e| e.to_string())?;
-            let text = read_image(&bytes)?;
+            let text = stdin_image()?;
             println!(
                 "{}",
                 if option == "--ocr" {
@@ -194,28 +217,16 @@ fn run(args: &[String]) -> Result<()> {
             );
         }
         "--translate" | "--search" => {
-            let mut text = String::new();
-            io::stdin()
-                .take(16385)
-                .read_to_string(&mut text)
-                .map_err(|_| "请输入有效的 UTF-8 短文本。")?;
-            if text.len() > 16384 {
-                return Err("内容过长，请分段输入。".into());
-            }
+            let text = stdin_text()?;
             if option == "--translate" {
                 println!("{}", translate(text.trim().to_owned())?);
             } else {
-                let mut list = Search::default();
-                list.update(tools::TOOLS, &text);
-                for hit in list.results {
-                    if let Action::Tool(i) = hit {
-                        println!("{}", tools::TOOLS[i].name);
-                    }
-                }
+                plugins::search(&text);
             }
         }
         "--help" => println!(
-            "snapling [--prompt | --capture | --settings | --configure PROVIDER [MODEL]]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)"
+            "snapling [--prompt | --capture | --settings | --configure PROVIDER [MODEL]]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
+            plugins::HELP
         ),
         _ => return Err("未知命令，请运行 snapling --help".into()),
     }
@@ -225,7 +236,12 @@ fn run(args: &[String]) -> Result<()> {
 pub fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     if let Err(error) = run(&args) {
-        if args.is_empty() || matches!(args[0].as_str(), "--prompt" | "--capture" | "--settings") {
+        if args.is_empty()
+            || matches!(
+                args[0].as_str(),
+                "--prompt" | "--capture" | "--settings" | "--plugins"
+            )
+        {
             let _ = native::show(&error);
         }
         eprintln!("{error}");

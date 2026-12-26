@@ -1,0 +1,1 @@
+{"schema":1,"id":"shopdesk.new-product-title","version":"1.0.0","name":"新品商品名","description":"合并多余空白，将英文转为大写，再加上【新品】和一个空格","aliases":["新品","新品标题","xinpin","new-product"],"icon":"package","steps":["squeeze","upper",{"op":"template","value":"【新品】 {input}"}],"example":{"input":"new  hat","output":"【新品】 NEW HAT"}}

@@ -5,11 +5,14 @@ mod draw;
 mod input;
 mod ocr;
 mod panel;
+mod pick;
 mod picture;
 mod provider;
+mod region;
 mod selection;
 mod smooth;
 mod startup;
+mod wake;
 mod worker;
 use snapling::{engine, tools, tools::Action};
 
@@ -19,10 +22,7 @@ use panel::*;
 use std::{
     cell::{OnceCell, RefCell},
     ptr::{null, null_mut},
-    sync::{
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-        mpsc::{Receiver, Sender},
-    },
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use windows_sys::Win32::{
     Foundation::*,
@@ -44,6 +44,8 @@ const HIDE: u32 = WM_APP + 4;
 const SCROLL: u32 = WM_APP + 5;
 const QUIT: u32 = WM_APP + 6;
 const RESTORE: u32 = WM_APP + 7;
+const CAPTURE_LOST: u32 = WM_APP + 13;
+const FOREGROUND: u32 = WM_APP + 12;
 const SHOW_PANEL: u32 = WM_APP + 11;
 static GEN: AtomicUsize = AtomicUsize::new(0);
 static TASKBAR: AtomicUsize = AtomicUsize::new(0);
@@ -70,6 +72,16 @@ fn notice(s: &str) {
 
 unsafe extern "system" fn window(h: HWND, m: u32, w: usize, l: isize) -> isize {
     match m {
+        bar::REFRESH => {
+            bar::invalidate_catalog();
+            0
+        }
+        QUIT | TRAY | bar::OPEN | RESTORE
+            if input::in_settings() && h as usize == HOST.load(Ordering::Relaxed) =>
+        {
+            input::modal_message(h, m, l);
+            0
+        }
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
             let dc = BeginPaint(h, &mut ps);
@@ -108,6 +120,10 @@ unsafe extern "system" fn window(h: HWND, m: u32, w: usize, l: isize) -> isize {
             PostMessageW(h, bar::BLUR, 0, 0);
             0
         }
+        WM_ACTIVATE if w as u16 == WA_INACTIVE as u16 && input::in_settings() => {
+            PostMessageW(h, wake::LOST, 0, 0);
+            DefWindowProcW(h, m, w, l)
+        }
         WM_SETCURSOR if w != h as usize => DefWindowProcW(h, m, w, l),
         WM_MOUSEACTIVATE if h as usize == POPUP.load(Ordering::Relaxed) => MA_NOACTIVATE as _,
         WM_SETCURSOR => {
@@ -120,6 +136,10 @@ unsafe extern "system" fn window(h: HWND, m: u32, w: usize, l: isize) -> isize {
                 },
             ));
             1
+        }
+        WM_CAPTURECHANGED if SHOT.load(Ordering::Relaxed) => {
+            PostMessageW(HOST.load(Ordering::Relaxed) as _, CAPTURE_LOST, 0, 0);
+            0
         }
         WM_CLOSE => {
             PostMessageW(HOST.load(Ordering::Relaxed) as _, HIDE, 0, 0);
@@ -150,25 +170,22 @@ unsafe fn tray(h: HWND, op: u32, icon: HICON) -> bool {
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(op, &n) != 0
 }
-unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool, low_memory: bool) -> i32 {
+unsafe fn menu(h: HWND, bindings: &wake::Bindings, low_memory: bool) -> i32 {
     let m = CreatePopupMenu();
-    AppendMenuW(
-        m,
-        MF_STRING,
-        8,
-        wide(if hot_b {
-            "打开轻划\tAlt + Q"
-        } else {
-            "打开轻划（快捷键被占用）"
-        })
-        .as_ptr(),
-    );
+    AppendMenuW(m, MF_STRING, 8, wide(&bindings.label(0)).as_ptr());
     let check = if ENABLED.load(Ordering::Relaxed) {
         MF_CHECKED
     } else {
         0
     };
-    AppendMenuW(m, MF_STRING | check, 1, wide("启用鼠标中键").as_ptr());
+    AppendMenuW(
+        m,
+        MF_STRING | check | if bindings.hook { 0 } else { MF_GRAYED },
+        1,
+        wide("启用鼠标中键").as_ptr(),
+    );
+    AppendMenuW(m, MF_STRING, 13, wide("插件管理…").as_ptr());
+    AppendMenuW(m, MF_STRING, 12, wide("唤醒与快捷键…").as_ptr());
     let extra = if TOOLBAR.load(Ordering::Relaxed) {
         MF_CHECKED
     } else {
@@ -193,29 +210,9 @@ unsafe fn menu(h: HWND, hot_t: bool, hot_s: bool, hot_b: bool, low_memory: bool)
         9,
         wide("离线省内存模式（译完即释放）").as_ptr(),
     );
-    AppendMenuW(
-        m,
-        MF_STRING,
-        2,
-        wide(if hot_t {
-            "翻译选区\tCtrl + Alt + T"
-        } else {
-            "翻译选区（快捷键被占用）"
-        })
-        .as_ptr(),
-    );
+    AppendMenuW(m, MF_STRING, 2, wide(&bindings.label(1)).as_ptr());
     AppendMenuW(m, MF_STRING, 3, wide("翻译剪贴板").as_ptr());
-    AppendMenuW(
-        m,
-        MF_STRING,
-        4,
-        wide(if hot_s {
-            "截图\tCtrl + Alt + S"
-        } else {
-            "截图（快捷键被占用）"
-        })
-        .as_ptr(),
-    );
+    AppendMenuW(m, MF_STRING, 4, wide(&bindings.label(2)).as_ptr());
     AppendMenuW(m, MF_SEPARATOR, 0, null());
     AppendMenuW(m, MF_STRING, 5, wide("使用说明").as_ptr());
     AppendMenuW(m, MF_STRING, 6, wide("退出轻划").as_ptr());
@@ -251,28 +248,68 @@ unsafe fn choose_save() -> Option<std::path::PathBuf> {
     }
     Some(std::ffi::OsString::from_wide(&path[..path.iter().position(|&v| v == 0)?]).into())
 }
+// Already-posted WM_TIMER messages survive KillTimer. Bind both timers
+// to the operation, and retire them when its result has been consumed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Pending(usize);
+impl Pending {
+    fn spinner(self) -> usize {
+        8 + (self.0 & (usize::MAX >> 2)) * 2
+    }
+    fn deadline(self) -> usize {
+        self.spinner() + 1
+    }
+}
 struct App {
+    pending: Option<Pending>,
+    foreground: Option<ForegroundWatch>,
     bar: bar::Bar,
     host: HWND,
     popup: HWND,
     overlay: HWND,
     card: Option<Card>,
     shot: Option<Shot>,
-    translator: OnceCell<(Sender<Job>, Receiver<Completion>)>,
+    translator: OnceCell<worker::Worker>,
+    bindings: wake::Bindings,
     low_memory: bool,
 }
 impl App {
-    fn queue(&self, job: Job) {
-        let (tx, _) = self
+    unsafe fn queue(&mut self, job: Job) {
+        let pending = Pending(job.id);
+        self.pending = Some(pending);
+        if matches!(job.input, Source::Selection { .. } | Source::Text(_)) && !self.bar.visible {
+            SetTimer(self.host, pending.spinner(), 110, None);
+        }
+        // OCR and translation have their own cancellable deadlines. The UI
+        // watchdog allows both stages to finish, including the local fallback.
+        let timeout = match job.input {
+            Source::Screenshot(..) | Source::ConfirmedImage(..) => 85000,
+            _ => 50000,
+        };
+        SetTimer(self.host, pending.deadline(), timeout, None);
+        let worker = self
             .translator
             .get_or_init(|| worker::start(self.host as usize, self.low_memory));
-        let _ = tx.send(job);
+        worker.submit(job);
+    }
+    unsafe fn clear_timers(&mut self) {
+        if let Some(pending) = self.pending.take() {
+            KillTimer(self.host, pending.spinner());
+            KillTimer(self.host, pending.deadline());
+        }
+    }
+    unsafe fn cancel_current(&mut self) {
+        self.clear_timers();
+        GEN.fetch_add(1, Ordering::AcqRel);
+        if let Some(worker) = self.translator.get() {
+            worker.cancel();
+        }
     }
     unsafe fn hide(&mut self) {
         self.bar.close();
-        GEN.fetch_add(1, Ordering::AcqRel);
-        KillTimer(self.host, 1);
-        KillTimer(self.host, 2);
+        self.cancel_current();
+        self.foreground = None;
+        HAS_CARD.store(false, Ordering::Relaxed);
         if self.card.take().is_some() {
             UnregisterHotKey(self.host, 3);
             ShowWindow(self.popup, SW_HIDE);
@@ -283,6 +320,25 @@ impl App {
             ShowWindow(self.overlay, SW_HIDE);
         }
         FRAME.set(None);
+    }
+    unsafe fn paint_controls(&mut self) {
+        let damage = self.card.as_mut().and_then(|card| {
+            let preview = card.preview.as_ref()?;
+            FRAME.with_borrow(|frame| {
+                preview.draw_controls(
+                    frame.as_ref()?,
+                    &mut card.controls,
+                    card.copied,
+                    card.source_copied,
+                )
+            })
+        });
+        if let Some(r) = damage {
+            InvalidateRect(self.popup, &r, 0);
+            UpdateWindow(self.popup);
+        } else {
+            self.paint();
+        }
     }
     unsafe fn paint(&mut self) {
         let mut damage = None;
@@ -319,17 +375,22 @@ impl App {
         self.bar.open(Some(p));
     }
     unsafe fn request(&mut self, given: Option<String>, owner: usize, middle: bool) {
+        // A delayed gesture belongs to its original foreground window.
+        if given.is_none() && (owner == 0 || GetForegroundWindow() as usize != owner) {
+            return;
+        }
         self.hide();
         let p = cursor();
         let id = GEN.load(Ordering::Acquire);
         let mut c = Card::new(p);
         c.middle = middle;
+        c.owner = given.is_none().then_some(owner);
+        if c.owner.is_some() {
+            self.foreground = ForegroundWatch::start();
+        }
+        HAS_CARD.store(true, Ordering::Relaxed);
         self.card = Some(c);
         RegisterHotKey(self.host, 3, MOD_NOREPEAT, VK_ESCAPE as _);
-        if middle && (owner == 0 || GetForegroundWindow() as usize != owner) {
-            self.show_panel(p);
-            return;
-        }
         self.queue(Job {
             id,
             input: given.map(Source::Text).unwrap_or(Source::Selection {
@@ -338,15 +399,19 @@ impl App {
                 owner,
             }),
         });
-        SetTimer(self.host, 1, 110, None);
-        SetTimer(self.host, 2, 35000, None);
     }
-    unsafe fn respond(&mut self, Completion { reply: r, pixels }: Completion) {
-        if r.id != GEN.load(Ordering::Acquire) {
+    unsafe fn respond(
+        &mut self,
+        Completion {
+            reply: r,
+            image,
+            miss,
+        }: Completion,
+    ) {
+        if self.pending != Some(Pending(r.id)) || r.id != GEN.load(Ordering::Acquire) {
             return;
         }
-        KillTimer(self.host, 1);
-        KillTimer(self.host, 2);
+        self.clear_timers();
         if self.bar.visible {
             self.bar.busy = false;
             self.bar.valid = r.result.is_ok();
@@ -355,13 +420,29 @@ impl App {
             return;
         }
         let Some(c) = &mut self.card else { return };
-        if c.middle && r.src.is_empty() {
+        if c.lost_focus() || miss == Some(selection::Miss::Abandoned) {
+            self.hide();
+            return;
+        }
+        if miss.is_some_and(|reason| {
+            reason.show_panel(
+                c.middle,
+                ENABLED.load(Ordering::Relaxed) && TOOLBAR.load(Ordering::Relaxed),
+            )
+        }) {
             let point = c.point;
             self.show_panel(point);
             return;
         }
         c.controls.hover = Action::None;
         c.failed = r.result.is_err();
+        if c.extract {
+            c.valid = r.result.is_ok();
+            c.body = r.result.unwrap_or_else(|e| e);
+            c.title = "提取文字  ·  本机识别".into();
+            self.paint();
+            return;
+        }
         c.title = if r.dict {
             "英汉词典"
         } else if engine::direction(&r.src) == "zh-en" {
@@ -375,14 +456,18 @@ impl App {
         c.valid = r.result.is_ok();
         if c.screenshot {
             c.title = format!("截图翻译  ·  {}", c.title);
-            if let Some(pixels) = pixels
-                && let Some(view) = &mut c.preview
+            if let Some(view) = &mut c.preview
+                && let Some(Ok(pixels)) = image
             {
                 view.translated = Some(pixels);
             } else {
                 c.preview = None;
                 if c.valid {
-                    c.title = "截图翻译  ·  无法精确排版，显示文字".into();
+                    c.title = image
+                        .and_then(Result::err)
+                        .unwrap_or(picture::Fallback::Position)
+                        .title()
+                        .into();
                 }
             }
         }
@@ -398,9 +483,12 @@ impl App {
         self.paint();
     }
     unsafe fn capture(&mut self) {
+        self.capture_mode(false);
+    }
+    unsafe fn capture_mode(&mut self, extract: bool) {
         self.hide();
         DwmFlush();
-        let Some(shot) = Shot::capture() else {
+        let Some(mut shot) = Shot::capture() else {
             notice("无法截取当前桌面。");
             return;
         };
@@ -409,11 +497,27 @@ impl App {
             return;
         };
         FRAME.set(Some(frame));
+        shot.extract = extract;
         self.shot = Some(shot);
         SHOT.store(true, Ordering::Relaxed);
         self.paint();
         SetForegroundWindow(self.overlay);
         SetFocus(self.overlay);
+    }
+    unsafe fn extract_crop(&mut self, crop: ocr::Crop) {
+        self.hide();
+        let mut c = Card::new(cursor());
+        c.extract = true;
+        c.title = "提取文字  ·  本机识别".into();
+        c.body = "正在本机识别选区文字…".into();
+        self.card = Some(c);
+        HAS_CARD.store(true, Ordering::Relaxed);
+        RegisterHotKey(self.host, 3, MOD_NOREPEAT, VK_ESCAPE as _);
+        self.paint();
+        self.queue(Job {
+            id: GEN.load(Ordering::Acquire),
+            input: Source::Extract(crop),
+        });
     }
     unsafe fn translate_crop(&mut self, crop: ocr::Crop, origin: POINT) {
         let crop = std::sync::Arc::new(crop);
@@ -447,6 +551,7 @@ impl App {
         card.preview = Some(picture::Preview::new(crop, origin));
         card.title = "截图翻译".into();
         card.body = "正在识别并翻译选区文字…".into();
+        HAS_CARD.store(true, Ordering::Relaxed);
         self.card = Some(card);
         RegisterHotKey(self.host, 3, MOD_NOREPEAT, VK_ESCAPE as _);
         self.paint();
@@ -454,7 +559,6 @@ impl App {
             id: GEN.load(Ordering::Acquire),
             input,
         });
-        SetTimer(self.host, 2, 35000, None);
     }
     unsafe fn finish(&mut self, action: ShotAction) {
         if action == ShotAction::Cancel {
@@ -467,7 +571,7 @@ impl App {
         if w < 2 || h < 2 {
             return;
         }
-        if sh.dragging {
+        if sh.drag.is_some() {
             return;
         }
         if action == ShotAction::Translate
@@ -483,6 +587,14 @@ impl App {
             return;
         };
         if action == ShotAction::Translate {
+            if sh.extract {
+                self.extract_crop(ocr::Crop {
+                    width: w,
+                    height: h,
+                    pixels,
+                });
+                return;
+            }
             self.translate_crop(
                 ocr::Crop {
                     width: w,
@@ -517,7 +629,7 @@ impl App {
                 if let Some(c) = &mut self.card {
                     let hit = c.controls.hit(p);
                     if c.controls.track(h, hit) {
-                        self.paint();
+                        self.paint_controls();
                     }
                     if hit != Action::None {
                         SetCursor(LoadCursorW(null_mut(), IDC_HAND));
@@ -531,7 +643,10 @@ impl App {
             if let Some(c) = &mut self.card {
                 match c.controls.hit(p) {
                     Action::Dismiss => self.hide(),
-                    Action::Capture => self.capture(),
+                    Action::Capture => {
+                        let extract = c.extract;
+                        self.capture_mode(extract)
+                    }
                     Action::Input => {
                         let point = c.point;
                         self.show_panel(point)
@@ -573,7 +688,7 @@ impl App {
                         if !c.source_copied {
                             notice("剪贴板被占用，请重试。")
                         }
-                        self.paint();
+                        self.paint_controls();
                     }
                     Action::Retry => {
                         let text = c.source.clone();
@@ -584,7 +699,7 @@ impl App {
                         if !c.copied {
                             notice("剪贴板被占用，请重试。")
                         }
-                        self.paint()
+                        self.paint_controls()
                     }
                     _ => (),
                 }
@@ -601,26 +716,32 @@ impl App {
                     self.finish(action);
                     return;
                 }
-                if contains(sh.area, p) && sh.anchor.is_some() {
-                    if m == WM_LBUTTONDBLCLK {
-                        self.finish(ShotAction::Copy)
-                    }
+                if contains(sh.area, p) && m == WM_LBUTTONDBLCLK {
+                    let extract = sh.extract;
+                    self.finish(if extract {
+                        ShotAction::Translate
+                    } else {
+                        ShotAction::Copy
+                    });
                     return;
                 }
                 sh.target(cursor());
-                sh.anchor = Some(p);
-                sh.dragging = true;
-                sh.update(p);
+                sh.begin(p);
                 SetCapture(h);
             }
-            WM_MOUSEMOVE if !sh.dragging && sh.hit(p).is_some() => {
-                SetCursor(LoadCursorW(null_mut(), IDC_HAND));
+            WM_MOUSEMOVE if sh.drag.is_none() => {
+                let shape = if sh.hit(p).is_some() {
+                    IDC_HAND
+                } else {
+                    region::hit(sh.area, p, sh.factor).cursor()
+                };
+                SetCursor(LoadCursorW(null_mut(), shape));
                 return;
             }
-            WM_MOUSEMOVE | WM_LBUTTONUP if sh.dragging => {
+            WM_MOUSEMOVE | WM_LBUTTONUP if sh.drag.is_some() => {
                 sh.update(p);
                 if m == WM_LBUTTONUP {
-                    sh.dragging = false;
+                    sh.drag = None;
                     ReleaseCapture();
                     sh.target(cursor())
                 }
@@ -635,6 +756,17 @@ unsafe fn run() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     let class = wide("Snapling.Light.1");
     let title = wide("轻划");
+    let installing = std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--install-plugin");
+    if installing {
+        let Some(path) = std::env::args_os().nth(2) else {
+            return;
+        };
+        if !bar::install_file(std::path::Path::new(&path)) {
+            return;
+        }
+    }
     let previous = FindWindowW(class.as_ptr(), title.as_ptr());
     if !previous.is_null() {
         if std::env::args().any(|s| s == "--exit") {
@@ -643,7 +775,12 @@ unsafe fn run() {
             let mut pid = 0;
             GetWindowThreadProcessId(previous, &mut pid);
             AllowSetForegroundWindow(pid);
-            PostMessageW(previous, bar::OPEN, 0, 0);
+            PostMessageW(
+                previous,
+                if installing { bar::REFRESH } else { bar::OPEN },
+                0,
+                0,
+            );
         }
         return;
     }
@@ -729,10 +866,10 @@ unsafe fn run() {
         RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) as _,
         Ordering::Relaxed,
     );
-    let hot_s = RegisterHotKey(host, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 83) != 0;
-    let hot_t = RegisterHotKey(host, 2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 84) != 0;
-    let hot_b = RegisterHotKey(host, 4, MOD_ALT | MOD_NOREPEAT, 81) != 0;
+    let mut bindings = wake::Bindings::load(host);
+    let [hot_b, hot_t, hot_s] = bindings.active();
     let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(input::hook), inst, 0);
+    bindings.hook = !hook.is_null();
     if hook.is_null() {
         ENABLED.store(false, Ordering::Relaxed);
     }
@@ -766,6 +903,8 @@ unsafe fn run() {
     }
     let mut retries = 0;
     let mut app = App {
+        pending: None,
+        foreground: None,
         bar,
         host,
         popup,
@@ -774,6 +913,7 @@ unsafe fn run() {
         shot: None,
         translator: OnceCell::new(),
         low_memory: false,
+        bindings,
     };
     if !diag && !std::env::args().any(|v| v == "--background") {
         app.open_bar();
@@ -794,14 +934,23 @@ unsafe fn run() {
                 GetForegroundWindow() == launch
             );
         }
+        let shortcut = if m == WM_HOTKEY && w != 3 {
+            let Some(route) = app.bindings.route(w) else {
+                continue;
+            };
+            Some(route)
+        } else {
+            None
+        };
         match m {
             QUIT => break,
             bar::OPEN => app.open_bar(),
+            bar::REFRESH => app.refresh_catalog(),
             bar::BLUR if app.bar.visible && (w == 1 || GetForegroundWindow() != launch) => {
                 app.hide()
             }
             bar::CHANGED if app.bar.visible => app.sync_query(),
-            WM_HOTKEY if w == 4 => {
+            WM_HOTKEY if shortcut == Some(wake::Route::Open) => {
                 if app.bar.visible {
                     app.dismiss_bar()
                 } else {
@@ -832,7 +981,7 @@ unsafe fn run() {
                     .as_mut()
                     .is_some_and(|c| c.controls.track(h, Action::None))
                 {
-                    app.paint();
+                    app.paint_controls();
                 }
             }
             WM_LBUTTONDOWN | WM_MOUSEMOVE | WM_LBUTTONDBLCLK if h == launch && app.bar.visible => {
@@ -876,15 +1025,24 @@ unsafe fn run() {
                 PostMessageW(host, TRAY, 0, WM_RBUTTONUP as _);
             }
             TRAY if l as u32 == WM_RBUTTONUP => {
-                let fg = GetForegroundWindow();
+                let fg = if app.bar.visible && GetForegroundWindow() == launch {
+                    app.bar.previous()
+                } else {
+                    GetForegroundWindow()
+                };
                 app.hide();
-                let cmd = menu(host, hot_t, hot_s, hot_b, app.low_memory);
+                let cmd = menu(host, &app.bindings, app.low_memory);
                 if !fg.is_null() && fg != popup && fg != overlay && fg != launch {
                     SetForegroundWindow(fg);
                 }
                 match cmd {
                     8 => app.open_bar(),
                     10 => app.settings(),
+                    12 => app.wake_settings(),
+                    13 => {
+                        app.open_bar();
+                        app.manage_plugins();
+                    }
                     11 => {
                         if let Err(e) = startup::toggle() {
                             notice(e)
@@ -892,21 +1050,20 @@ unsafe fn run() {
                     }
                     9 => {
                         app.low_memory = !app.low_memory;
-                        // Disconnect the old worker so an idle model is released immediately.
-                        app.translator.take();
+                        if let Some(worker) = app.translator.get() {
+                            worker.reset(app.low_memory);
+                        }
                     }
-                    1 if !hook.is_null() => {
-                        ENABLED.fetch_xor(true, Ordering::Relaxed);
-                    }
-                    7 => {
-                        TOOLBAR.fetch_xor(true, Ordering::Relaxed);
-                    }
+                    1 | 7 => app.bindings.toggle(cmd == 7),
                     2 => app.translate(None, fg as usize),
                     3 => app.translate(Some(clip_read(host).unwrap_or_default()), 0),
                     4 => app.capture(),
-                    5 => notice(
-                        "轻划  ·  中英互译与截图\n\n点「模型设置」选择服务商和模型，填写密钥。在线翻译会发送原文。\n\nAlt + Q 打开工具搜索。上下键选择，回车打开。输入整句可直接翻译，Ctrl + Enter 强制翻译原文。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 Ctrl + Alt + T，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\nCtrl + Alt + S 框选，T 翻译，回车或双击复制，S 保存，Esc 取消。\n默认在本机识别。在线翻译发送原文，视觉模型每次发送截图前都会询问。\n在工具搜索左下角或托盘菜单切换开机自启。\n未划词时按中键打开工具搜索，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
-                    ),
+                    5 => notice(&format!(
+                        "轻划  ·  中英互译与截图\n\n点「模型设置」选择服务商和模型，填写密钥。在线翻译会发送原文。\n\n{} 打开工具搜索。上下键选择，回车打开。输入整句可直接翻译，Ctrl + Enter 强制翻译原文。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 {}，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\n{} 框选，T 翻译，回车或双击复制，S 保存，Esc 取消。\n默认在本机识别。在线翻译发送原文，视觉模型每次发送截图前都会询问。\n在工具搜索左下角或托盘菜单切换开机自启。\n未划词时按中键打开工具搜索，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
+                        app.bindings.key(0),
+                        app.bindings.key(1),
+                        app.bindings.key(2)
+                    )),
                     6 => break,
                     _ => (),
                 }
@@ -930,7 +1087,12 @@ unsafe fn run() {
             TRANSLATE if app.shot.is_none() && !app.bar.visible => {
                 app.request(None, l as usize, true)
             }
-            WM_HOTKEY if w == 2 => {
+            WM_HOTKEY if shortcut == Some(wake::Route::Selection) => {
+                // A translation shortcut must never execute a different action,
+                // such as saving or clearing the note in the active editor.
+                if app.bar.plugin.is_some() {
+                    continue;
+                }
                 if app.bar.visible {
                     app.bar_action(if app.bar.translating {
                         Action::Submit
@@ -941,27 +1103,34 @@ unsafe fn run() {
                     app.translate(None, GetForegroundWindow() as usize)
                 }
             }
-            WM_HOTKEY if w == 1 => app.capture(),
+            WM_HOTKEY if shortcut == Some(wake::Route::Capture) => app.capture(),
+            FOREGROUND if app.card.as_ref().is_some_and(Card::lost_focus) => app.hide(),
             HIDE | WM_HOTKEY => app.hide(),
-            WM_TIMER if h == host && w == 1 => {
-                KillTimer(host, 1);
-                if app.card.is_some() {
+            WM_TIMER if h == host && app.pending.is_some_and(|p| w == p.spinner()) => {
+                KillTimer(host, w);
+                if app.card.as_ref().is_some_and(Card::lost_focus) {
+                    app.hide()
+                } else if app.card.is_some() {
                     app.paint()
                 }
             }
-            WM_TIMER if h == host && w == 2 => {
-                KillTimer(host, 2);
+            WM_TIMER if h == host && app.pending.is_some_and(|p| w == p.deadline()) => {
+                app.cancel_current();
+                if app.card.as_ref().is_some_and(Card::lost_focus) {
+                    app.hide();
+                    continue;
+                }
                 if app.bar.visible && app.bar.busy {
-                    GEN.fetch_add(1, Ordering::AcqRel);
                     app.bar.busy = false;
-                    app.bar.body = "翻译超时，请按回车重试。".into();
+                    app.bar.body = "处理超时，请按回车重试。".into();
                     app.bar.paint();
                 }
                 if let Some(c) = &mut app.card {
-                    GEN.fetch_add(1, Ordering::AcqRel);
                     c.preview = None;
                     c.failed = !c.source.is_empty();
-                    c.body = if c.screenshot {
+                    c.body = if c.extract {
+                        "文字识别超时，请重新框选。"
+                    } else if c.screenshot {
                         "识别或翻译超时，请重新框选。"
                     } else {
                         "读取或翻译超时，请重新划选。"
@@ -971,7 +1140,7 @@ unsafe fn run() {
                 }
             }
             READY => {
-                while let Some(r) = app.translator.get().and_then(|(_, rx)| rx.try_recv().ok()) {
+                if let Some(r) = app.translator.get().and_then(worker::Worker::take_result) {
                     if diag {
                         println!(
                             "ready selection={} dictionary={} translated={}",
@@ -993,8 +1162,17 @@ unsafe fn run() {
                     }
                 }
             }
+            CAPTURE_LOST
+                if app.shot.as_ref().is_some_and(|sh| sh.drag.is_some())
+                    && GetCapture() != overlay =>
+            {
+                app.hide()
+            }
             WM_KEYDOWN if h == overlay => match w as u16 {
                 VK_ESCAPE => app.hide(),
+                VK_RETURN if app.shot.as_ref().is_some_and(|s| s.extract) => {
+                    app.finish(ShotAction::Translate)
+                }
                 VK_RETURN | 67 => app.finish(ShotAction::Copy),
                 83 => app.finish(ShotAction::Save),
                 84 => app.finish(ShotAction::Translate),
@@ -1019,10 +1197,21 @@ unsafe fn run() {
     app.hide();
     tray(host, NIM_DELETE, icon);
     UnhookWindowsHookEx(hook);
-    UnregisterHotKey(host, 1);
-    UnregisterHotKey(host, 2);
-    UnregisterHotKey(host, 4);
+    app.bindings.unregister();
+    if let Some(worker) = app.translator.take() {
+        worker.shutdown();
+    }
 }
 pub fn main() {
     unsafe { run() }
+}
+
+#[test]
+fn posted_timer_never_targets_the_next_operation() {
+    let a = Pending(73);
+    let b = Pending(74);
+    assert_ne!(a.deadline(), b.deadline());
+    assert_ne!(a.deadline(), b.spinner());
+    assert_ne!(a.spinner(), b.spinner());
+    assert!(Pending(0).spinner() > 4);
 }

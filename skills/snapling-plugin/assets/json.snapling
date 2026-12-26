@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "example.json",
+  "version": "1.0.0",
+  "name": "JSON 美化",
+  "description": "把一行 JSON 整理成带缩进的文本",
+  "aliases": ["json", "格式化", "json format"],
+  "icon": "code",
+  "steps": ["json_format"],
+  "example": {"input":"{\"hello\":true}","output":"{\n  \"hello\": true\n}"}
+}

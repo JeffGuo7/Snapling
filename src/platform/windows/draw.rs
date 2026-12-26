@@ -61,7 +61,7 @@ impl Controls {
         let on = self.hover == a;
         let primary = matches!(
             a,
-            Action::Copy | Action::Submit | Action::Paste | Action::Retry
+            Action::Copy | Action::Submit | Action::Paste | Action::Retry | Action::Install
         );
         let (bg, fg) = match (primary, on, a) {
             (true, true, _) => (Some(color(0x06645d)), WHITE),
@@ -530,17 +530,30 @@ pub(super) trait PaintIcon {
 impl PaintIcon for tools::Icon {
     fn paint(self, s: &Surface, x: i32, y: i32, size: i32) {
         match self {
+            Self::Plugin(id) => s.icon(id, x, y, size),
             Self::Translate => s.icon(2, x, y, size),
             Self::Capture => s.icon(3, x, y, size),
-            Self::Letter(mark, tint) => {
-                s.rounded(rect(x, y, size, size), size / 4, tint);
-                s.label(
-                    mark,
-                    rect(x, y - size / 32, size, size),
-                    size * 19 / 32,
-                    WHITE,
-                    true,
-                )
+            Self::Keyboard | Self::Sliders => {
+                let z = |n: i32| (n * size + 16) / 32;
+                let area = |a, b, w, h| rect(x + z(a), y + z(b), z(w), z(h));
+                let keyboard = matches!(self, Self::Keyboard);
+                let tint = if keyboard { color(0x365da2) } else { TEAL };
+                s.rounded(rect(x, y, size, size), z(8), tint);
+                if keyboard {
+                    s.rounded(area(4, 8, 24, 16), z(3), WHITE);
+                    for row in [11, 15] {
+                        for col in [7, 11, 15, 19, 23] {
+                            s.fill(area(col, row, 2, 2), tint);
+                        }
+                    }
+                    s.rounded(area(10, 19, 12, 2), z(1), tint);
+                } else {
+                    for (col, row) in [(11, 9), (21, 16), (14, 23)] {
+                        s.rounded(area(6, row - 1, 20, 2), z(1), WHITE);
+                        s.rounded(area(col - 3, row - 3, 6, 6), z(3), WHITE);
+                        s.rounded(area(col - 1, row - 1, 2, 2), z(1), tint);
+                    }
+                }
             }
         }
     }

@@ -1,4 +1,10 @@
 use super::*;
+use snapling::plugins::{Catalog, Change, Kind, Plugin, builtins};
+#[path = "plugins_ui.rs"]
+mod plugins_ui;
+pub use plugins_ui::{REFRESH, install_file, invalidate_catalog};
+thread_local! { static CUE:RefCell<String>=const{RefCell::new(String::new())}; }
+
 use windows_sys::Win32::UI::{
     Controls::{EM_EMPTYUNDOBUFFER, EM_REPLACESEL, EM_SETLIMITTEXT, EM_SETSEL},
     Input::Ime::*,
@@ -10,6 +16,50 @@ pub const CHANGED: u32 = WM_APP + 9;
 pub const BLUR: u32 = WM_APP + 10;
 
 static EDIT_TRANSLATION: AtomicBool = AtomicBool::new(false);
+
+// Settings are local to this shell. Exact aliases keep them off the
+// default list and out of ordinary sentences and the Unix tool registry.
+fn search_entries(catalog: &Catalog, search: &mut tools::Search, text: &str, manage: bool) {
+    catalog.search(search, text, manage);
+    if manage {
+        return;
+    }
+    let q = text.trim();
+    if q.is_empty() {
+        return;
+    }
+    let command = match q.to_ascii_lowercase().as_str() {
+        "插件" | "插件管理" | "插件中心" | "plugin" | "plugins" => Some(Action::Manage),
+        "导入插件" | "import" => Some(Action::Install),
+        _ => None,
+    };
+    if let Some(action) = command {
+        search.results.insert(0, action);
+    }
+    let both = q == "设置" || q.eq_ignore_ascii_case("settings");
+    for (action, words) in [
+        (
+            Action::Wake,
+            [
+                "唤醒",
+                "快捷键",
+                "鼠标中键",
+                "中键",
+                "hotkey",
+                "唤醒与快捷键",
+            ],
+        ),
+        (
+            Action::Settings,
+            ["模型", "模型设置", "服务商", "密钥", "model", "截图识别"],
+        ),
+    ] {
+        if both || words.iter().any(|word| q.eq_ignore_ascii_case(word)) {
+            // Keep the literal translation shortcut last.
+            search.results.insert(search.results.len() - 1, action);
+        }
+    }
+}
 
 fn single_line(s: &str) -> String {
     s.lines()
@@ -50,7 +100,10 @@ unsafe extern "system" fn edit_proc(
         let old = SelectObject(dc, SendMessageW(h, WM_GETFONT, 0, 0) as _);
         SetTextColor(dc, MUTED);
         SetBkMode(dc, TRANSPARENT as _);
-        let hint = wide(if EDIT_TRANSLATION.load(Ordering::Relaxed) {
+        let cue = CUE.with_borrow(Clone::clone);
+        let hint = wide(if !cue.is_empty() {
+            &cue
+        } else if EDIT_TRANSLATION.load(Ordering::Relaxed) {
             "输入或粘贴文字，回车翻译"
         } else {
             "搜索工具，或输入文字翻译"
@@ -100,6 +153,11 @@ pub struct Bar {
     dpi: i32,
     pub controls: Controls,
     pub search: tools::Search,
+    pub catalog: Catalog,
+    managing: bool,
+    pub(super) plugin: Option<usize>,
+    pending_search: tools::Search,
+    previous_row: Option<usize>,
     query: String,
     pub translating: bool,
     return_query: String,
@@ -114,6 +172,21 @@ pub struct Bar {
     top: Option<i32>,
     startup: bool,
 }
+
+// Only retained on the stack while a modal settings window is open.
+struct Resume {
+    anchor: Option<POINT>,
+    previous: HWND,
+    work: RECT,
+    top: Option<i32>,
+    translating: bool,
+    text: String,
+    return_query: String,
+    position: tools::Position,
+    plugin: Option<usize>,
+    managing: bool,
+}
+
 impl Bar {
     pub unsafe fn create(hwnd: HWND) -> Option<Self> {
         if hwnd.is_null() {
@@ -145,13 +218,35 @@ impl Bar {
         })
     }
     pub unsafe fn read(&self) -> String {
-        let mut text = vec![0; 8195];
+        let length = GetWindowTextLengthW(self.edit).clamp(0, 8194);
+        if length == 0 {
+            return String::new();
+        }
+        let mut text = vec![0; length as usize + 1];
         let len = GetWindowTextW(self.edit, text.as_mut_ptr(), text.len() as _);
-        String::from_utf16_lossy(&text[..len as usize])
-            .trim()
-            .to_owned()
+        let value = String::from_utf16_lossy(&text[..len as usize]);
+        if self.plugin.is_some() || value.trim().len() == value.len() {
+            value
+        } else {
+            value.trim().to_owned()
+        }
+    }
+    unsafe fn snapshot(&self) -> Option<Resume> {
+        self.visible.then(|| Resume {
+            anchor: self.anchor,
+            previous: self.previous,
+            work: self.work,
+            top: self.top,
+            translating: self.translating,
+            text: self.read(),
+            return_query: self.return_query.clone(),
+            position: self.search.position(tools::TOOLS),
+            plugin: self.plugin,
+            managing: self.managing,
+        })
     }
     pub fn reset(&mut self) {
+        self.previous_row = None;
         self.busy = false;
         self.body.clear();
         self.valid = false;
@@ -174,11 +269,23 @@ impl Bar {
         self.return_query.clear();
         self.query.clear();
         self.translating = false;
+        self.plugin = None;
+        self.managing = false;
+        CUE.with_borrow_mut(String::clear);
         self.anchor = None;
         EDIT_TRANSLATION.store(false, Ordering::Relaxed);
     }
     pub unsafe fn open(&mut self, anchor: Option<POINT>) {
-        let monitor = MonitorFromPoint(anchor.unwrap_or_else(cursor), MONITOR_DEFAULTTONEAREST);
+        self.refresh_plugins();
+        self.open_with(anchor, None);
+    }
+    unsafe fn open_with(&mut self, anchor: Option<POINT>, resume: Option<Resume>) {
+        let monitor = match &resume {
+            Some(saved) if anchor.is_none() => {
+                MonitorFromRect(&saved.work, MONITOR_DEFAULTTONEAREST)
+            }
+            _ => MonitorFromPoint(anchor.unwrap_or_else(cursor), MONITOR_DEFAULTTONEAREST),
+        };
         let mut info = MONITORINFO {
             cbSize: size_of::<MONITORINFO>() as _,
             ..Default::default()
@@ -227,9 +334,19 @@ impl Bar {
             z(26),
             SWP_NOZORDER | SWP_NOACTIVATE,
         );
-        self.search.update(tools::TOOLS, "");
         self.visible = true;
-        self.paint();
+        // Paint the restored view directly, without briefly flashing the home list.
+        if let Some(saved) = resume {
+            self.previous = saved.previous;
+            self.top = saved.top;
+            self.return_query = saved.return_query;
+            self.plugin = saved.plugin;
+            self.managing = saved.managing;
+            self.mode(saved.translating, &saved.text, saved.position);
+        } else {
+            self.catalog.search(&mut self.search, "", false);
+            self.paint();
+        }
         // A consumed middle click may leave the source window in the foreground.
         // Only coordinate activation for a user-triggered launcher, never for results.
         if SetForegroundWindow(self.hwnd) == 0
@@ -258,38 +375,69 @@ impl Bar {
         self.controls.hover = Action::None;
         self.reset();
         if !self.translating {
-            let mut next = tools::Search::default();
-            next.update(tools::TOOLS, &text);
-            repaint |=
-                self.search != next || engine::direction(&self.query) != engine::direction(&text);
-            self.search = next;
+            search_entries(
+                &self.catalog,
+                &mut self.pending_search,
+                &text,
+                self.managing,
+            );
+            repaint |= self.search != self.pending_search
+                || engine::direction(&self.query) != engine::direction(&text)
+                || self.search.results.iter().any(|action| match *action {
+                    Action::Tool(i) => {
+                        let tool = &tools::TOOLS[i];
+                        tool.hint(&self.query) != tool.hint(&text)
+                    }
+                    _ => false,
+                });
+            std::mem::swap(&mut self.search, &mut self.pending_search);
         }
         self.query = text;
         repaint
     }
-    unsafe fn mode(&mut self, active: bool, text: &str) {
+    fn prepare_mode(&mut self, active: bool, text: &str, position: tools::Position) {
         self.translating = active;
-        EDIT_TRANSLATION.store(active, Ordering::Relaxed);
+        if !active {
+            self.plugin = None;
+        }
         self.reset();
         self.controls.hover = Action::None;
         self.query = text.to_string();
-        if !active {
-            self.search.update(tools::TOOLS, text);
-        }
+        let query = if active { &self.return_query } else { text };
+        search_entries(&self.catalog, &mut self.search, query, self.managing);
+        self.search.restore(tools::TOOLS, position, self.page);
+    }
+    unsafe fn mode(&mut self, active: bool, text: &str, position: tools::Position) {
+        self.prepare_mode(active, text, position);
+        CUE.set(if let Some(p) = self.active_plugin() {
+            p.description.clone()
+        } else if self.managing {
+            "搜索系统插件和已导入的插件".into()
+        } else {
+            String::new()
+        });
+        EDIT_TRANSLATION.store(active, Ordering::Relaxed);
         SetWindowTextW(self.edit, wide(text).as_ptr());
         SendMessageW(self.edit, EM_SETSEL, text.encode_utf16().count(), -1);
         SendMessageW(self.edit, EM_EMPTYUNDOBUFFER, 0, 0);
         InvalidateRect(self.edit, null(), 1);
-        SetFocus(self.edit);
         self.paint();
+        SetFocus(self.edit);
     }
     pub fn step(&mut self, delta: i32) -> bool {
         if self.translating {
             self.scroll_by(delta * self.dpi / 2)
         } else {
             let old = self.search.selected;
+            let first = self.search.first;
             self.search.step(delta, self.page);
             let changed = old != self.search.selected || self.controls.hover != Action::None;
+            // With no page or hover change, only two rows need repainting.
+            self.previous_row = (self.previous_row.is_none()
+                && self.controls.hover == Action::None
+                && first == self.search.first
+                && old != self.search.selected)
+                .then_some(old);
             self.controls.hover = Action::None;
             changed
         }
@@ -341,22 +489,33 @@ impl Bar {
                 ) + z(29)
             }
         } else {
-            z(16) + row * self.page.min(self.search.results.len()) as i32
+            z(16) + row * self.page.min(self.search.results.len().max(1)) as i32
         };
         let foot = header + content;
         let h = foot + z(42);
+        let previous = self.previous_row.take().filter(|_| {
+            !self.translating
+                && FRAME.with_borrow(|f| f.as_ref().is_some_and(|s| s.w == w && s.h == h))
+        });
         let s = Surface::frame(w, h)?;
-        s.fill(rect(0, 0, w, h), WHITE);
         let controls = &mut self.controls;
-        controls.clear();
-        if self.translating {
-            tools::TRANSLATE_ICON.paint(&s, z(16), z(15), z(30));
-        } else {
-            s.icon(1, z(16), z(15), z(30));
-        }
-        s.close_button(controls, rect(w - z(41), z(15), z(30), z(30)));
-        if content > 0 {
-            s.fill(rect(pad, header, w - 2 * pad, 1), HAIRLINE);
+        if previous.is_none() {
+            s.fill(rect(0, 0, w, h), WHITE);
+            controls.clear();
+            if self.translating {
+                self.plugin
+                    .and_then(|i| self.catalog.entries.get(i))
+                    .map_or(tools::TRANSLATE_ICON, |p| p.icon)
+                    .paint(&s, z(16), z(15), z(30));
+            } else if self.managing {
+                s.icon(106, z(16), z(15), z(30));
+            } else {
+                s.icon(1, z(16), z(15), z(30));
+            }
+            s.close_button(controls, rect(w - z(41), z(15), z(30), z(30)));
+            if content > 0 {
+                s.fill(rect(pad, header, w - 2 * pad, 1), HAIRLINE);
+            }
         }
         if self.translating {
             if content > 0 {
@@ -369,6 +528,15 @@ impl Bar {
                 );
             }
         } else {
+            if self.search.results.is_empty() {
+                s.label(
+                    "未找到插件，换个关键词试试",
+                    rect(pad, header, w - 2 * pad, content),
+                    z(14),
+                    MUTED,
+                    false,
+                );
+            }
             for (i, &action) in self
                 .search
                 .results
@@ -377,11 +545,56 @@ impl Bar {
                 .skip(self.search.first)
                 .take(self.page)
             {
+                let selected = i == self.search.selected;
+                if previous.is_some_and(|old| !selected && i != old) {
+                    continue;
+                }
+                let subtitle;
                 let (name, info, icon) = match action {
-                    Action::Tool(id) => {
-                        let t = &registry[id];
-                        (t.name, t.description, t.icon)
+                    Action::Plugin(index) => {
+                        let p = self.catalog.entries.get(index)?;
+                        let info = if self.managing {
+                            subtitle = if p.system() {
+                                format!("系统插件  ·  {}", p.description)
+                            } else {
+                                format!("v{}  ·  {}", p.version, p.permission())
+                            };
+                            subtitle.as_str()
+                        } else if matches!(p.kind, Kind::Model(_)) {
+                            subtitle = format!("在线模型  ·  {}", p.description);
+                            subtitle.as_str()
+                        } else {
+                            p.description.as_str()
+                        };
+                        (p.name.as_str(), info, p.icon)
                     }
+                    Action::Manage => (
+                        "插件管理",
+                        "查看系统插件，导入或管理自己的插件",
+                        tools::Icon::Plugin(106),
+                    ),
+                    Action::Install => (
+                        "导入插件",
+                        "选择一个 .snapling 文件",
+                        tools::Icon::Plugin(106),
+                    ),
+                    Action::Tool(id) => {
+                        let t = registry.get(id)?;
+                        match t.hint(&self.query) {
+                            Some(hint) => (hint.name, hint.description, t.icon),
+                            None => (t.name, t.description, t.icon),
+                        }
+                    }
+                    Action::Wake => (
+                        "唤醒与快捷键",
+                        "调整中键行为、查看或修改快捷键",
+                        tools::Icon::Keyboard,
+                    ),
+                    Action::Settings => (
+                        "模型设置",
+                        "选择服务商、模型和截图识别方式",
+                        tools::Icon::Sliders,
+                    ),
                     Action::TranslateText => (
                         "翻译这段文字",
                         if engine::direction(&self.query) == "zh-en" {
@@ -395,14 +608,32 @@ impl Bar {
                 };
                 let y = header + z(8) + (i - self.search.first) as i32 * row;
                 let bounds = rect(z(9), y, w - z(18), row - z(2));
-                controls.add(bounds, action);
-                let selected = i == self.search.selected;
+                if previous.is_some() {
+                    s.fill(rect(z(7), y, w - 2 * z(7), row), WHITE);
+                } else {
+                    let mut hit = bounds;
+                    if self.managing {
+                        hit.right = w - z(140);
+                    }
+                    controls.add(hit, action);
+                }
                 if selected || controls.hover == action {
                     s.rounded(bounds, z(8), if selected { color(0xe5f6f2) } else { SOFT });
                 }
                 icon.paint(&s, z(20), y + z(8), z(32));
                 let text_x = z(65);
-                let text_w = w - text_x - z(66);
+                // The literal action is always available, even if a tool has
+                // the same name. Teach the shortcut only when it disambiguates.
+                let literal_hint = !selected && action == Action::TranslateText && w >= z(315);
+                let text_w = w
+                    - text_x
+                    - z(if self.managing {
+                        142
+                    } else if literal_hint {
+                        112
+                    } else {
+                        66
+                    });
                 let style = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
                 s.text(
                     name,
@@ -420,16 +651,80 @@ impl Bar {
                     if selected { color(0x376962) } else { MUTED },
                     style,
                 );
-                if selected {
+                if self.managing {
+                    if let Action::Plugin(index) = action {
+                        let p = &self.catalog.entries[index];
+                        let pin = rect(
+                            w - z(if p.system() { 89 } else { 138 }),
+                            y + z(9),
+                            z(72),
+                            z(30),
+                        );
+                        let a = Action::Pin(index);
+                        let over = controls.hover == a;
+                        if previous.is_none() {
+                            controls.add(pin, a);
+                        }
+                        s.rounded(
+                            pin,
+                            z(7),
+                            if over {
+                                TEAL
+                            } else if p.pinned {
+                                MINT
+                            } else {
+                                SOFT
+                            },
+                        );
+                        s.label(
+                            if p.pinned {
+                                if over { "移出首页" } else { "已在首页" }
+                            } else {
+                                "加到首页"
+                            },
+                            pin,
+                            z(12),
+                            if over { WHITE } else { TEAL },
+                            true,
+                        );
+                        if !p.system() {
+                            let r = rect(w - z(63), y + z(9), z(47), z(30));
+                            let a = Action::Remove(index);
+                            if previous.is_none() {
+                                controls.add(r, a);
+                            }
+                            if controls.hover == a {
+                                s.rounded(r, z(7), color(0xffeeed));
+                            }
+                            s.label("移除", r, z(12), color(0xab322c), false);
+                        }
+                    } else {
+                        s.label(
+                            "系统核心",
+                            rect(w - z(89), y + z(9), z(72), z(30)),
+                            z(12),
+                            MUTED,
+                            false,
+                        );
+                    }
+                } else if selected {
                     let a = w - z(39);
                     let b = y + z(26);
+                    s.rounded(rect(a - z(8), b - z(13), z(29), z(22)), z(6), WHITE);
                     s.stroke(&[(a + z(12), b - z(8)), (a + z(12), b), (a, b)], z(2), TEAL);
                     s.stroke(
                         &[(a + z(4), b - z(4)), (a, b), (a + z(4), b + z(4))],
                         z(2),
                         TEAL,
                     );
+                } else if literal_hint {
+                    let key = rect(w - z(103), y + z(13), z(80), z(22));
+                    s.rounded(key, z(6), color(0xeff4f5));
+                    s.label("Ctrl + Enter", key, z(12), MUTED, false);
                 }
+            }
+            if previous.is_some() {
+                return Some(s);
             }
             let n = self.search.results.len() as i32;
             if n > self.page as i32 {
@@ -444,10 +739,56 @@ impl Bar {
         s.fill(rect(0, foot, w, h - foot), SOFT);
         s.fill(rect(0, foot, w, 1), HAIRLINE);
         let btn = |x, width| rect(x, foot + z(6), z(width), z(30));
-        if self.translating {
+        if !self.translating && self.managing {
             controls.button(&s, btn(z(8), 74), Action::Back, "返回工具", z(13));
-            controls.button(&s, btn(z(85), 70), Action::Settings, "模型设置", z(13));
-            if w >= z(327) {
+            if w >= z(354) {
+                s.label("点击名称打开插件", btn(z(88), 126), z(12), MUTED, false);
+            }
+            controls.button(&s, btn(w - z(105), 94), Action::Install, "导入插件", z(13));
+        } else if self.translating {
+            let plugin = self.plugin.and_then(|i| self.catalog.entries.get(i));
+            controls.button(
+                &s,
+                btn(z(8), 74),
+                Action::Back,
+                if self.managing {
+                    "返回插件"
+                } else {
+                    "返回工具"
+                },
+                z(13),
+            );
+            if let Some(p) = plugin {
+                let online = matches!(p.kind, Kind::Model(_));
+                let caption = if online {
+                    format!("{}  ·  在线模型", p.name)
+                } else {
+                    if self.valid && matches!(p.kind, Kind::Notes) {
+                        format!("{}  ·  已保存在本机", p.name)
+                    } else {
+                        format!("{}  ·  本机", p.name)
+                    }
+                };
+                s.text(
+                    &caption,
+                    rect(
+                        z(94),
+                        foot + z(6),
+                        w - z(if online { 278 } else { 201 }),
+                        z(30),
+                    ),
+                    z(12),
+                    false,
+                    MUTED,
+                    DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                );
+                if online {
+                    controls.button(&s, btn(w - z(177), 70), Action::Settings, "模型设置", z(13));
+                }
+            } else {
+                controls.button(&s, btn(z(85), 70), Action::Settings, "模型设置", z(13));
+            }
+            if plugin.is_none() && w >= z(327) {
                 controls.button(&s, btn(z(160), 48), Action::Exit, "退出", z(13));
             }
             controls.button(
@@ -455,18 +796,34 @@ impl Bar {
                 btn(w - z(98), 85),
                 Action::Submit,
                 if self.busy {
-                    "翻译中…"
+                    if plugin.is_some() {
+                        "处理中…"
+                    } else {
+                        "翻译中…"
+                    }
                 } else if self.copied {
                     "已复制"
                 } else if self.valid {
-                    "复制译文"
+                    if plugin.is_some() {
+                        "复制结果"
+                    } else {
+                        "复制译文"
+                    }
+                } else if let Some(p) = plugin {
+                    match p.kind {
+                        Kind::Notes => "保存",
+                        Kind::Calculator => "计算",
+                        Kind::Units => "换算",
+                        Kind::Model(_) => "确认运行",
+                        _ => "运行",
+                    }
                 } else {
                     "翻译"
                 },
                 z(13),
             );
         } else {
-            if self.query.is_empty() && w >= z(248) {
+            if self.query.is_empty() && w >= z(304) {
                 let toggle = btn(z(9), 98);
                 controls.add(toggle, Action::Startup);
                 if controls.hover == Action::Startup {
@@ -492,7 +849,7 @@ impl Bar {
                     if on { TEAL } else { MUTED },
                     DT_SINGLELINE | DT_VCENTER,
                 );
-            } else if w >= z(345) {
+            } else if !self.query.is_empty() && w >= z(430) {
                 s.text(
                     "上下键选择    回车确认",
                     btn(pad, 170),
@@ -502,7 +859,15 @@ impl Bar {
                     DT_SINGLELINE | DT_VCENTER,
                 );
             }
-            controls.button(&s, btn(w - z(137), 72), Action::Settings, "模型设置", z(13));
+            if w >= z(355) && !self.search.results.contains(&Action::Manage) {
+                controls.button(&s, btn(w - z(241), 48), Action::Manage, "插件", z(13));
+            }
+            if w >= z(200) && !self.search.results.contains(&Action::Wake) {
+                controls.button(&s, btn(w - z(189), 48), Action::Wake, "唤醒", z(13));
+            }
+            if !self.search.results.contains(&Action::Settings) {
+                controls.button(&s, btn(w - z(137), 72), Action::Settings, "模型设置", z(13));
+            }
             s.fill(rect(w - z(61), foot + z(14), 1, z(14)), color(0xd5dfe2));
             controls.button(&s, btn(w - z(57), 48), Action::Exit, "退出", z(13));
         }
@@ -549,6 +914,11 @@ impl Bar {
     }
 }
 
+impl Bar {
+    pub(super) fn previous(&self) -> HWND {
+        self.previous
+    }
+}
 impl App {
     pub unsafe fn open_bar(&mut self) {
         self.hide();
@@ -563,40 +933,70 @@ impl App {
         }
     }
     pub unsafe fn settings(&mut self) {
-        let b = &self.bar;
-        let state = b.visible.then(|| {
-            (
-                b.anchor,
-                b.translating,
-                b.read(),
-                b.return_query.clone(),
-                b.previous,
-            )
+        self.open_settings(Action::Settings);
+    }
+    unsafe fn open_settings(&mut self, action: Action) {
+        let state = self.bar.snapshot().or_else(|| {
+            let card = self.card.as_ref()?;
+            (card.failed && !card.source.is_empty()).then(|| Resume {
+                anchor: Some(card.point),
+                previous: GetForegroundWindow(),
+                work: RECT::default(),
+                top: None,
+                translating: true,
+                text: card.source.clone(),
+                return_query: String::new(),
+                position: tools::Position::default(),
+                plugin: None,
+                managing: false,
+            })
         });
-        let retry_text = self
-            .card
-            .as_ref()
-            .filter(|c| c.failed && !c.source.is_empty())
-            .map(|c| (c.point, c.source.clone()));
-        self.hide();
-        self.translator.take();
-        provider::settings(self.host);
-        if let Some((anchor, active, text, query, previous)) = state {
-            self.bar.open(anchor);
-            self.bar.previous = previous;
-            self.bar.return_query = query;
-            self.bar.mode(active, &text);
-        } else if let Some((point, source)) = retry_text {
-            self.bar.open(Some(point));
-            self.bar.mode(true, &source);
+        if action == Action::Wake {
+            self.wake_settings();
+        } else {
+            self.hide();
+            if let Some(worker) = self.translator.get() {
+                worker.reset(self.low_memory);
+            }
+            provider::settings(self.host);
+        }
+        if !input::exit_pending()
+            && let Some(saved) = state
+        {
+            self.bar.open_with(saved.anchor, Some(saved));
         }
     }
     pub unsafe fn enter_translation(&mut self) {
         self.bar.return_query = self.bar.read();
-        self.bar.mode(true, "");
+        let position = self.bar.search.position(tools::TOOLS);
+        self.bar.mode(true, "", position);
+    }
+    unsafe fn translate_query(&mut self) {
+        let text = self.bar.read();
+        self.bar.return_query = text.clone();
+        let position = self.bar.search.position(tools::TOOLS);
+        self.bar.mode(true, &text, position);
+        self.submit()
     }
     pub unsafe fn bar_action(&mut self, action: Action) {
+        if matches!(
+            action,
+            Action::Tool(_)
+                | Action::Plugin(_)
+                | Action::TranslateText
+                | Action::Settings
+                | Action::Wake
+        ) {
+            // A mouse hit can differ from the keyboard highlight. Restore the
+            // invoked row, including a literal result below an exact match.
+            self.bar.search.select(action, self.bar.page);
+        }
         match action {
+            Action::Manage => self.manage_plugins(),
+            Action::Plugin(index) => self.run_plugin(index),
+            Action::Pin(index) => self.change_plugin(Change::Pin(index)),
+            Action::Remove(index) => self.change_plugin(Change::Remove(index)),
+            Action::Install => self.import_plugin(),
             Action::Tool(index) => {
                 if let Some(tool) = tools::TOOLS.get(index) {
                     match tool.command {
@@ -605,22 +1005,21 @@ impl App {
                     }
                 }
             }
-            Action::TranslateText => {
-                let text = self.bar.read();
-                self.bar.return_query = text.clone();
-                self.bar.mode(true, &text);
-                self.submit()
-            }
+            Action::TranslateText => self.translate_query(),
             Action::Submit => self.submit(),
+            Action::Back if !self.bar.translating && self.bar.managing => {
+                self.bar.managing = false;
+                self.bar.mode(false, "", tools::Position::default());
+            }
             Action::Back => {
-                GEN.fetch_add(1, Ordering::AcqRel);
-                KillTimer(self.host, 2);
+                self.cancel_current();
+                let position = self.bar.search.position(tools::TOOLS);
                 let query = std::mem::take(&mut self.bar.return_query);
-                self.bar.mode(false, &query);
+                self.bar.mode(false, &query, position);
                 SendMessageW(self.bar.edit, EM_SETSEL, 0, -1);
             }
             Action::Dismiss => self.dismiss_bar(),
-            Action::Settings => self.settings(),
+            Action::Settings | Action::Wake => self.open_settings(action),
             Action::Startup => match startup::toggle() {
                 Ok(on) => {
                     self.bar.startup = on;
@@ -641,8 +1040,7 @@ impl App {
         if text == self.bar.query {
             return;
         }
-        GEN.fetch_add(1, Ordering::AcqRel);
-        KillTimer(self.host, 2);
+        self.cancel_current();
         if self.bar.update_query(text) {
             self.bar.paint();
         }
@@ -657,17 +1055,18 @@ impl App {
                 }
             }
             _ if repeated => (),
-            VK_ESCAPE if self.bar.translating => self.bar_action(Action::Back),
+            VK_ESCAPE if self.bar.translating || self.bar.managing => self.bar_action(Action::Back),
             VK_ESCAPE => self.dismiss_bar(),
             VK_RETURN if self.bar.translating => self.submit(),
-            VK_RETURN if GetKeyState(VK_CONTROL as i32) < 0 && !self.bar.read().is_empty() => {
-                self.bar_action(Action::TranslateText)
+            VK_RETURN if GetKeyState(VK_CONTROL as i32) < 0 && !self.bar.query.is_empty() => {
+                self.translate_query()
             }
             VK_RETURN => self.bar_action(self.bar.search.current()),
             _ => (),
         }
     }
     pub unsafe fn submit(&mut self) {
+        self.sync_query();
         let b = &mut self.bar;
         if !b.visible || b.busy {
             return;
@@ -681,6 +1080,10 @@ impl App {
             return;
         }
         let src = b.read();
+        if b.plugin.is_some() {
+            self.submit_plugin(src);
+            return;
+        }
         if src.is_empty() {
             SetFocus(b.edit);
             return;
@@ -688,12 +1091,12 @@ impl App {
         b.reset();
         b.busy = true;
         b.paint();
-        let id = GEN.fetch_add(1, Ordering::AcqRel) + 1;
+        self.cancel_current();
+        let id = GEN.load(Ordering::Acquire);
         self.queue(Job {
             id,
             input: worker::Source::Text(src),
         });
-        SetTimer(self.host, 2, 35000, None);
     }
 }
 
@@ -704,23 +1107,7 @@ fn paste_lines() {
 
 #[test]
 fn dynamic_rows_and_scroll() {
-    use tools::{Icon, TOOLS, Tool};
-    let mut demo: Vec<Tool> = TOOLS.iter().map(|t| Tool { ..*t }).collect();
-    for (name, description, mark, tint) in [
-        ("文字识别", "提取图片中的文字", "文", 0x985633),
-        ("颜色拾取", "读取屏幕颜色", "色", 0xa44971),
-        ("计算器", "计算表达式", "算", 0x426295),
-        ("笔记", "快速记录想法", "记", 0x347360),
-        ("单位换算", "常用单位换算", "换", 0x914e3c),
-    ] {
-        demo.push(Tool {
-            name,
-            description,
-            aliases: &[],
-            icon: Icon::Letter(mark, color(tint)),
-            command: tools::Command::Translate,
-        });
-    }
+    use tools::TOOLS;
     for dpi in [96, 120, 144, 168, 192, 216, 240, 264, 288] {
         let z = |v: i32| (v * dpi + 48) / 96;
         let mut bar = Bar {
@@ -748,8 +1135,11 @@ fn dynamic_rows_and_scroll() {
             )
             .unwrap();
         }
-        bar.search.update(&demo, "");
-        let s = bar.draw(&demo).unwrap();
+        for p in &mut bar.catalog.entries {
+            p.pinned = true;
+        }
+        bar.catalog.search(&mut bar.search, "", false);
+        let s = bar.draw(TOOLS).unwrap();
         assert_eq!(
             bar.controls.hit(POINT {
                 x: z(36),
@@ -757,22 +1147,33 @@ fn dynamic_rows_and_scroll() {
             }),
             Action::Startup
         );
+        for (right, action) in [
+            (215, Action::Manage),
+            (165, Action::Wake),
+            (100, Action::Settings),
+            (32, Action::Exit),
+        ] {
+            assert_eq!(
+                bar.controls.hit(POINT {
+                    x: s.w - z(right),
+                    y: s.h - z(21)
+                }),
+                action
+            );
+        }
         for row in 0..6 {
             assert_eq!(
                 bar.controls.hit(POINT {
                     x: z(74),
                     y: z(92 + row * 50)
                 }),
-                Action::Tool(row as usize)
+                if row < 2 {
+                    Action::Tool(row as usize)
+                } else {
+                    Action::Plugin(row as usize - 2)
+                }
             );
         }
-        assert_eq!(
-            bar.controls.hit(POINT {
-                x: s.w - z(32),
-                y: s.h - z(21)
-            }),
-            Action::Exit
-        );
         if dpi == 144 {
             s.text(
                 "搜索工具，或输入文字翻译",
@@ -791,16 +1192,27 @@ fn dynamic_rows_and_scroll() {
             .unwrap();
         }
         bar.step(-1);
-        bar.draw(&demo).unwrap();
+        bar.draw(TOOLS).unwrap();
         assert_eq!(
             bar.controls.hit(POINT {
                 x: z(90),
                 y: z(342)
             }),
-            Action::Tool(6)
+            Action::Plugin(4)
         );
-        bar.search.update(&demo, "some text to translate");
-        bar.draw(&demo).unwrap();
+        // A click on a different visible row must become the return target.
+        let hit = bar.controls.hit(POINT {
+            x: z(90),
+            y: z(242),
+        });
+        assert!(bar.search.select(hit, bar.page));
+        let saved = bar.search.position(TOOLS);
+        bar.catalog.search(&mut bar.search, "", false);
+        bar.search.restore(TOOLS, saved, bar.page);
+        assert_eq!((bar.search.current(), bar.search.first), (hit, 1));
+        bar.catalog
+            .search(&mut bar.search, "some text to translate", false);
+        bar.draw(TOOLS).unwrap();
         assert_eq!(
             bar.controls.hit(POINT { x: z(90), y: z(92) }),
             Action::TranslateText
@@ -812,6 +1224,158 @@ fn dynamic_rows_and_scroll() {
             }),
             Action::None
         );
+    }
+}
+
+#[test]
+fn back_restores_literal_even_after_editing_and_reopening_settings() {
+    let mut b = Bar {
+        page: 2,
+        ..Default::default()
+    };
+    assert!(b.update_query("翻译".into()));
+    b.step(-1);
+    assert_eq!(b.search.current(), Action::TranslateText);
+    assert_eq!(b.search.first, 1);
+    b.return_query = b.query.clone();
+    b.prepare_mode(true, "翻译", b.search.position(tools::TOOLS));
+    b.update_query("a new sentence".into());
+    // Modal restoration rebuilds the search behind the current translation.
+    let saved = b.search.position(tools::TOOLS);
+    b.search = tools::Search::default();
+    b.prepare_mode(true, "a new sentence", saved);
+    assert_eq!(b.query, "a new sentence");
+    let original = std::mem::take(&mut b.return_query);
+    b.prepare_mode(false, &original, b.search.position(tools::TOOLS));
+    assert_eq!(b.query, "翻译");
+    assert_eq!(
+        (b.search.current(), b.search.first),
+        (Action::TranslateText, 1)
+    );
+    assert!(b.update_query("截图".into()));
+    assert_eq!((b.search.current(), b.search.first), (Action::Tool(1), 0));
+}
+
+#[test]
+fn find_settings_without_changing_the_empty_launcher_or_submitting_text() {
+    let mut bar = Bar {
+        page: 6,
+        width: 516,
+        dpi: 96,
+        ..Default::default()
+    };
+    bar.update_query("设置".into());
+    assert_eq!(
+        bar.search.results,
+        [Action::Wake, Action::Settings, Action::TranslateText]
+    );
+    bar.step(1);
+    let saved = bar.search.position(tools::TOOLS);
+    bar.prepare_mode(false, "设置", saved);
+    assert_eq!(bar.search.current(), Action::Settings);
+    let frame = bar.draw(tools::TOOLS).unwrap();
+    assert_eq!(bar.controls.hit(POINT { x: 90, y: 90 }), Action::Wake);
+    assert_eq!(bar.controls.hit(POINT { x: 90, y: 140 }), Action::Settings);
+    frame.text(
+        "设置",
+        rect(60, 16, 300, 27),
+        17,
+        false,
+        DARK,
+        DT_SINGLELINE | DT_VCENTER,
+    );
+    save_png(
+        "target/find-settings.png".as_ref(),
+        frame.w,
+        frame.h,
+        frame.pixels(rect(0, 0, frame.w, frame.h)).unwrap(),
+    )
+    .unwrap();
+    for (text, first) in [
+        ("快捷键", Action::Wake),
+        ("Model", Action::Settings),
+        ("怎么设置模型", Action::TranslateText),
+        ("", Action::Tool(0)),
+    ] {
+        bar.update_query(text.into());
+        assert_eq!(bar.search.current(), first);
+    }
+    assert_eq!(bar.search.results.len(), tools::TOOLS.len());
+}
+
+#[test]
+fn changing_an_alias_updates_the_visible_hint_and_hit_zones() {
+    let mut b = Bar {
+        page: 6,
+        width: 440,
+        dpi: 96,
+        ..Default::default()
+    };
+    assert!(b.update_query("截图".into()));
+    assert!(b.update_query("截图翻译".into()));
+    assert!(!b.update_query("截屏翻译".into()));
+    let s = b.draw(tools::TOOLS).unwrap();
+    s.text(
+        &b.query,
+        rect(60, 16, 300, 27),
+        17,
+        false,
+        DARK,
+        DT_SINGLELINE | DT_VCENTER,
+    );
+    save_png(
+        "target/launcher-capture.png".as_ref(),
+        s.w,
+        s.h,
+        s.pixels(rect(0, 0, s.w, s.h)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(b.controls.hit(POINT { x: 360, y: 92 }), Action::Tool(1));
+    assert_eq!(
+        b.controls.hit(POINT { x: 360, y: 142 }),
+        Action::TranslateText
+    );
+    assert_eq!(
+        b.controls.hit(POINT {
+            x: 275,
+            y: s.h - 21
+        }),
+        Action::Wake
+    );
+    assert!(b.update_query("截屏".into()));
+}
+
+#[test]
+fn moving_highlight_matches_a_full_frame() {
+    for dpi in [96, 120, 144, 192, 288] {
+        let z = |v: i32| (v * dpi + 48) / 96;
+        let mut bar = Bar {
+            dpi,
+            width: z(440),
+            page: 3,
+            ..Default::default()
+        };
+        bar.update_query("翻译".into());
+        let frame = bar.draw(tools::TOOLS).unwrap();
+        let area = rect(0, 0, frame.w, frame.h);
+        FRAME.set(Some(frame));
+        for delta in [1, 1, -1] {
+            assert!(bar.step(delta));
+            let updated = bar.draw(tools::TOOLS).unwrap();
+            assert_eq!(
+                bar.controls.hit(POINT {
+                    x: z(75),
+                    y: z(92 + 50 * bar.search.selected as i32)
+                }),
+                bar.search.current()
+            );
+            let full = bar.draw(tools::TOOLS).unwrap();
+            let a = updated.pixels(area).unwrap();
+            let b = full.pixels(area).unwrap();
+            assert!(a == b, "partial redraw differs at {dpi} DPI");
+            FRAME.set(Some(updated));
+        }
+        FRAME.set(None);
     }
 }
 

@@ -1,11 +1,11 @@
-use crate::engine;
+use crate::{engine, translation::process::JsonProcess};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs,
-    io::{BufRead, BufReader, Write},
+    io::ErrorKind,
     path::Path,
-    process::{Command, Stdio},
+    process::Command,
     time::{Duration, Instant},
 };
 pub struct Provider {
@@ -165,9 +165,24 @@ impl ModelCatalog {
 pub fn models(base: &Path, provider: &str) -> Vec<String> {
     ModelCatalog::load(base).models(provider)
 }
-fn response(line: &str) -> Result<String, String> {
+fn plugin_text(text: &str, max: usize) -> bool {
+    !text.trim().is_empty()
+        && text.chars().count() <= max
+        && text.chars().all(|c| {
+            matches!(c, '\t' | '\n' | '\r')
+                || (!c.is_control()
+                    && !matches!(c, '\u{61c}' | '\u{200b}' | '\u{200e}' | '\u{200f}'
+                        | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}'))
+        })
+}
+
+fn response(line: &str, plugin: bool) -> Result<String, String> {
+    const BAD_OUTPUT: &str = "模型结果过长或含不可显示的字符，请缩短输入后重试。";
     let v: Value = serde_json::from_str(line).map_err(|_| KERNEL_ERROR)?;
     if let Some(text) = v["result"].as_str().filter(|t| !t.trim().is_empty()) {
+        if plugin && !plugin_text(text, 16384) {
+            return Err(BAD_OUTPUT.into());
+        }
         return Ok(text.to_owned());
     }
     Err(match v["error"].as_str() {
@@ -175,6 +190,8 @@ fn response(line: &str) -> Result<String, String> {
         Some("402" | "429") => "服务额度不足或请求频繁，请检查余额或稍后再试。",
         Some("model" | "404" | "400") => "该模型不可用，请点「模型设置」切换。",
         Some("timeout") => "请求超时，请重试。",
+        Some("length" | "output") if plugin => BAD_OUTPUT,
+        _ if plugin => "插件请求失败，请检查网络、模型和服务状态。",
         Some("length") => "译文过长，请分段翻译。",
         _ => "翻译失败，请检查网络、模型和服务状态。",
     }
@@ -189,6 +206,9 @@ pub fn translate(
     layout: bool,
     stale: impl Fn() -> bool,
 ) -> Result<String, String> {
+    if stale() {
+        return Err("已取消".into());
+    }
     let folder = base.join("kernel");
     let mut request = json!({"provider":choice.provider,"model":choice.model,"key":secret,"text":text,
         "target":if engine::direction(text)=="zh-en"{"English"}else{"Chinese"}});
@@ -196,6 +216,40 @@ pub fn translate(
         request["task"] = json!("layout");
     }
     invoke(&folder, request, Vec::new(), stale)
+}
+
+/// The host must bind confirmation, model selection and credentials to the
+/// same action. Plugins provide only an instruction and the submitted text.
+pub fn plugin(
+    base: &Path,
+    choice: &Choice,
+    secret: String,
+    instruction: &str,
+    text: &str,
+    stale: impl Fn() -> bool,
+) -> Result<String, String> {
+    if stale() {
+        return Err("已取消".into());
+    }
+    if !plugin_text(instruction, 2048) || !plugin_text(text, 4096) {
+        return Err(
+            "请检查插件指令和输入文字。指令限 2048 字，输入限 4096 字，请移除控制字符。".into(),
+        );
+    }
+    if choice.offline()
+        || !PROVIDERS.iter().any(|p| p.id == choice.provider)
+        || !models(base, &choice.provider).contains(&choice.model)
+    {
+        return Err("请在「模型设置」选择可用的在线模型。".into());
+    }
+    if secret.is_empty() || secret.len() > 4096 || !secret.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(KEY_ERROR.into());
+    }
+    let request = json!({
+        "task": "plugin", "provider": choice.provider, "model": choice.model,
+        "key": secret, "instruction": instruction, "text": text,
+    });
+    invoke(&base.join("kernel"), request, Vec::new(), stale)
 }
 
 // Called only for a per-capture confirmation bound to a specific provider and model.
@@ -206,13 +260,15 @@ pub(crate) fn vision(
     key: fn(&str) -> Option<String>,
     stale: impl Fn() -> bool,
 ) -> Result<(String, String), String> {
+    if stale() {
+        return Err("已取消".into());
+    }
     if choice.ocr != OcrMode::Vision || !choice.supports_image(base) {
         return Err("该模型不支持图片，请更换模型或使用本机识别。".into());
     }
     if stale() {
         return Err("已取消".into());
     }
-    let secret = key(&choice.provider).ok_or(KEY_ERROR)?;
     let image = crop.gray()?;
     let mut bytes = Vec::new();
     {
@@ -228,6 +284,10 @@ pub(crate) fn vision(
     if bytes.len() > 8 * 1024 * 1024 {
         return Err(crate::ocr::TOO_LARGE.into());
     }
+    if stale() {
+        return Err("已取消".into());
+    }
+    let secret = key(&choice.provider).ok_or(KEY_ERROR)?;
     let request = json!({"task":"vision","imageBytes":bytes.len(),"provider":choice.provider,"model":choice.model,"key":secret});
     let answer = invoke(&base.join("kernel"), request, bytes, stale)?;
     parse_vision(&answer)
@@ -257,48 +317,31 @@ fn invoke(
     stale: impl Fn() -> bool,
 ) -> Result<String, String> {
     let mut command = Command::new(folder.join(format!("node{}", std::env::consts::EXE_SUFFIX)));
-    let mut process = crate::quiet(&mut command)
+    command
         .arg("--no-addons")
         .arg(folder.join("pi.cjs"))
         .current_dir(folder)
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH")
-        .env_remove("NODE_TLS_REJECT_UNAUTHORIZED")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| KERNEL_ERROR)?;
+        .env_remove("NODE_TLS_REJECT_UNAUTHORIZED");
     if stale() {
-        let _ = process.kill();
-        let _ = process.wait();
         return Err("已取消".into());
     }
-    let mut input = process.stdin.take().unwrap();
-    let output = process.stdout.take().unwrap();
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let mut line = String::new();
-        if writeln!(input, "{request}").is_ok() && input.write_all(&bytes).is_ok() {
-            drop(bytes);
-            let _ = BufReader::new(output).read_line(&mut line);
-        }
-        let _ = tx.send(line);
-    });
-    let t = Instant::now();
-    let result = loop {
-        if stale() || t.elapsed() > Duration::from_secs(31) {
-            break Err("翻译已取消或超时。".into());
-        }
-        match rx.recv_timeout(Duration::from_millis(50)) {
-            Ok(s) => break response(&s),
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break Err(KERNEL_ERROR.into()),
-            Err(_) => (),
-        }
-    };
-    let _ = process.kill();
-    let _ = process.wait();
-    result
+    let plugin = request["task"] == "plugin";
+    let header = serde_json::to_vec(&request).map_err(|_| KERNEL_ERROR)?;
+    drop(request);
+    // Pi itself allows 28 seconds for the provider. Account for startup and pipe I/O.
+    let deadline = Instant::now() + Duration::from_secs(31);
+    let mut pi = JsonProcess::start(&mut command).map_err(|_| KERNEL_ERROR)?;
+    let answer = pi
+        .exchange(header, bytes, deadline, &stale)
+        .map_err(|e| match e.kind() {
+            ErrorKind::TimedOut if plugin => "插件请求超时，请重试。",
+            ErrorKind::TimedOut => "翻译请求超时，请重试。",
+            ErrorKind::Interrupted => "已取消",
+            _ => KERNEL_ERROR,
+        })?;
+    response(&answer, plugin)
 }
 
 #[cfg(test)]
@@ -344,6 +387,105 @@ mod tests {
         fs::remove_dir(dir).unwrap();
     }
     #[test]
+    fn superseded_request_never_starts_pi() {
+        let choice = Choice {
+            provider: "deepseek".into(),
+            model: "test".into(),
+            ocr: OcrMode::Vision,
+        };
+        let missing = Path::new("nonexistent-mock-kernel");
+        assert_eq!(
+            translate(missing, &choice, "dummy".into(), "sample", false, || true),
+            Err("已取消".into())
+        );
+        assert_eq!(
+            vision(
+                missing,
+                &choice,
+                &crate::ocr::Crop {
+                    width: 1,
+                    height: 1,
+                    pixels: vec![0; 4]
+                },
+                |_| panic!("unexpected credential access"),
+                || true,
+            ),
+            Err("已取消".into())
+        );
+        assert_eq!(
+            invoke(missing, json!({}), Vec::new(), || true),
+            Err("已取消".into())
+        );
+    }
+
+    #[test]
+    fn plugin_validates_input_before_starting_pi() {
+        let dir = std::env::current_exe()
+            .unwrap()
+            .with_file_name(format!("snapling-plugin-check-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let kernel = dir.join("kernel");
+        fs::create_dir(&kernel).unwrap();
+        let catalog = kernel.join("models.json");
+        fs::write(&catalog, br#"{"deepseek":["demo"],"unknown":["demo"]}"#).unwrap();
+        let run =
+            |provider: &str, model: &str, key: &str, instruction: &str, text: &str, cancel| {
+                let choice = Choice {
+                    provider: provider.into(),
+                    model: model.into(),
+                    ocr: OcrMode::Vision,
+                };
+                plugin(&dir, &choice, key.into(), instruction, text, || cancel).unwrap_err()
+            };
+        let cancelled = run("deepseek", "demo", "dummy", "重写", "文本", true);
+        assert_eq!(cancelled, "已取消");
+        for (provider, model) in [
+            ("unknown", "demo"),
+            ("deepseek", "missing"),
+            ("offline", "demo"),
+        ] {
+            assert!(run(provider, model, "dummy", "重写", "文本", false).contains("在线模型"));
+        }
+        for (instruction, text) in [
+            (" ", "内容"),
+            ("重写", ""),
+            ("重写\0", "内容"),
+            ("重写", "内容\u{202e}"),
+            (&"啊".repeat(2049), "内容"),
+            ("重写", &"字".repeat(4097)),
+        ] {
+            assert!(run("deepseek", "demo", "dummy", instruction, text, false).contains("指令"));
+        }
+        assert_eq!(
+            run("deepseek", "demo", "x\n", "重写", "内容", false),
+            KEY_ERROR
+        );
+        assert!(plugin_text("a\tb\r\nc", 6));
+        assert!(plugin_text(&"🌍".repeat(4096), 4096));
+        fs::remove_file(catalog).unwrap();
+        fs::remove_dir(kernel).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn plugin_rejects_unsafe_output_and_redacts_errors() {
+        for text in [
+            "abc\0def".to_owned(),
+            "x\u{2069}".to_owned(),
+            "x".repeat(16385),
+        ] {
+            let line = json!({"result":text}).to_string();
+            assert!(response(&line, true).is_err());
+        }
+        assert_eq!(
+            response(r#"{"result":"第一行\n第二行"}"#, true).unwrap(),
+            "第一行\n第二行"
+        );
+        let err = response(r#"{"error":"private","detail":"secret"}"#, true).unwrap_err();
+        assert!(!err.contains("private") && !err.contains("secret"));
+    }
+
+    #[test]
     fn existing_config_and_errors() {
         let old = Choice::parse(br#"{"provider":"offline","model":"OPUS-MT"}"#).unwrap();
         assert!(old.offline());
@@ -368,9 +510,9 @@ mod tests {
             ("File".into(), "文件".into())
         );
         assert!(Choice::parse(br#"{"provider":"other","model":"fake"}"#).is_none());
-        assert_eq!(response(r#"{"result":"译文"}"#).unwrap(), "译文");
+        assert_eq!(response(r#"{"result":"译文"}"#, false).unwrap(), "译文");
         assert!(
-            !response(r#"{"error":"401","detail":"private"}"#)
+            !response(r#"{"error":"401","detail":"private"}"#, false)
                 .unwrap_err()
                 .contains("private")
         );

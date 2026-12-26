@@ -10,15 +10,38 @@ pub use snapling::ocr::Crop;
 use snapling::ocr::{
     self, Bounds, FAILED, GrayImage, Layout, Line, Recognizer, TOO_LARGE, enlarge,
 };
-pub struct WindowsOcr;
+struct WindowsOcr<'a>(&'a dyn Fn() -> bool);
+
+#[cfg(test)]
 pub fn recognize(crop: &Crop, mode: snapling::provider::OcrMode) -> Result<Layout, &'static str> {
+    recognize_with(crop, mode, || false)
+}
+pub fn recognize_with(
+    crop: &Crop,
+    mode: snapling::provider::OcrMode,
+    stale: impl Fn() -> bool,
+) -> Result<Layout, &'static str> {
     use snapling::{provider::OcrMode, tesseract::Tesseract};
+    if stale() {
+        return Err(FAILED);
+    }
     let image = crop.gray()?;
+    if stale() {
+        return Err(FAILED);
+    }
+    let system = WindowsOcr(&stale);
+    let fallback = || {
+        if stale() {
+            None
+        } else {
+            Tesseract::find().map(|local| local.cancellable(&stale))
+        }
+    };
     match mode {
-        OcrMode::Auto => ocr::recognize_layout(&image, &WindowsOcr, Tesseract::find),
-        OcrMode::System => ocr::recognize_layout(&image, &WindowsOcr, || None::<Tesseract>),
+        OcrMode::Auto => ocr::recognize_layout(&image, &system, fallback),
+        OcrMode::System => ocr::recognize_layout(&image, &system, || None::<Tesseract>),
         OcrMode::Tesseract => {
-            let local = Tesseract::find().ok_or("未找到 Tesseract，请在模型设置中切换为自动。")?;
+            let local = fallback().ok_or("未找到 Tesseract，请在模型设置中切换为自动。")?;
             ocr::recognize_layout(&image, &local, || None::<Tesseract>)
         }
         OcrMode::Vision => Err("请先确认本次截图发送。"),
@@ -56,7 +79,7 @@ fn engine() -> Option<OcrEngine> {
     None
 }
 
-impl Recognizer for WindowsOcr {
+impl Recognizer for WindowsOcr<'_> {
     fn read(&self, image: &GrayImage) -> Result<String, &'static str> {
         self.layout(image).map(|layout| layout.text)
     }
@@ -69,15 +92,17 @@ impl Recognizer for WindowsOcr {
             return Err(TOO_LARGE);
         }
         let engine = engine().ok_or(UNAVAILABLE)?;
-        let (text, height_hint) = read_lines(&engine, width, height, gray, 1)?;
+        let (text, height_hint) = read_lines(&engine, width, height, gray, 1, self.0)?;
         // Upscaling larger text can turn radicals into separate characters.
         let tiny = height_hint < 16.0 && !text.text.is_ascii();
         if (text.text.is_empty() || tiny)
+            && !self.0()
             && width * height <= 1_500_000
             && width.max(height) as u32 <= max / 2
         {
             let enlarged = enlarge(gray, width as usize, height as usize);
-            if let Ok((second, _)) = read_lines(&engine, width * 2, height * 2, &enlarged, 2)
+            if let Ok((second, _)) =
+                read_lines(&engine, width * 2, height * 2, &enlarged, 2, self.0)
                 && !second.text.is_empty()
             {
                 return Ok(second);
@@ -92,6 +117,7 @@ fn read_lines(
     height: i32,
     pixels: &[u8],
     scale: i32,
+    stale: &dyn Fn() -> bool,
 ) -> Result<(Layout, f32), &'static str> {
     let writer = DataWriter::new().map_err(|_| FAILED)?;
     writer.WriteBytes(pixels).map_err(|_| FAILED)?;
@@ -100,10 +126,24 @@ fn read_lines(
         SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Gray8, width, height)
             .map_err(|_| FAILED)?;
     drop(buffer);
-    let result = engine
-        .RecognizeAsync(&bitmap)
-        .and_then(|operation| operation.join())
-        .map_err(|_| FAILED)?;
+    if stale() {
+        return Err(FAILED);
+    }
+    let operation = engine.RecognizeAsync(&bitmap).map_err(|_| FAILED)?;
+    // Only poll during an active WinRT call. The host also invalidates the
+    // request on timeout, so a late engine result cannot start a model call.
+    let started = std::time::Instant::now();
+    while operation.Status().map_err(|_| FAILED)?.0 == 0 {
+        if stale() || started.elapsed().as_secs() >= 12 {
+            let _ = operation.Cancel();
+            return Err("系统文字识别超时，请缩小范围后重试。");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(12));
+    }
+    let result = operation.GetResults().map_err(|_| FAILED)?;
+    if stale() {
+        return Err(FAILED);
+    }
     let lines = result.Lines().map_err(|_| FAILED)?;
     let mut parts = Layout::default();
     let mut height_hint = 0.0f32;
@@ -113,6 +153,9 @@ fn read_lines(
         .and_then(|angle| angle.Value().ok())
         .is_some_and(|v| v.abs() > 3.);
     for i in 0..lines.Size().map_err(|_| FAILED)? {
+        if stale() {
+            return Err(FAILED);
+        }
         let line = lines.GetAt(i).map_err(|_| FAILED)?;
         let words = line.Words().map_err(|_| FAILED)?;
         let mut row = Line::default();

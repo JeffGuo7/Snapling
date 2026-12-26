@@ -18,4 +18,11 @@ Desktop.ini
 /kernel/node_modules/
 /assets/node_modules/
 /portable/provider.json
+/portable/plugins.json
+/portable/plugins.lock
+/portable/plugins.*.tmp
+/portable/note.txt
+/portable/.note-*.tmp
+/portable/shortcuts.json
+/portable/shortcuts.json.tmp
 .DS_Store

@@ -9,6 +9,7 @@ pub struct Preview {
     pub translated: Option<Vec<u8>>,
     pub compare: bool,
     origin: POINT,
+    toolbar: std::cell::Cell<Option<(i32, i32)>>,
 }
 
 impl Preview {
@@ -18,6 +19,7 @@ impl Preview {
             translated: None,
             compare: false,
             origin,
+            toolbar: Default::default(),
         }
     }
 
@@ -57,7 +59,24 @@ impl Preview {
             self.translated.as_ref().unwrap_or(&self.crop.pixels)
         };
         blit(&s, &self.crop, pixels, rect(dx, pad, iw, ih))?;
-        s.fill(rect(0, bar, width, foot), WHITE);
+        self.toolbar.set(Some((bar, dpi)));
+        self.draw_controls(&s, controls, copied, source_copied)?;
+        Some((s, p))
+    }
+
+    // Hover and copy feedback affect only the toolbar, not the scaled image.
+    pub fn draw_controls(
+        &self,
+        s: &Surface,
+        controls: &mut Controls,
+        copied: bool,
+        source_copied: bool,
+    ) -> Option<RECT> {
+        let (bar, dpi) = self.toolbar.get()?;
+        let z = |v: i32| (v * dpi + 48) / 96;
+        let width = s.w;
+        let footer = rect(0, bar, width, s.h - bar);
+        s.fill(footer, WHITE);
         s.fill(rect(0, bar, width, 1), HAIRLINE);
         controls.clear();
         let btn = |x, n| rect(x, bar + z(9), z(n), z(32));
@@ -65,7 +84,7 @@ impl Preview {
             let compare = btn(z(10), 68);
             s.rounded(compare, z(7), MINT);
             controls.button(
-                &s,
+                s,
                 compare,
                 Action::Compare,
                 if self.compare {
@@ -76,7 +95,7 @@ impl Preview {
                 z(13),
             );
             controls.button(
-                &s,
+                s,
                 btn(z(84), 76),
                 Action::CopySource,
                 if source_copied {
@@ -99,7 +118,7 @@ impl Preview {
             );
             controls.add(text_btn, Action::Copy);
             controls.button(
-                &s,
+                s,
                 btn(width - z(194), 60),
                 Action::SaveImage,
                 "存译图",
@@ -118,7 +137,7 @@ impl Preview {
             s.label("复制译图", copy, z(13), WHITE, true);
             controls.add(copy, Action::CopyImage);
         } else {
-            tools::TRANSLATE_ICON.paint(&s, z(16), bar + z(14), z(22));
+            tools::TRANSLATE_ICON.paint(s, z(16), bar + z(14), z(22));
             s.text(
                 "正在识别并翻译选区文字…",
                 btn(z(48), 320),
@@ -129,7 +148,7 @@ impl Preview {
             );
         }
         s.close_button(controls, btn(width - z(40), 30));
-        Some((s, p))
+        Some(footer)
     }
 }
 fn blit(s: &Surface, crop: &Crop, bytes: &[u8], r: RECT) -> Option<()> {
@@ -319,24 +338,48 @@ struct Label<'a> {
     fg: u32,
     flags: u32,
 }
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Fallback {
+    Position,
+    Alignment,
+    Space,
+    Drawing,
+    Cancelled,
+}
+impl Fallback {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Position => "文字区域不可靠，已显示文字译文",
+            Self::Alignment => "原文与译文未逐行对应，已显示文字",
+            Self::Space => "原位置放不下译文，已显示文字",
+            Self::Drawing => "无法生成译图，已显示文字",
+            Self::Cancelled => "已取消截图翻译",
+        }
+    }
+}
 pub fn compose(
     crop: &Crop,
     boxes: &[Bounds],
     source: &str,
     translation: &str,
     stale: impl Fn() -> bool,
-) -> Option<Vec<u8>> {
+) -> Result<Vec<u8>, Fallback> {
     let (w, h) = (crop.width, crop.height);
-    Crop::check(w, h).ok()?;
+    if stale() {
+        return Err(Fallback::Cancelled);
+    }
+    Crop::check(w, h).map_err(|_| Fallback::Position)?;
+    if boxes.is_empty() {
+        return Err(Fallback::Position);
+    }
     if crop.pixels.len() != (w * h * 4) as usize
-        || boxes.is_empty()
         || boxes.len() > 256
         || boxes.len() != source.lines().count()
         || boxes.len() != translation.lines().count()
         || translation.contains('\0')
         || translation.len() > 65536
     {
-        return None;
+        return Err(Fallback::Alignment);
     }
     for (i, &b) in boxes.iter().enumerate() {
         if b.left < 0
@@ -347,7 +390,7 @@ pub fn compose(
             || b.top >= b.bottom
             || boxes[..i].iter().any(|other| overlap(*other, b))
         {
-            return None;
+            return Err(Fallback::Position);
         }
     }
     let canvas = Canvas {
@@ -355,13 +398,15 @@ pub fn compose(
         w,
         h,
     };
-    let mut data = crop.pixels.clone();
-    let output = data.as_chunks_mut::<4>().0;
-    let s = Surface::new(w, h, None)?;
+
+    let metrics = Surface::new(1, 1, None).ok_or(Fallback::Drawing)?;
     let mut labels = Vec::new();
     for ((&b, src), text) in boxes.iter().zip(source.lines()).zip(translation.lines()) {
-        if stale() || text.trim().is_empty() {
-            return None;
+        if stale() {
+            return Err(Fallback::Cancelled);
+        }
+        if text.trim().is_empty() {
+            return Err(Fallback::Alignment);
         }
         if text == src {
             continue;
@@ -388,13 +433,13 @@ pub fn compose(
         // to shrinking a long translation into an unreadable single line.
         let mut flags = DT_SINGLELINE;
         let fit = loop {
-            let size = s.measure(text, px, bold, width, DT_SINGLELINE);
+            let size = metrics.measure(text, px, bold, width, DT_SINGLELINE);
             if size.right <= width && size.bottom > 0 && size.bottom <= h {
                 break size;
             }
             let smaller = (px * width / size.right.max(1)).min(px - 1);
             if smaller * 4 < px * 3 && width >= px * 3 {
-                let wrapped = s.measure(text, px, bold, width, DT_WORDBREAK);
+                let wrapped = metrics.measure(text, px, bold, width, DT_WORDBREAK);
                 let end = mask.top + wrapped.bottom;
                 if wrapped.right <= width
                     && wrapped.bottom > 0
@@ -415,7 +460,7 @@ pub fn compose(
                 }
             }
             if px <= min {
-                return None;
+                return Err(Fallback::Space);
             }
             px = smaller.max(px * 3 / 4).max(min);
         };
@@ -424,20 +469,37 @@ pub fn compose(
         } else {
             mask.top
         };
-        canvas.erase(output, mask, bg);
-        labels.push(Label {
-            text,
-            area: rect(b.left, y, width, fit.bottom),
-            px,
-            bold,
-            fg,
-            flags,
-        });
+
+        labels.push((
+            mask,
+            bg,
+            Label {
+                text,
+                area: rect(b.left, y, width, fit.bottom),
+                px,
+                bold,
+                fg,
+                flags,
+            },
+        ));
     }
-    blit(&s, crop, &data, rect(0, 0, w, h))?;
-    for label in labels {
+    // Validate every line before copying a potentially 64 MB image.
+    if stale() {
+        return Err(Fallback::Cancelled);
+    }
+    let s = Surface::new(w, h, None).ok_or(Fallback::Drawing)?;
+    let mut data = crop.pixels.clone();
+    let output = data.as_chunks_mut::<4>().0;
+    for (mask, bg, _) in &labels {
         if stale() {
-            return None;
+            return Err(Fallback::Cancelled);
+        }
+        canvas.erase(output, *mask, *bg);
+    }
+    blit(&s, crop, &data, rect(0, 0, w, h)).ok_or(Fallback::Drawing)?;
+    for (_, _, label) in labels {
+        if stale() {
+            return Err(Fallback::Cancelled);
         }
         if s.text(
             label.text,
@@ -448,10 +510,13 @@ pub fn compose(
             label.flags,
         ) == 0
         {
-            return None;
+            return Err(Fallback::Drawing);
         }
     }
-    s.read_pixels(data)
+    if stale() {
+        return Err(Fallback::Cancelled);
+    }
+    s.read_pixels(data).ok_or(Fallback::Drawing)
 }
 
 #[cfg(test)]
@@ -517,7 +582,7 @@ mod tests {
         assert!(output[200 * 4 * 44..].iter().any(|&v| v < 200));
         crop.pixels[200 * 4 * 34..200 * 4 * 35].fill(0);
         let output = compose(&crop, &area, "会议改期", text, || false);
-        if let Some(out) = output {
+        if let Ok(out) = output {
             assert_eq!(out[200 * 4 * 44..], crop.pixels[200 * 4 * 44..])
         }
     }
@@ -546,13 +611,25 @@ mod tests {
         ];
         let source = "Meeting reminder\nThe meeting starts at nine.\nPlease bring your laptop.";
         let result = "会议提醒\n会议九点开始。\n请带上笔记本电脑。";
-        assert!(compose(&crop, &boxes, source, "缺少行", || false).is_none());
-        assert!(compose(&crop, &boxes, source, result, || true).is_none());
+        assert_eq!(
+            compose(&crop, &boxes, source, "缺少行", || false),
+            Err(Fallback::Alignment)
+        );
+        assert_eq!(
+            compose(&crop, &boxes, source, result, || true),
+            Err(Fallback::Cancelled)
+        );
         let mut bad = boxes;
         bad[1].top = -1;
-        assert!(compose(&crop, &bad, source, result, || false).is_none());
+        assert_eq!(
+            compose(&crop, &bad, source, result, || false),
+            Err(Fallback::Position)
+        );
         bad[1] = boxes[0];
-        assert!(compose(&crop, &bad, source, result, || false).is_none());
+        assert_eq!(
+            compose(&crop, &bad, source, result, || false),
+            Err(Fallback::Position)
+        );
         let translated = compose(&crop, &boxes, source, result, || false).unwrap();
         assert_eq!(translated.len(), crop.pixels.len());
         for y in [40, 150, 250] {

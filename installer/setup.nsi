@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.7.0"
+!define VERSION "0.8.0"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://github.com/JeffGuo7/Snapling"
@@ -84,6 +84,15 @@ Section "轻划"
   SetOutPath "$INSTDIR"
   Delete "$INSTDIR\snapling-03.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  ; Keep an existing per-user default. Each import asks for confirmation.
+  ReadRegStr $1 HKCU "Software\Classes\.snapling" ""
+  ${If} $1 == ""
+    WriteRegStr HKCU "Software\Classes\.snapling" "" "Snapling.Plugin"
+  ${EndIf}
+  WriteRegStr HKCU "Software\Classes\Snapling.Plugin" "" "轻划插件"
+  WriteRegStr HKCU "Software\Classes\Snapling.Plugin\DefaultIcon" "" '"$INSTDIR\snapling.exe",0'
+  WriteRegStr HKCU "Software\Classes\Snapling.Plugin\shell\open\command" "" '"$INSTDIR\snapling.exe" --install-plugin "%1"'
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   CreateShortcut "$DESKTOP\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "Alt + Q 打开轻划，划词后按滚轮翻译，Ctrl + Alt + S 截图"
   CreateShortcut "$SMPROGRAMS\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "智能翻译与截图"
   ReadRegStr $1 HKCU "${KEY}" "DisplayVersion"
@@ -113,7 +122,18 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\轻划.lnk"
   !include "..\target\uninstaller-files.nsh"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Snapling"
+  ReadRegStr $1 HKCU "Software\Classes\.snapling" ""
+  ${If} $1 == "Snapling.Plugin"
+    DeleteRegValue HKCU "Software\Classes\.snapling" ""
+    DeleteRegKey /ifempty HKCU "Software\Classes\.snapling"
+  ${EndIf}
+  DeleteRegKey HKCU "Software\Classes\Snapling.Plugin"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ; Keep the user's note and imported plugins on uninstall.
+  Delete "$INSTDIR\plugins.lock"
   Delete "$INSTDIR\provider.json"
+  Delete "$INSTDIR\shortcuts.json"
+  Delete "$INSTDIR\shortcuts.json.tmp"
   !include "..\target\credential-cleanup.nsh"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

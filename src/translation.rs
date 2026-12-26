@@ -1,9 +1,12 @@
 //! Shared translation dispatch. Credentials are resolved only after local validation.
+pub(crate) mod process;
+use self::process::JsonProcess;
 use crate::{engine, provider};
 use std::{
-    io::{self, BufRead, BufReader, Write},
+    io::{self, BufRead, ErrorKind, Write},
     path::Path,
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    process::Command,
+    time::{Duration, Instant},
 };
 pub struct Reply {
     pub id: usize,
@@ -12,8 +15,7 @@ pub struct Reply {
     pub dict: bool,
 }
 
-// Each instance owns exactly one direction. Closing its stdin also ends it
-// if the desktop app exits, even during a translation.
+// Each process holds one direction at a time. The parent terminates it on cancellation.
 pub fn model_process() -> Result<(), Box<dyn std::error::Error>> {
     let exe = std::env::current_exe()?;
     let base = exe.parent().ok_or("目录异常")?;
@@ -36,42 +38,13 @@ pub fn model_process() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
-struct Server {
-    child: Child,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
-}
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-impl Server {
-    fn new() -> io::Result<Self> {
-        let mut child = crate::quiet(&mut Command::new(std::env::current_exe()?))
-            .arg("--model")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        Ok(Self {
-            input: child.stdin.take().unwrap(),
-            output: BufReader::new(child.stdout.take().unwrap()),
-            child,
-        })
-    }
-    fn run(&mut self, s: &str) -> io::Result<Result<String, String>> {
-        writeln!(self.input, "{}", serde_json::to_string(s)?)?;
-        let mut line = String::new();
-        self.output.read_line(&mut line)?;
-        Ok(serde_json::from_str(&line)?)
-    }
-}
+const MODEL_TIMEOUT: Duration = Duration::from_secs(45);
+const MODEL_FAILED: &str = "模型启动失败，请检查 models 文件夹和运行库。";
+const MODEL_TIMED_OUT: &str = "离线翻译超时，请缩短选区后重试。";
 
 #[derive(Default)]
 pub struct Translator {
-    server: Option<Server>,
+    server: Option<JsonProcess>,
 }
 impl Translator {
     pub fn loaded(&self) -> bool {
@@ -80,6 +53,38 @@ impl Translator {
     pub fn release(&mut self) {
         self.server = None;
     }
+    fn offline_line(
+        &mut self,
+        line: &str,
+        deadline: Instant,
+        stale: &impl Fn() -> bool,
+    ) -> Result<String, String> {
+        if stale() {
+            return Err("已取消".into());
+        }
+        if Instant::now() >= deadline {
+            return Err(MODEL_TIMED_OUT.into());
+        }
+        // Only return a healthy, synchronized process to the cache.
+        let mut server = match self.server.take() {
+            Some(process) => process,
+            None => std::env::current_exe()
+                .and_then(|exe| JsonProcess::start(Command::new(exe).arg("--model")))
+                .map_err(|_| MODEL_FAILED)?,
+        };
+        let request = serde_json::to_vec(line).map_err(|_| MODEL_FAILED)?;
+        let answer = server
+            .exchange(request, Vec::new(), deadline, stale)
+            .map_err(|e| match e.kind() {
+                ErrorKind::TimedOut => MODEL_TIMED_OUT,
+                ErrorKind::Interrupted => "已取消",
+                _ => MODEL_FAILED,
+            })?;
+        let translation = serde_json::from_str(&answer).map_err(|_| MODEL_FAILED)?;
+        self.server = Some(server);
+        translation
+    }
+
     pub fn confirmed_image(
         &mut self,
         id: usize,
@@ -156,7 +161,10 @@ impl Translator {
         } else if choice.is_none() {
             Err(missing.into())
         } else if let Some(online) = choice.filter(|c| !c.offline()) {
-            self.server = None;
+            self.release();
+            if stale() {
+                return None;
+            }
             key(&online.provider)
                 .ok_or_else(|| provider::KEY_ERROR.to_owned())
                 .and_then(|secret| provider::translate(base, &online, secret, &src, layout, &stale))
@@ -164,35 +172,14 @@ impl Translator {
             dict = true;
             Ok(s)
         } else {
-            if self.server.is_none() {
-                self.server = Server::new().ok()
-            }
-            let mut run = |line: &str| match self.server.as_mut().map(|m| m.run(line)) {
-                Some(Ok(v)) => v,
-                _ => {
-                    self.server = None;
-                    Err("模型启动失败，请检查 models 文件夹和运行库。".into())
-                }
-            };
+            // One budget for the entire selection, including label retries.
+            let deadline = Instant::now() + MODEL_TIMEOUT;
+            let mut run = |line: &str| self.offline_line(line, deadline, &stale);
             if layout {
-                let mut rows = Vec::new();
-                for line in src.lines() {
-                    if stale() {
-                        return None;
-                    }
-                    match screenshot_row(line, &mut run) {
-                        Ok(text) => rows.push(text),
-                        Err(e) => {
-                            return Some(Reply {
-                                id,
-                                src,
-                                result: Err(e),
-                                dict: false,
-                            });
-                        }
-                    }
-                }
-                Ok(rows.join("\n"))
+                src.lines()
+                    .map(|line| screenshot_row(line, &mut run))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(|rows| rows.join("\n"))
             } else {
                 run(&src)
             }

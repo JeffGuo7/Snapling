@@ -1,12 +1,14 @@
 //! Optional local recognizer. Never discover an executable via the working directory.
 use crate::ocr::{Bounds, FAILED, GrayImage, Layout, Line, Recognizer, compact};
+use crate::translation::process::run_to_end;
 use std::{
-    io::{Read, Write},
+    io::ErrorKind,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
     time::{Duration, Instant},
 };
-pub struct Tesseract {
+pub struct Tesseract<F = fn() -> bool> {
+    stale: F,
     executable: PathBuf,
     languages: &'static str,
 }
@@ -33,7 +35,15 @@ impl Tesseract {
         Some(Self {
             executable,
             languages,
+            stale: || false,
         })
+    }
+    pub fn cancellable<F: Fn() -> bool>(self, stale: F) -> Tesseract<F> {
+        Tesseract {
+            executable: self.executable,
+            languages: self.languages,
+            stale,
+        }
     }
 }
 fn language_pair(data: &Path) -> Option<&'static str> {
@@ -47,8 +57,12 @@ fn language_pair(data: &Path) -> Option<&'static str> {
         _ => None,
     }
 }
-impl Tesseract {
+impl<F: Fn() -> bool> Tesseract<F> {
     fn run(&self, image: &GrayImage, positions: bool) -> Result<String, &'static str> {
+        if (self.stale)() {
+            return Err("已取消");
+        }
+        let deadline = Instant::now() + Duration::from_secs(9);
         // PGM requires no encoding library and lets the image stay in an anonymous pipe.
         let mut data = format!("P5\n{} {}\n255\n", image.width, image.height).into_bytes();
         data.extend_from_slice(&image.pixels);
@@ -57,47 +71,18 @@ impl Tesseract {
         if positions {
             command.args(["-c", "tessedit_create_tsv=1"]);
         }
-        let mut child = crate::quiet(&mut command)
+        command
             .env_remove("TESSDATA_PREFIX")
-            .env("OMP_THREAD_LIMIT", "2")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| FAILED)?;
-        let mut input = child.stdin.take().unwrap();
-        let output = child.stdout.take().unwrap();
-        let writer = std::thread::spawn(move || input.write_all(&data));
-        let reader = std::thread::spawn(move || {
-            let mut text = String::new();
-            output
-                .take(1024 * 1024 + 1)
-                .read_to_string(&mut text)
-                .map(|_| text)
-        });
-        let start = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) if status.success() => break,
-                Ok(None) if start.elapsed() < Duration::from_secs(9) => {
-                    std::thread::sleep(Duration::from_millis(25))
-                }
-                _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err("本地文字识别失败，请检查 Tesseract 语言数据或缩小选区。");
-                }
-            }
-        }
-        writer.join().ok().and_then(Result::ok).ok_or(FAILED)?;
-        let text = reader.join().ok().and_then(Result::ok).ok_or(FAILED)?;
-        if text.len() > 1024 * 1024 {
-            return Err(FAILED);
-        }
-        Ok(text)
+            .env("OMP_THREAD_LIMIT", "2");
+        run_to_end(&mut command, data, deadline, &self.stale).map_err(|error| match error.kind() {
+            ErrorKind::Interrupted => "已取消",
+            ErrorKind::TimedOut => "本地文字识别超时，请缩小选区后重试。",
+            ErrorKind::Other => "本地文字识别失败，请检查 Tesseract 语言数据或缩小选区。",
+            _ => FAILED,
+        })
     }
 }
-impl Recognizer for Tesseract {
+impl<F: Fn() -> bool> Recognizer for Tesseract<F> {
     fn layout(&self, image: &GrayImage) -> Result<Layout, &'static str> {
         tsv(&self.run(image, true)?, image.width, image.height)
     }
@@ -149,6 +134,23 @@ fn tsv(data: &str, width: i32, height: i32) -> Result<Layout, &'static str> {
     row.finish(&mut layout);
     Ok(layout)
 }
+#[test]
+fn cancelled_reader_skips_the_executable() {
+    let local: Tesseract = Tesseract {
+        executable: PathBuf::from("nonexistent-mock-tesseract"),
+        languages: "eng",
+        stale: || false,
+    };
+    let local = local.cancellable(|| true);
+    let image = GrayImage {
+        width: 1,
+        height: 1,
+        pixels: vec![0],
+    };
+    assert_eq!(local.read(&image), Err("已取消"));
+    assert!(matches!(local.layout(&image), Err("已取消")));
+}
+
 #[test]
 fn columns_and_lines() {
     let data = "5\t1\t1\t1\t1\t1\t1\t2\t32\t10\t97\tOpen\n5\t1\t1\t1\t1\t2\t38\t2\t28\t9\t96\tfile\n5\t1\t1\t1\t1\t3\t130\t2\t34\t10\t99\tSave\n4\t1\t1\t1\t2\t0\t2\t33\t31\t12\t-1\t\n5\t1\t1\t1\t2\t1\t2\t33\t31\t12\t98\tExit";

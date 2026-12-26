@@ -3,7 +3,7 @@ import { Resvg } from '@resvg/resvg-js'
 import { PNG } from 'pngjs'
 
 // Average premultiplied samples so transparent edges don't develop dark halos.
-function raster(svg, size) {
+function raster(svg, size, options) {
   const scale = 4
   const side = size * scale
   const pixels = new Resvg(svg, { font: { loadSystemFonts: false }, fitTo: { mode: 'width', value: side } }).render().pixels
@@ -21,17 +21,17 @@ function raster(svg, size) {
       png.data[out + 3] = Math.round(a / (scale * scale))
     }
   }
-  return PNG.sync.write(png)
+  return PNG.sync.write(png, options)
 }
 
-function icon(name, sizes, svg = readFileSync(name + '.svg')) {
+function icon(name, sizes, svg = readFileSync(name + '.svg'), options) {
   const entries = [...new Set(sizes)].sort((a,b) => a - b)
   const header = Buffer.alloc(6 + entries.length * 16)
   header.writeUInt16LE(1, 2)
   header.writeUInt16LE(entries.length, 4)
   let offset = header.length
   const frames = entries.map((size, i) => {
-    const frame = raster(svg, size)
+    const frame = raster(svg, size, options)
     const p = 6 + i * 16
     header[p] = header[p + 1] = size % 256
     header.writeUInt16LE(1, p + 4)
@@ -49,6 +49,11 @@ const scaled = size => Array.from({length: 9}, (_, i) => Math.round(size * (4 + 
 icon('swift', [...scaled(16), ...scaled(30), 64, 96, 128, 256])
 icon('translate', [...scaled(22), ...scaled(30), ...scaled(32)])
 icon('capture', scaled(32))
+
+// Plugin artwork has long runs of identical pixels in each gradient row.
+for (const [, name] of readFileSync('provider.rc', 'utf8').matchAll(/^\d+ ICON "(plugins\/[a-z-]+)\.ico"/gm)) {
+  icon(name, scaled(32), undefined, { filterType: 0, deflateStrategy: 0 })
+}
 
 // Build only the marks used in settings. Preserve each logo's aspect ratio within the square.
 const providers = JSON.parse(readFileSync('../kernel/providers.json','utf8'))

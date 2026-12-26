@@ -78,14 +78,23 @@ int snap_store(const char *provider) {
     }
 }
 
-char *snap_prompt(void) {
+char *snap_plugin_file(void) {
     @autoreleasepool {
-        NSAlert *dialog = panel(@"轻划 · 中英互译");
+        NSOpenPanel *picker = [NSOpenPanel openPanel];
+        picker.message = @"选择要导入的 .snapling 插件文件";
+        if ([picker runModal] != NSModalResponseOK || ![picker.URL isFileURL]) return NULL;
+        return strdup(picker.URL.path.UTF8String);
+    }
+}
+
+char *snap_prompt(const char *title, const char *hint, const char *action) {
+    @autoreleasepool {
+        NSAlert *dialog = panel([NSString stringWithUTF8String:title]);
         NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(0,0,370,28)];
-        field.placeholderString = @"输入或粘贴要翻译的文字";
+        field.placeholderString = [NSString stringWithUTF8String:hint];
         dialog.accessoryView = field;
         [dialog.window setInitialFirstResponder:field];
-        [dialog addButtonWithTitle:@"翻译"];
+        [dialog addButtonWithTitle:[NSString stringWithUTF8String:action]];
         [dialog addButtonWithTitle:@"取消"];
         if ([dialog runModal] != NSAlertFirstButtonReturn) return NULL;
         return strdup(field.stringValue.UTF8String);

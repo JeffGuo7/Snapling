@@ -37,7 +37,8 @@ Copy-Item target\pi\* target\release\kernel
 
 ### 修改与提交
 
-- 新工具在[注册表](src/tools.rs)中声明，再接入各平台的执行入口。新增服务商和图标请读[模型接入](docs/模型接入.md)。修改图标源文件后运行 `./assets/package-icon.ps1`。
+- 可组合的本地文字处理或在线模型指令优先用[插件协议和制作 Skill](docs/轻划插件.md)。内置插件见 [Catalog](src/plugins.rs)。
+- 新工具在[注册表](src/tools.rs)中声明，再接入各平台的执行入口。请先看[入口、任务取消和扩展测试](docs/utools/06-重构与工具接入.md)。新增服务商和图标请读[模型接入](docs/模型接入.md)。修改图标源文件后运行 `./assets/package-icon.ps1`。
 - 更新 Pi 或 Node.js 时同步更新 [许可原文](kernel/licenses)、[校验值](kernel/build.mjs)和[第三方说明](portable/来源与许可.txt)。保留原文件的换行和编码。
 - 修改用户可见的行为时，同步更新 [中文](README.md) 和 [英文](README.en.md) 说明。请说明复现步骤、系统、缩放和验证结果，移除密钥、个人截图和配置。
 
@@ -104,7 +105,8 @@ target/release/snapling --capture
 
 ### Submitting changes
 
-- Register new tools in [src/tools.rs](src/tools.rs) and implement each platform action. Update [provider metadata](kernel/providers.json) and the [icon map](assets/brands.txt) together. Use `./assets/package-icon.ps1` to regenerate icons.
+- For a local text pipeline or an online instruction, see the [plugin skill](skills/snapling-plugin/SKILL.md). System plugins are registered in [Catalog](src/plugins.rs).
+- Register new tools in [src/tools.rs](src/tools.rs) and implement each platform action. See the [extension guide (Chinese)](docs/utools/06-重构与工具接入.md) for lifecycle and testing details. Update [provider metadata](kernel/providers.json) and the [icon map](assets/brands.txt) together. Use `./assets/package-icon.ps1` to regenerate icons.
 - When updating Pi or Node.js, refresh the [upstream license texts](kernel/licenses), [checksums](kernel/build.mjs) and [third-party notices](portable/来源与许可.txt). Preserve the exact upstream bytes.
 - Keep the [Chinese](README.md) and [English](README.en.md) guides in sync. Describe the issue, expected behavior, platform, display scaling and test results. Remove credentials, personal screenshots and local configuration.
 
