@@ -66,12 +66,8 @@ impl Crop {
         }
         Ok(())
     }
-    pub fn gray(self) -> Result<GrayImage, &'static str> {
-        let Self {
-            width,
-            height,
-            pixels,
-        } = self;
+    pub fn gray(&self) -> Result<GrayImage, &'static str> {
+        let (width, height, pixels) = (self.width, self.height, &self.pixels);
         Self::check(width, height)?;
         if pixels.len() != (width * height * 4) as usize {
             return Err(FAILED);
@@ -82,7 +78,6 @@ impl Crop {
             .iter()
             .map(|p| ((29 * p[0] as u16 + 150 * p[1] as u16 + 77 * p[2] as u16 + 128) >> 8) as u8)
             .collect();
-        drop(pixels);
         Ok(GrayImage {
             width,
             height,
@@ -135,8 +130,86 @@ impl GrayImage {
         })
     }
 }
+/// Half-open rectangle in the original crop, independent of screen DPI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bounds {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+#[derive(Default, Debug)]
+pub struct Layout {
+    pub text: String,
+    // Missing geometry is allowed for recognizers which can only supply text.
+    pub boxes: Vec<Bounds>,
+}
+impl Layout {
+    pub fn push(&mut self, text: &str, bounds: Option<Bounds>) {
+        let line = compact(text);
+        if line.is_empty() {
+            return;
+        }
+        if !self.text.is_empty() {
+            self.text.push('\n')
+        }
+        self.text.push_str(&line);
+        if let Some(r) = bounds {
+            self.boxes.push(r)
+        }
+    }
+}
+/// Keep columns separate when a recognizer combines widely spaced words.
+#[derive(Default)]
+pub struct Line {
+    text: String,
+    bounds: Option<Bounds>,
+}
+impl Line {
+    pub fn word(&mut self, layout: &mut Layout, word: &str, r: Bounds) {
+        if word.trim().is_empty() {
+            return;
+        }
+        if let Some(b) = self.bounds
+            && (r.left - b.right) > 2 * (b.bottom - b.top).max(r.bottom - r.top)
+        {
+            self.finish(layout);
+        }
+        // A recognizer trained on Chinese can break a Latin word into
+        // multiple fragments. Only join fragments with a near-zero gap.
+        let fragment = self
+            .bounds
+            .is_some_and(|b| (r.left - b.right) * 5 < (r.bottom - r.top).min(b.bottom - b.top))
+            && self.text.ends_with(|c: char| c.is_ascii_alphabetic())
+            && word.starts_with(|c: char| c.is_ascii_lowercase());
+        self.bounds = Some(if let Some(b) = self.bounds {
+            Bounds {
+                left: b.left.min(r.left),
+                top: b.top.min(r.top),
+                right: b.right.max(r.right),
+                bottom: b.bottom.max(r.bottom),
+            }
+        } else {
+            r
+        });
+        if !self.text.is_empty() && !fragment {
+            self.text.push(' ');
+        }
+        self.text.push_str(word);
+    }
+    pub fn finish(&mut self, layout: &mut Layout) {
+        layout.push(&self.text, self.bounds.take());
+        self.text.clear();
+    }
+}
 pub trait Recognizer {
     fn read(&self, image: &GrayImage) -> Result<String, &'static str>;
+    fn layout(&self, image: &GrayImage) -> Result<Layout, &'static str> {
+        Ok(Layout {
+            text: self.read(image)?,
+            boxes: Vec::new(),
+        })
+    }
 }
 // A platform that cannot provide OCR may use an installed local engine.
 // Empty results and invalid selections should not trigger an expensive second attempt.
@@ -145,22 +218,37 @@ pub fn recognize<R: Recognizer>(
     primary: &dyn Recognizer,
     fallback: impl FnOnce() -> Option<R>,
 ) -> Result<String, &'static str> {
-    match primary.read(image).and_then(nonempty) {
-        Err(e) if e != EMPTY && e != TOO_LARGE => {
-            if let Some(local) = fallback() {
-                local.read(image).and_then(nonempty)
-            } else {
-                Err(e)
-            }
+    with_fallback(primary, fallback, |r| {
+        let text = r.read(image)?;
+        if text.trim().is_empty() {
+            Err(EMPTY)
+        } else {
+            Ok(text)
         }
-        result => result,
-    }
+    })
 }
-fn nonempty(text: String) -> Result<String, &'static str> {
-    if text.trim().is_empty() {
-        Err(EMPTY)
-    } else {
-        Ok(text)
+pub fn recognize_layout<R: Recognizer>(
+    image: &GrayImage,
+    primary: &dyn Recognizer,
+    fallback: impl FnOnce() -> Option<R>,
+) -> Result<Layout, &'static str> {
+    with_fallback(primary, fallback, |r| {
+        let layout = r.layout(image)?;
+        if layout.text.trim().is_empty() {
+            Err(EMPTY)
+        } else {
+            Ok(layout)
+        }
+    })
+}
+fn with_fallback<R: Recognizer, T>(
+    primary: &dyn Recognizer,
+    fallback: impl FnOnce() -> Option<R>,
+    read: impl Fn(&dyn Recognizer) -> Result<T, &'static str>,
+) -> Result<T, &'static str> {
+    match read(primary) {
+        Err(e) if e != EMPTY && e != TOO_LARGE => fallback().map_or(Err(e), |local| read(&local)),
+        result => result,
     }
 }
 

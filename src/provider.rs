@@ -186,11 +186,15 @@ pub fn translate(
     choice: &Choice,
     secret: String,
     text: &str,
+    layout: bool,
     stale: impl Fn() -> bool,
 ) -> Result<String, String> {
     let folder = base.join("kernel");
-    let request = json!({"provider":choice.provider,"model":choice.model,"key":secret,"text":text,
+    let mut request = json!({"provider":choice.provider,"model":choice.model,"key":secret,"text":text,
         "target":if engine::direction(text)=="zh-en"{"English"}else{"Chinese"}});
+    if layout && text.contains('\n') {
+        request["task"] = json!("layout");
+    }
     invoke(&folder, request, Vec::new(), stale)
 }
 
@@ -198,7 +202,7 @@ pub fn translate(
 pub(crate) fn vision(
     base: &Path,
     choice: &Choice,
-    crop: crate::ocr::Crop,
+    crop: &crate::ocr::Crop,
     key: fn(&str) -> Option<String>,
     stale: impl Fn() -> bool,
 ) -> Result<(String, String), String> {
@@ -348,7 +352,7 @@ mod tests {
             vision(
                 Path::new("."),
                 &old,
-                crate::ocr::Crop {
+                &crate::ocr::Crop {
                     width: 2,
                     height: 2,
                     pixels: vec![0; 16]

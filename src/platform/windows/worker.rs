@@ -1,7 +1,12 @@
 use super::selection::Selection;
-use super::{GEN, READY, provider};
+use super::{GEN, READY, ocr, picture, provider};
 use snapling::provider::Choice;
-pub use snapling::translation::Reply;
+use snapling::translation::Reply;
+use std::sync::Arc;
+pub struct Completion {
+    pub reply: Reply,
+    pub pixels: Option<Vec<u8>>,
+}
 use snapling::translation::{Context, Translator};
 use std::{
     sync::{atomic::Ordering, mpsc::*},
@@ -13,16 +18,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 pub enum Source {
     Selection { x: i32, y: i32, owner: usize },
     Text(String),
-    Screenshot(super::ocr::Crop, Option<Choice>),
-    ConfirmedImage(super::ocr::Crop, Choice),
+    Screenshot(Arc<ocr::Crop>, Option<Choice>),
+    ConfirmedImage(Arc<ocr::Crop>, Choice),
 }
 pub struct Job {
     pub id: usize,
     pub input: Source,
 }
-pub fn start(hwnd: usize, low_memory: bool) -> (Sender<Job>, Receiver<Reply>) {
+pub fn start(hwnd: usize, low_memory: bool) -> (Sender<Job>, Receiver<Completion>) {
     let (tx, rx) = channel::<Job>();
-    let (back, out) = channel::<Reply>();
+    let (back, out) = channel::<Completion>();
     std::thread::spawn(move || {
         let base = std::env::current_exe()
             .unwrap()
@@ -59,9 +64,21 @@ pub fn start(hwnd: usize, low_memory: bool) -> (Sender<Job>, Receiver<Reply>) {
                 key: provider::key,
             };
             let current = || Choice::read(&provider::config());
+            let mut picture = None;
             let reply = match job.input {
                 Source::ConfirmedImage(crop, confirmed) => {
-                    translator.confirmed_image(id, crop, context(Some(confirmed)), stale)
+                    let reply =
+                        translator.confirmed_image(id, &crop, context(Some(confirmed)), stale);
+                    // The visual service supplies text, never trusted screen coordinates.
+                    if let Some(r) = &reply
+                        && r.result.is_ok()
+                        && !stale()
+                        && let Ok(layout) = ocr::recognize(&crop, Default::default())
+                        && picture::corresponds(&layout.text, &r.src)
+                    {
+                        picture = Some((crop, layout.boxes));
+                    }
+                    reply
                 }
                 Source::Text(text) => translator.translate(id, Ok(text), context(current()), stale),
                 Source::Selection { x, y, owner } => {
@@ -75,8 +92,11 @@ pub fn start(hwnd: usize, low_memory: bool) -> (Sender<Job>, Receiver<Reply>) {
                 }
                 Source::Screenshot(crop, choice) => {
                     let mode = choice.as_ref().map(|c| c.ocr).unwrap_or_default();
-                    let text = super::ocr::recognize(crop, mode);
-                    translator.translate(id, text, context(choice), stale)
+                    let text = ocr::recognize(&crop, mode).map(|layout| {
+                        picture = Some((crop, layout.boxes));
+                        layout.text
+                    });
+                    translator.screenshot(id, text, context(choice), stale)
                 }
             };
             if low_memory {
@@ -85,7 +105,22 @@ pub fn start(hwnd: usize, low_memory: bool) -> (Sender<Job>, Receiver<Reply>) {
             let Some(reply) = reply else {
                 continue;
             };
-            let _ = back.send(reply);
+            if stale() {
+                continue;
+            }
+            let pixels = picture.and_then(|(crop, boxes)| {
+                picture::compose(
+                    &crop,
+                    &boxes,
+                    &reply.src,
+                    reply.result.as_ref().ok()?,
+                    stale,
+                )
+            });
+            if stale() {
+                continue;
+            }
+            let _ = back.send(Completion { reply, pixels });
             unsafe {
                 PostMessageW(hwnd as _, READY, 0, 0);
             }

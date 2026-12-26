@@ -83,7 +83,7 @@ impl Translator {
     pub fn confirmed_image(
         &mut self,
         id: usize,
-        crop: crate::ocr::Crop,
+        crop: &crate::ocr::Crop,
         context: Context<'_>,
         stale: impl Fn() -> bool,
     ) -> Option<Reply> {
@@ -114,6 +114,25 @@ impl Translator {
         context: Context<'_>,
         stale: impl Fn() -> bool,
     ) -> Option<Reply> {
+        self.dispatch(id, input, context, stale, false)
+    }
+    pub fn screenshot(
+        &mut self,
+        id: usize,
+        input: Result<String, &'static str>,
+        context: Context<'_>,
+        stale: impl Fn() -> bool,
+    ) -> Option<Reply> {
+        self.dispatch(id, input, context, stale, true)
+    }
+    fn dispatch(
+        &mut self,
+        id: usize,
+        input: Result<String, &'static str>,
+        context: Context<'_>,
+        stale: impl Fn() -> bool,
+        layout: bool,
+    ) -> Option<Reply> {
         let Context {
             base,
             choice,
@@ -140,20 +159,42 @@ impl Translator {
             self.server = None;
             key(&online.provider)
                 .ok_or_else(|| provider::KEY_ERROR.to_owned())
-                .and_then(|secret| provider::translate(base, &online, secret, &src, &stale))
-        } else if let Some(s) = engine::lookup(base, &src) {
+                .and_then(|secret| provider::translate(base, &online, secret, &src, layout, &stale))
+        } else if !layout && let Some(s) = engine::lookup(base, &src) {
             dict = true;
             Ok(s)
         } else {
             if self.server.is_none() {
                 self.server = Server::new().ok()
             }
-            match self.server.as_mut().map(|m| m.run(&src)) {
+            let mut run = |line: &str| match self.server.as_mut().map(|m| m.run(line)) {
                 Some(Ok(v)) => v,
                 _ => {
                     self.server = None;
                     Err("模型启动失败，请检查 models 文件夹和运行库。".into())
                 }
+            };
+            if layout {
+                let mut rows = Vec::new();
+                for line in src.lines() {
+                    if stale() {
+                        return None;
+                    }
+                    match screenshot_row(line, &mut run) {
+                        Ok(text) => rows.push(text),
+                        Err(e) => {
+                            return Some(Reply {
+                                id,
+                                src,
+                                result: Err(e),
+                                dict: false,
+                            });
+                        }
+                    }
+                }
+                Ok(rows.join("\n"))
+            } else {
+                run(&src)
             }
         };
 
@@ -164,6 +205,76 @@ impl Translator {
             dict,
         })
     }
+}
+
+/// OPUS occasionally echoes short menu labels twice. Only retry locally
+/// for simple English labels with no repeated words in the source.
+pub fn screenshot_row(
+    line: &str,
+    mut run: impl FnMut(&str) -> Result<String, String>,
+) -> Result<String, String> {
+    let first = run(line)?;
+    if line.len() > 64 || !line.chars().all(|c| c.is_ascii_alphabetic() || c == ' ') {
+        return Ok(first);
+    }
+    let words = line.split_ascii_whitespace().collect::<Vec<_>>();
+    if words.is_empty()
+        || words.len() > 5
+        || words
+            .iter()
+            .enumerate()
+            .any(|(i, w)| words[..i].iter().any(|a| a.eq_ignore_ascii_case(w)))
+    {
+        return Ok(first);
+    }
+    let Some(half) = repeated_label(&first) else {
+        return Ok(first);
+    };
+    let title = words
+        .iter()
+        .map(|word| {
+            let mut s = word.to_string();
+            s[..1].make_ascii_uppercase();
+            s
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    if title != line
+        && let Ok(second) = run(&title)
+        && !second.trim().is_empty()
+        && repeated_label(&second).is_none()
+    {
+        return Ok(second);
+    }
+    Ok(half.to_owned())
+}
+fn repeated_label(s: &str) -> Option<&str> {
+    let half = s.get(..s.len() / 2)?;
+    (half.chars().count() >= 2
+        && half.chars().all(|c| matches!(c, '\u{3400}'..='\u{9fff}'))
+        && half == &s[half.len()..])
+        .then_some(half)
+}
+#[test]
+fn only_collapse_unintended_offline_repetitions() {
+    assert_eq!(
+        screenshot_row("Save", |_| Ok("保存保存".into())).unwrap(),
+        "保存"
+    );
+    assert_eq!(
+        screenshot_row("Go go", |_| Ok("前进前进".into())).unwrap(),
+        "前进前进"
+    );
+    assert_eq!(
+        screenshot_row("Meeting reminder", |s| Ok(if s == "Meeting Reminder" {
+            "会议提醒"
+        } else {
+            "提醒会议提醒会议"
+        }
+        .into()))
+        .unwrap(),
+        "会议提醒"
+    );
 }
 
 pub struct Context<'a> {

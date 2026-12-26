@@ -287,6 +287,14 @@ impl Surface {
         }
     }
     pub fn text(&self, s: &str, mut r: RECT, px: i32, bold: bool, c: u32, flags: u32) -> i32 {
+        self.draw_text(s, &mut r, px, bold, c, flags)
+    }
+    pub fn measure(&self, s: &str, px: i32, bold: bool, width: i32, flags: u32) -> RECT {
+        let mut r = rect(0, 0, width, 0);
+        self.draw_text(s, &mut r, px, bold, 0, flags | DT_CALCRECT);
+        r
+    }
+    fn draw_text(&self, s: &str, r: &mut RECT, px: i32, bold: bool, c: u32, flags: u32) -> i32 {
         unsafe {
             let font = cached((0, px, bold), || {
                 CreateFontW(
@@ -311,7 +319,7 @@ impl Surface {
             if flags & DT_SINGLELINE != 0
                 && flags & DT_VCENTER != 0
                 && flags & DT_CALCRECT == 0
-                && smooth::label(self.dc, &text, r, c, (px, bold), flags & DT_CENTER != 0)
+                && smooth::label(self.dc, &text, *r, c, (px, bold), flags & DT_CENTER != 0)
             {
                 SelectObject(self.dc, old);
                 return r.bottom - r.top;
@@ -321,7 +329,7 @@ impl Surface {
                 self.dc,
                 text.as_ptr(),
                 -1,
-                &mut r,
+                r,
                 flags | DT_NOPREFIX | DT_EDITCONTROL,
             );
             SelectObject(self.dc, old);
@@ -401,6 +409,16 @@ impl Surface {
             if BitBlt(tmp.dc, 0, 0, w, h, self.dc, r.left, r.top, SRCCOPY) == 0 {
                 return None;
             }
+            tmp.read_pixels(vec![0u8; w as usize * h as usize * 4])
+        }
+    }
+    // Consume this temporary surface so GetDIBits can safely deselect it.
+    pub fn read_pixels(self, mut buf: Vec<u8>) -> Option<Vec<u8>> {
+        let (w, h) = (self.w, self.h);
+        if buf.len() != w as usize * h as usize * 4 {
+            return None;
+        }
+        unsafe {
             let mut info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
                     biSize: 40,
@@ -412,11 +430,10 @@ impl Surface {
                 },
                 ..Default::default()
             };
-            let mut buf = vec![0u8; w as usize * h as usize * 4];
-            SelectObject(tmp.dc, tmp.old);
+            SelectObject(self.dc, self.old);
             if GetDIBits(
-                tmp.dc,
-                tmp.bmp,
+                self.dc,
+                self.bmp,
                 0,
                 h as _,
                 buf.as_mut_ptr().cast(),

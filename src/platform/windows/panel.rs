@@ -8,6 +8,7 @@ pub struct Card {
     pub paste: bool,
     pub copied: bool,
     pub screenshot: bool,
+    pub preview: Option<picture::Preview>,
     pub source_copied: bool,
     pub scroll: i32,
     pub scale: i32,
@@ -38,6 +39,7 @@ impl Card {
             paste: false,
             copied: false,
             screenshot: false,
+            preview: None,
             source_copied: false,
             scroll: 0,
             scale: (dpi as i32).clamp(96, 288),
@@ -62,6 +64,15 @@ impl Card {
         self.draw(info.rcWork)
     }
     fn draw(&mut self, work: RECT) -> Option<(Surface, POINT)> {
+        if let Some(preview) = &self.preview {
+            return preview.draw(
+                work,
+                self.scale,
+                &mut self.controls,
+                self.copied,
+                self.source_copied,
+            );
+        }
         let scale = self.scale;
         let z = |v: i32| (v * scale + 48) / 96;
         let w = z(
@@ -551,7 +562,15 @@ mod tests {
                 height: 90,
                 pixels: src.pixels(rect(30, 80, 620, 90)).unwrap(),
             };
-            let source = super::ocr::recognize(crop, Default::default())?;
+            let layout = super::ocr::recognize(&crop, Default::default())?;
+            println!("{:?}", layout.boxes);
+            save_png(
+                format!("target/source-{pair}.png").as_ref(),
+                crop.width,
+                crop.height,
+                crop.pixels.clone(),
+            )?;
+            let source = layout.text;
             assert_eq!(source, sample);
             assert_eq!(engine::direction(&source), pair);
             let mut model = engine::Engine::load(base, pair).map_err(|e| e.to_string())?;
@@ -564,6 +583,12 @@ mod tests {
             let mut card = Card::new(POINT { x: 160, y: 180 });
             card.valid = true;
             card.screenshot = true;
+            let pixels = picture::compose(&crop, &layout.boxes, &source, &body, || false)
+                .expect("aligned translation");
+            assert_ne!(pixels, crop.pixels);
+            let mut preview = picture::Preview::new(std::sync::Arc::new(crop), card.point);
+            preview.translated = Some(pixels);
+            card.preview = Some(preview);
             card.source = source;
             card.title = format!(
                 "截图翻译  ·  {}",
@@ -576,24 +601,14 @@ mod tests {
             card.body = body;
             card.scale = 144;
             let (s, _) = card.draw(rect(0, 0, 1920, 1080)).unwrap();
-            assert_eq!(
-                card.controls.hit(POINT { x: 60, y: s.h - 35 }),
-                Action::CopySource
-            );
-            assert_eq!(
-                card.controls.hit(POINT {
-                    x: 165,
-                    y: s.h - 35
-                }),
-                Action::Capture
-            );
-            assert_eq!(
-                card.controls.hit(POINT {
-                    x: s.w - 81,
-                    y: s.h - 35
-                }),
-                Action::Copy
-            );
+            for (x, action) in [
+                (60, Action::Compare),
+                (160, Action::CopySource),
+                (290, Action::Copy),
+                (s.w - 145, Action::CopyImage),
+            ] {
+                assert_eq!(card.controls.hit(POINT { x, y: s.h - 35 }), action);
+            }
             save_png(
                 format!("target/ocr-{pair}.png").as_ref(),
                 s.w,
@@ -605,6 +620,13 @@ mod tests {
             windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber()
         });
         Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires an interactive Windows desktop, checks capture in memory only"]
+    fn desktop_capture_available() {
+        let shot = Shot::capture().expect("desktop capture unavailable");
+        assert!(shot.original.w > 0 && shot.original.h > 0);
     }
 
     #[test]

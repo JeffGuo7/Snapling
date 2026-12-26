@@ -5,6 +5,7 @@ mod draw;
 mod input;
 mod ocr;
 mod panel;
+mod picture;
 mod provider;
 mod selection;
 mod smooth;
@@ -35,7 +36,7 @@ use windows_sys::Win32::{
         WindowsAndMessaging::*,
     },
 };
-use worker::{Job, Reply, Source};
+use worker::{Completion, Job, Source};
 const TRAY: u32 = WM_APP + 1;
 const TRANSLATE: u32 = WM_APP + 2;
 const READY: u32 = WM_APP + 3;
@@ -257,7 +258,7 @@ struct App {
     overlay: HWND,
     card: Option<Card>,
     shot: Option<Shot>,
-    translator: OnceCell<(Sender<Job>, Receiver<Reply>)>,
+    translator: OnceCell<(Sender<Job>, Receiver<Completion>)>,
     low_memory: bool,
 }
 impl App {
@@ -340,7 +341,7 @@ impl App {
         SetTimer(self.host, 1, 110, None);
         SetTimer(self.host, 2, 35000, None);
     }
-    unsafe fn respond(&mut self, r: Reply) {
+    unsafe fn respond(&mut self, Completion { reply: r, pixels }: Completion) {
         if r.id != GEN.load(Ordering::Acquire) {
             return;
         }
@@ -374,6 +375,16 @@ impl App {
         c.valid = r.result.is_ok();
         if c.screenshot {
             c.title = format!("截图翻译  ·  {}", c.title);
+            if let Some(pixels) = pixels
+                && let Some(view) = &mut c.preview
+            {
+                view.translated = Some(pixels);
+            } else {
+                c.preview = None;
+                if c.valid {
+                    c.title = "截图翻译  ·  无法精确排版，显示文字".into();
+                }
+            }
         }
         c.body = r.result.unwrap_or_else(|err| {
             c.title = if c.screenshot {
@@ -404,7 +415,8 @@ impl App {
         SetForegroundWindow(self.overlay);
         SetFocus(self.overlay);
     }
-    unsafe fn translate_crop(&mut self, crop: ocr::Crop) {
+    unsafe fn translate_crop(&mut self, crop: ocr::Crop, origin: POINT) {
+        let crop = std::sync::Arc::new(crop);
         self.hide();
         let choice = snapling::provider::Choice::read(&provider::config());
         let input = match choice {
@@ -426,12 +438,13 @@ impl App {
                 {
                     return;
                 }
-                Source::ConfirmedImage(crop, c)
+                Source::ConfirmedImage(crop.clone(), c)
             }
-            local => Source::Screenshot(crop, local),
+            local => Source::Screenshot(crop.clone(), local),
         };
         let mut card = Card::new(cursor());
         card.screenshot = true;
+        card.preview = Some(picture::Preview::new(crop, origin));
         card.title = "截图翻译".into();
         card.body = "正在识别并翻译选区文字…".into();
         self.card = Some(card);
@@ -470,11 +483,17 @@ impl App {
             return;
         };
         if action == ShotAction::Translate {
-            self.translate_crop(ocr::Crop {
-                width: w,
-                height: h,
-                pixels,
-            });
+            self.translate_crop(
+                ocr::Crop {
+                    width: w,
+                    height: h,
+                    pixels,
+                },
+                POINT {
+                    x: sh.origin.x + r.left,
+                    y: sh.origin.y + r.top,
+                },
+            );
             return;
         }
         if action == ShotAction::Copy {
@@ -520,6 +539,34 @@ impl App {
                     Action::Settings => self.settings(),
                     Action::Paste => {
                         self.translate(Some(clip_read(self.host).unwrap_or_default()), 0)
+                    }
+                    Action::Compare => {
+                        if let Some(preview) = &mut c.preview {
+                            preview.compare = !preview.compare;
+                        }
+                        self.paint();
+                    }
+                    Action::CopyImage | Action::SaveImage => {
+                        if let Some(preview) = &mut c.preview
+                            && let Some(bytes) = &mut preview.translated
+                        {
+                            let (w, height) = (preview.crop.width, preview.crop.height);
+                            if c.controls.hit(p) == Action::CopyImage {
+                                if copy_pixels(self.host, w, height, bytes) {
+                                    self.hide()
+                                } else {
+                                    notice("剪贴板被占用，请重试。")
+                                }
+                            } else {
+                                let pixels = std::mem::take(bytes);
+                                self.hide();
+                                if let Some(path) = choose_save()
+                                    && save_png(&path, w, height, pixels).is_err()
+                                {
+                                    notice("保存失败，请检查文件夹权限。")
+                                }
+                            }
+                        }
                     }
                     Action::CopySource => {
                         c.source_copied = copy_text(self.host, &c.source);
@@ -912,6 +959,7 @@ unsafe fn run() {
                 }
                 if let Some(c) = &mut app.card {
                     GEN.fetch_add(1, Ordering::AcqRel);
+                    c.preview = None;
                     c.failed = !c.source.is_empty();
                     c.body = if c.screenshot {
                         "识别或翻译超时，请重新框选。"
@@ -927,9 +975,9 @@ unsafe fn run() {
                     if diag {
                         println!(
                             "ready selection={} dictionary={} translated={}",
-                            !r.src.is_empty(),
-                            r.dict,
-                            r.result.is_ok()
+                            !r.reply.src.is_empty(),
+                            r.reply.dict,
+                            r.reply.result.is_ok()
                         );
                     }
                     app.respond(r)

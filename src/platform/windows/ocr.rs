@@ -7,17 +7,19 @@ use windows::{
 };
 
 pub use snapling::ocr::Crop;
-use snapling::ocr::{self, FAILED, GrayImage, Recognizer, TOO_LARGE, compact, enlarge};
+use snapling::ocr::{
+    self, Bounds, FAILED, GrayImage, Layout, Line, Recognizer, TOO_LARGE, enlarge,
+};
 pub struct WindowsOcr;
-pub fn recognize(crop: Crop, mode: snapling::provider::OcrMode) -> Result<String, &'static str> {
+pub fn recognize(crop: &Crop, mode: snapling::provider::OcrMode) -> Result<Layout, &'static str> {
     use snapling::{provider::OcrMode, tesseract::Tesseract};
     let image = crop.gray()?;
     match mode {
-        OcrMode::Auto => ocr::recognize(&image, &WindowsOcr, Tesseract::find),
-        OcrMode::System => ocr::recognize(&image, &WindowsOcr, || None::<Tesseract>),
+        OcrMode::Auto => ocr::recognize_layout(&image, &WindowsOcr, Tesseract::find),
+        OcrMode::System => ocr::recognize_layout(&image, &WindowsOcr, || None::<Tesseract>),
         OcrMode::Tesseract => {
             let local = Tesseract::find().ok_or("未找到 Tesseract，请在模型设置中切换为自动。")?;
-            ocr::recognize(&image, &local, || None::<Tesseract>)
+            ocr::recognize_layout(&image, &local, || None::<Tesseract>)
         }
         OcrMode::Vision => Err("请先确认本次截图发送。"),
     }
@@ -56,6 +58,9 @@ fn engine() -> Option<OcrEngine> {
 
 impl Recognizer for WindowsOcr {
     fn read(&self, image: &GrayImage) -> Result<String, &'static str> {
+        self.layout(image).map(|layout| layout.text)
+    }
+    fn layout(&self, image: &GrayImage) -> Result<Layout, &'static str> {
         let (width, height, gray) = (image.width, image.height, image.pixels.as_slice());
         unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(|_| UNAVAILABLE)?;
         let _apartment = Apartment;
@@ -64,16 +69,16 @@ impl Recognizer for WindowsOcr {
             return Err(TOO_LARGE);
         }
         let engine = engine().ok_or(UNAVAILABLE)?;
-        let (text, height_hint) = read_lines(&engine, width, height, gray)?;
+        let (text, height_hint) = read_lines(&engine, width, height, gray, 1)?;
         // Upscaling larger text can turn radicals into separate characters.
-        let tiny = height_hint < 16.0 && !text.is_ascii();
-        if (text.is_empty() || tiny)
+        let tiny = height_hint < 16.0 && !text.text.is_ascii();
+        if (text.text.is_empty() || tiny)
             && width * height <= 1_500_000
             && width.max(height) as u32 <= max / 2
         {
             let enlarged = enlarge(gray, width as usize, height as usize);
-            if let Ok((second, _)) = read_lines(&engine, width * 2, height * 2, &enlarged)
-                && !second.is_empty()
+            if let Ok((second, _)) = read_lines(&engine, width * 2, height * 2, &enlarged, 2)
+                && !second.text.is_empty()
             {
                 return Ok(second);
             }
@@ -86,7 +91,8 @@ fn read_lines(
     width: i32,
     height: i32,
     pixels: &[u8],
-) -> Result<(String, f32), &'static str> {
+    scale: i32,
+) -> Result<(Layout, f32), &'static str> {
     let writer = DataWriter::new().map_err(|_| FAILED)?;
     writer.WriteBytes(pixels).map_err(|_| FAILED)?;
     let buffer = writer.DetachBuffer().map_err(|_| FAILED)?;
@@ -99,24 +105,40 @@ fn read_lines(
         .and_then(|operation| operation.join())
         .map_err(|_| FAILED)?;
     let lines = result.Lines().map_err(|_| FAILED)?;
-    let mut parts = Vec::new();
+    let mut parts = Layout::default();
     let mut height_hint = 0.0f32;
+    let rotated = result
+        .TextAngle()
+        .ok()
+        .and_then(|angle| angle.Value().ok())
+        .is_some_and(|v| v.abs() > 3.);
     for i in 0..lines.Size().map_err(|_| FAILED)? {
         let line = lines.GetAt(i).map_err(|_| FAILED)?;
-        if let Ok(words) = line.Words() {
-            for j in 0..words.Size().unwrap_or(0).min(8) {
-                if let Ok(bounds) = words.GetAt(j).and_then(|word| word.BoundingRect()) {
-                    height_hint = height_hint.max(bounds.Height);
-                }
-            }
+        let words = line.Words().map_err(|_| FAILED)?;
+        let mut row = Line::default();
+        let mut count = 0;
+        for j in 0..words.Size().map_err(|_| FAILED)? {
+            let word = words.GetAt(j).map_err(|_| FAILED)?;
+            let b = word.BoundingRect().map_err(|_| FAILED)?;
+            height_hint = height_hint.max(b.Height);
+            let r = Bounds {
+                left: (b.X / scale as f32).floor() as i32,
+                top: (b.Y / scale as f32).floor() as i32,
+                right: ((b.X + b.Width) / scale as f32).ceil() as i32,
+                bottom: ((b.Y + b.Height) / scale as f32).ceil() as i32,
+            };
+            row.word(&mut parts, &word.Text().map_err(|_| FAILED)?.to_string(), r);
+            count += 1;
         }
-        let line = line.Text().map_err(|_| FAILED)?.to_string();
-        let line = line.trim();
-        if !line.is_empty() {
-            parts.push(compact(line));
+        row.finish(&mut parts);
+        if count == 0 {
+            parts.push(&line.Text().map_err(|_| FAILED)?.to_string(), None);
         }
     }
-    Ok((parts.join("\n"), height_hint))
+    if rotated {
+        parts.boxes.clear();
+    }
+    Ok((parts, height_hint))
 }
 
 #[cfg(test)]
@@ -147,13 +169,14 @@ mod tests {
                     DT_SINGLELINE,
                 );
                 let result = recognize(
-                    Crop {
+                    &Crop {
                         width: 630,
                         height: 90,
                         pixels: surface.pixels(r).unwrap(),
                     },
                     Default::default(),
                 );
+                let result = result.map(|layout| layout.text);
                 println!("OCR {px} {sample:?} -> {result:?}");
                 if sample.is_empty() {
                     assert_eq!(result, Err(EMPTY));
