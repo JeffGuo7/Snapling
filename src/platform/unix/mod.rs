@@ -1,5 +1,6 @@
 //! Compact single-action desktop and stdin entry points for macOS and Linux.
 //! The OS can bind --capture or --prompt to a shortcut. No idle daemon required.
+mod languages;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod native;
@@ -122,7 +123,7 @@ fn menu() -> Result<()> {
             _ => t(tool.name),
         })
         .collect::<Vec<_>>();
-    names.extend([t("模型设置"), t("插件")]);
+    names.extend([t("模型设置"), t("插件"), t("语言与阅读")]);
     let Some(index) = native::choose(t("轻划"), &names)? else {
         return Ok(());
     };
@@ -130,6 +131,7 @@ fn menu() -> Result<()> {
         Some(tools::Command::Translate) => prompt(false),
         Some(tools::Command::Capture) => prompt(true),
         None if index == tools::TOOLS.len() + 1 => plugins::menu(),
+        None if index == tools::TOOLS.len() + 2 => languages::menu(),
         None => settings(),
     }
 }
@@ -194,6 +196,7 @@ fn run(args: &[String]) -> Result<()> {
         "--prompt" => return prompt(false),
         "" => return menu(),
         "--settings" => return settings(),
+        "--languages" => return languages::menu(),
         "--plugins" => return plugins::menu(),
         "--install-plugin" | "--remove-plugin" | "--list-plugins" | "--run-plugin" => {
             return plugins::command(args);
@@ -218,7 +221,7 @@ fn run(args: &[String]) -> Result<()> {
             }
         }
         "--help" => println!(
-            "snapling [--prompt | --capture | --settings | --configure PROVIDER MODEL]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
+            "snapling [--prompt | --capture | --settings | --languages | --configure PROVIDER MODEL]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
             plugins::HELP
         ),
         _ => return Err("未知命令，请运行 snapling --help".into()),
@@ -227,34 +230,14 @@ fn run(args: &[String]) -> Result<()> {
 }
 
 pub fn main() {
-    use snapling::locale::{Language, Preferences};
-    if let Ok(path) = config() {
-        let system = ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .into_iter()
-            .filter_map(|k| std::env::var(k).ok())
-            .find_map(|s| Language::from_tag(&s))
-            .unwrap_or(Language::En);
-        let mut prefs = Preferences::load(&path.with_file_name("preferences.json"), system);
-        for (name, entry) in [
-            ("SNAPLING_LANG", &mut prefs.ui),
-            ("SNAPLING_TARGET", &mut prefs.target),
-            ("SNAPLING_OCR_LANG", &mut prefs.ocr),
-        ] {
-            if let Ok(s) = std::env::var(name) {
-                *entry = Language::from_tag(&s);
-            }
-        }
-        prefs.apply();
-    }
-    #[cfg(target_os = "macos")]
-    native::language();
+    languages::init();
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     if let Err(error) = run(&args) {
         let error = t(&error);
         if args.is_empty()
             || matches!(
                 args[0].as_str(),
-                "--prompt" | "--capture" | "--settings" | "--plugins"
+                "--prompt" | "--capture" | "--settings" | "--languages" | "--plugins"
             )
         {
             let _ = native::show(error);

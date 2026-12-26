@@ -35,7 +35,7 @@ LangString ReadyTitle ${LANG_JAPANESE} "インストールが完了しました"
 LangString ReadyTitle ${LANG_KOREAN} "설치가 완료되었습니다"
 
 LangString ReadyText ${LANG_SIMPCHINESE} "按 Alt + Q 打开工具。按 F2 可分别设置界面语言、翻译目标、文字识别语言和字号。$\r$\n$\r$\n在「模型设置」中选择服务并保存密钥。选中文字后按鼠标中键翻译。$\r$\n$\r$\n按 Ctrl + Alt + S 框选，按 T 翻译截图。点击工具面板右下角的「退出」可关闭轻划。"
-LangString ReadyText ${LANG_ENGLISH} "Press Alt + Q to open tools. Press F2 for language, translation target, OCR and text size.$\r$\n$\r$\nOpen Models, choose a provider and save your API key. Select text and click the middle mouse button to translate.$\r$\n$\r$\nPress Ctrl + Alt + S, select an area and press T to translate it. Click Exit at the bottom of the panel to quit."
+LangString ReadyText ${LANG_ENGLISH} "Press Alt + Q to open tools. Press F2 for language, translation target, OCR and text size.$\r$\n$\r$\nOpen Models, choose a provider and save your API key. Select text and click the middle mouse button to translate.$\r$\n$\r$\nPress Ctrl + Alt + S, select an area and press T to translate it. Click Quit at the bottom of the panel to quit."
 LangString ReadyText ${LANG_JAPANESE} "Alt + Q でツールを開き、F2 で表示言語、翻訳先、文字認識の言語、文字サイズを設定できます。$\r$\n$\r$\n「モデル」でサービスを選び、API キーを保存してください。文字を選択し、マウスの中ボタンを押すと翻訳できます。$\r$\n$\r$\nCtrl + Alt + S で範囲を選択し、T で翻訳します。右下の「終了」でアプリを閉じます。"
 LangString ReadyText ${LANG_KOREAN} "Alt + Q로 도구를 열고 F2로 표시 언어, 번역 언어, 문자 인식 언어와 글자 크기를 설정하세요.$\r$\n$\r$\n모델에서 서비스를 선택하고 API 키를 저장하세요. 텍스트를 선택하고 마우스 가운데 버튼을 누르면 번역됩니다.$\r$\n$\r$\nCtrl + Alt + S로 영역을 선택하고 T로 번역하세요. 패널 오른쪽 아래에서 종료를 누르면 앱이 닫힙니다."
 

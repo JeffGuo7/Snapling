@@ -8,12 +8,20 @@
 // A single Rust translation table supplies both the CLI and Cocoa dialogs.
 static NSDictionary<NSString *, NSString *> *labels;
 static CGFloat readingSize = 18;
-static NSString *selectedOCR;
-void snap_language(const char *json, int font, const char *tag) {
+static NSArray<NSString *> *ocrLanguages;
+
+char *snap_preferred_language(void) {
+    @autoreleasepool {
+        NSString *tag = NSLocale.preferredLanguages.firstObject;
+        return tag.length ? strdup(tag.UTF8String) : NULL;
+    }
+}
+void snap_language(const char *json, int font, const char *ocr) {
     @autoreleasepool {
         labels = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json length:strlen(json)]
                                                   options:0 error:NULL];
-        selectedOCR = tag ? [NSString stringWithUTF8String:tag] : nil;
+        ocrLanguages = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:ocr length:strlen(ocr)]
+                                                       options:0 error:NULL];
         readingSize = font;
     }
 }
@@ -156,7 +164,7 @@ char *snap_vision(const unsigned char *pixels, int width, int height) {
         CGImageRelease(image);
         VNRecognizeTextRequest *request = [VNRecognizeTextRequest new];
         request.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-        NSArray<NSString *> *desired = selectedOCR ? @[selectedOCR] : @[@"zh-Hans", @"en-US", @"ja-JP", @"ko-KR"];
+        NSArray<NSString *> *desired = ocrLanguages;
         if (@available(macOS 12.0, *)) {
             NSArray<NSString *> *supported = [request supportedRecognitionLanguagesAndReturnError:NULL];
             if (supported.count) {
@@ -167,7 +175,7 @@ char *snap_vision(const unsigned char *pixels, int width, int height) {
                 if (available.count == 0) return NULL;
                 desired = available;
             }
-        } else if (!selectedOCR) {
+        } else if (desired.count > 1) {
             desired = @[@"zh-Hans", @"en-US"];
         }
         request.recognitionLanguages = desired;

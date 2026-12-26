@@ -206,15 +206,19 @@ process.stdin.on('data', chunk => {
         wait(lambda: g.GetWindowText(lan) == initial_title)
         if lan_test:
             from lan_smoke import transfer
-            transfer(lan, folder, pid, (wait, post, locate, shot))
+            transfer(host, lan, folder, pid, (wait, post, locate, shot))
         post(lan, 0x100, 27)
         wait(lambda: not g.IsWindow(lan))
         time.sleep(.2)
         home()
         enter('lan')
         again = wait(lambda: locate('Snapling.Transfer.1'))
-        post(again, 0x10)
-        wait(lambda: not g.IsWindow(again))
+        if lan_test:
+            post(host, 0x8006)
+            wait(lambda: not g.IsWindow(again) and not g.IsWindow(host))
+        else:
+            post(again, 0x10)
+            wait(lambda: not g.IsWindow(again))
         time.sleep(.2)
         assert json.loads((folder / 'plugins.json').read_text())['plugins'] == plugins
     finally:

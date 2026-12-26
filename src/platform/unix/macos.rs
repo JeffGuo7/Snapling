@@ -7,7 +7,8 @@ use std::ffi::{CStr, CString, c_char, c_int};
 
 // Each returned string is allocated by the native bridge and freed once here.
 unsafe extern "C" {
-    fn snap_language(json: *const c_char, font: c_int, tag: *const c_char);
+    fn snap_preferred_language() -> *mut c_char;
+    fn snap_language(json: *const c_char, font: c_int, ocr: *const c_char);
     fn snap_choose(title: *const c_char, names: *const c_char) -> c_int;
     fn snap_key(provider: *const c_char) -> *mut c_char;
     fn snap_store(provider: *const c_char) -> c_int;
@@ -18,8 +19,12 @@ unsafe extern "C" {
     fn snap_vision(data: *const u8, width: i32, height: i32) -> *mut c_char;
     fn snap_free(text: *mut c_char);
 }
+pub(super) fn system_language() -> Option<snapling::locale::Language> {
+    let tag = unsafe { take(snap_preferred_language()) }?;
+    snapling::locale::Language::from_tag(&tag)
+}
 pub(super) fn language() {
-    use snapling::locale::{Language, prefs};
+    use snapling::locale::prefs;
     let labels = [
         "保存",
         "保存到钥匙串",
@@ -39,20 +44,20 @@ pub(super) fn language() {
         labels.into_iter().map(|key| (key, t(key))).collect();
     let dict = CString::new(serde_json::to_string(&values).unwrap()).unwrap();
     let prefs = prefs();
-    let tag = prefs.ocr.map(|lang| {
-        CString::new(match lang {
-            Language::Zh => "zh-Hans",
-            _ => lang.tag(),
-        })
-        .unwrap()
-    });
-    unsafe {
-        snap_language(
-            dict.as_ptr(),
-            prefs.font,
-            tag.as_ref().map_or(std::ptr::null(), |v| v.as_ptr()),
-        );
+    let mut languages = Vec::new();
+    for prefix in prefs.ocr_priority() {
+        let tag = match *prefix {
+            "zh-hans" | "zh" => "zh-Hans",
+            "ja" => "ja-JP",
+            "ko" => "ko-KR",
+            _ => "en-US",
+        };
+        if !languages.contains(&tag) {
+            languages.push(tag);
+        }
     }
+    let ocr = CString::new(serde_json::to_string(&languages).unwrap()).unwrap();
+    unsafe { snap_language(dict.as_ptr(), prefs.font, ocr.as_ptr()) };
 }
 
 unsafe fn take(text: *mut c_char) -> Option<String> {

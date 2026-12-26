@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 
 
-def transfer(hwnd, folder, pid, helpers):
+def transfer(host, hwnd, folder, pid, helpers):
     import cv2
     import numpy as np
     import psutil
@@ -42,12 +42,29 @@ def transfer(hwnd, folder, pid, helpers):
         post(gui.GetDlgItem(dialog, 1), 0xf5)
         wait(lambda: not gui.IsWindow(dialog))
 
-    child = wait(lambda: next((p for p in psutil.Process(pid).children()
-                               if p.name().lower() == 'node.exe'), None))
+    def worker():
+        return next((p for p in psutil.Process(pid).children()
+                     if p.name().lower() == 'node.exe'), None)
+
+    def minimize():
+        post(hwnd, 0x112, 0xf020)
+        wait(lambda: gui.IsIconic(hwnd))
+
+    def restore():
+        post(hwnd, 0x112, 0xf120)
+        wait(lambda: not gui.IsIconic(hwnd))
+
+    child = wait(worker)
 
     def listeners():
         return [s.laddr.ip for s in child.net_connections(kind='tcp') if s.status == 'LISTEN']
 
+    assert not listeners()
+    minimize()
+    wait(lambda: not worker())
+    restore()
+    child = wait(worker)
+    time.sleep(.45)
     assert not listeners()
     post(hwnd, 0x100, 13)
     wait(lambda: gui.GetClientRect(hwnd)[3] == round(456 * scale))
@@ -68,6 +85,8 @@ def transfer(hwnd, folder, pid, helpers):
         errors = []
         peer.on("pageerror", lambda e: errors.append(str(e)))
         peer.set_default_timeout(8500)
+        minimize()
+        assert listeners() == ['127.0.0.1']
         peer.goto(url)
         peer.locator('#choose').wait_for()
         assert peer.locator('html').get_attribute('lang') == 'ko'
@@ -75,6 +94,8 @@ def transfer(hwnd, folder, pid, helpers):
                                                'mimeType': 'text/plain', 'buffer': guest_data})
         peer.get_by_text('来自手机.txt', exact=True).wait_for()
         time.sleep(.25)
+        restore()
+        assert worker() == child and listeners() == ['127.0.0.1']
         saved = folder / 'saved.txt'
         click(309, 283)
         choose('另存为新文件', saved)
@@ -97,6 +118,17 @@ def transfer(hwnd, folder, pid, helpers):
                 assert peer.evaluate("document.body.scrollWidth <= innerWidth")
                 if width == 390:
                     peer.screenshot(path=folder.parent / ('mobile-' + lang + '.png'), full_page=True)
+        # An app-level quit must ask about unsaved files too. Declining
+        # leaves the same live connection, link and files untouched.
+        minimize()
+        post(host, 0x8006)
+        confirm = wait(lambda: locate('#32770', '轻划 · 局域网传文件'))
+        post(gui.GetDlgItem(confirm, 7), 0xf5)
+        wait(lambda: not gui.IsWindow(confirm) and not gui.IsIconic(hwnd))
+        assert gui.IsWindow(host) and child.is_running() and listeners() == ['127.0.0.1']
+        peer.reload()
+        peer.get_by_text('来自电脑.txt', exact=True).wait_for()
+        assert peer.locator('#files .file').count() == 2
         for _ in range(3):
             click(350, 176)
             time.sleep(.4)
@@ -106,8 +138,10 @@ def transfer(hwnd, folder, pid, helpers):
         post(gui.GetDlgItem(dlg, 6), 0xf5)
         wait(lambda: gui.GetClientRect(hwnd)[3] == round(304 * scale))
         assert not listeners()
+        minimize()
+        wait(lambda: not worker())
         wait(lambda: not list(folder.glob('snapling-lan-*')))
         peer.locator('#closed').wait_for(timeout=12000)
         assert not errors, errors
         browser.close()
-    print("Private loopback QR, two-way bytes, mobile languages, disconnect and cleanup passed", flush=True)
+    print("Idle suspend/resume, active minimize, quit cancellation, private loopback QR, two-way bytes, mobile languages, disconnect and cleanup passed", flush=True)

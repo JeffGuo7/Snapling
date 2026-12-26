@@ -21,9 +21,18 @@ const CLOSE: u32 = WM_APP + 62;
 const RESCALE: u32 = WM_APP + 63;
 const RESTORED: u32 = WM_APP + 64;
 const RELABEL: u32 = WM_APP + 65;
+const MINIMIZED: u32 = WM_APP + 66;
+const CLOSE_APP: u32 = WM_APP + 67;
 const NAME: &str = "Snapling.Transfer.1";
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static WINDOW: AtomicUsize = AtomicUsize::new(0);
+
+// Exit goes through the same confirmation as the transfer window's own
+// close button. The UI thread remains responsive while a transfer finishes.
+pub fn defer_exit() -> bool {
+    let h = WINDOW.load(Ordering::Acquire) as HWND;
+    !h.is_null() && unsafe { PostMessageW(h, CLOSE_APP, 0, 0) != 0 }
+}
 
 pub fn relabel() {
     let h = WINDOW.load(Ordering::Acquire) as HWND;
@@ -143,6 +152,14 @@ struct Panel {
 impl Panel {
     fn active(&self) -> bool {
         self.state["active"] == true
+    }
+    // Never retire a helper between sending start and receiving its response.
+    fn idle(&self) -> bool {
+        !self.active()
+            && !self.waiting
+            && !self.sending
+            && self.queue.is_empty()
+            && self.progress.is_none()
     }
     fn files(&self) -> &[Value] {
         self.state["files"].as_array().map_or(&[], Vec::as_slice)
@@ -428,6 +445,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: usize, l: isize) -> isize {
             PostMessageW(h, RESCALE, 0, 0);
             0
         }
+        WM_SIZE if w == SIZE_MINIMIZED as usize => {
+            PostMessageW(h, MINIMIZED, 0, 0);
+            0
+        }
         WM_SIZE if w == SIZE_RESTORED as usize => {
             // Sent directly to the window procedure, including when sharing
             // expired while the window was minimized.
@@ -562,12 +583,14 @@ unsafe fn run() {
     ShowWindow(h, SW_SHOWNORMAL);
     SetForegroundWindow(h);
     SetFocus(h);
-    let Ok(helper) = Helper::start(h) else {
+    let Ok(first) = Helper::start(h) else {
         DestroyWindow(h);
         notice(t("无法打开传文件服务，请检查轻划的 kernel 目录。"));
         return;
     };
-    SetTimer(h, 1, 1000, None);
+    let mut service = Some(first);
+    let mut timer = false;
+    let mut quit_after_cleanup = false;
     let mut msg = MSG::default();
     let mut pressed = None;
     while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
@@ -576,8 +599,47 @@ unsafe fn run() {
             DispatchMessageW(&msg);
             continue;
         }
+        if service.is_none() {
+            match msg.message {
+                CLOSE | WM_CLOSE | CLOSE_APP => {
+                    quit_after_cleanup = msg.message == CLOSE_APP;
+                    break;
+                }
+                WM_KEYDOWN if msg.wParam as u16 == VK_ESCAPE => break,
+                RELABEL => {
+                    SetWindowTextW(h, wide(t("轻划 · 局域网传文件")).as_ptr());
+                    ui.status = None;
+                    continue;
+                }
+                RESTORED if IsIconic(h) == 0 => {
+                    let Ok(new) = Helper::start(h) else {
+                        notice(t("无法打开传文件服务，请检查轻划的 kernel 目录。"));
+                        break;
+                    };
+                    service = Some(new);
+                    ui.dead = false;
+                    ui.waiting = true;
+                    ui.state = Value::Null;
+                    ui.status = None;
+                }
+                WM_DROPFILES => {
+                    DragFinish(msg.wParam as HDROP);
+                    continue;
+                }
+                _ => {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                    continue;
+                }
+            }
+        }
+        let Some(helper) = &service else { continue };
         let mut action = None;
         match msg.message {
+            MINIMIZED => {
+                pressed = None;
+                ui.hover = None;
+            }
             RELABEL => {
                 SetWindowTextW(h, wide(t("轻划 · 局域网传文件")).as_ptr());
                 pressed = None;
@@ -590,7 +652,7 @@ unsafe fn run() {
                 loop {
                     match helper.events.try_recv() {
                         Ok(v) => {
-                            ui.event(&helper, v);
+                            ui.event(helper, v);
                             changed = true
                         }
                         Err(mpsc::TryRecvError::Disconnected) => {
@@ -660,7 +722,7 @@ unsafe fn run() {
                 let delta = ui.wheel.delta((msg.wParam >> 16) as i16 as i32, 1);
                 ui.scroll(delta)
             }
-            WM_DROPFILES => ui.enqueue(&helper, files::dropped(msg.wParam as HDROP)),
+            WM_DROPFILES => ui.enqueue(helper, files::dropped(msg.wParam as HDROP)),
             WM_KEYDOWN => match msg.wParam as u16 {
                 VK_ESCAPE => action = Some(Hit::Exit),
                 VK_TAB => ui.tab(GetKeyState(VK_SHIFT as i32) < 0),
@@ -674,7 +736,12 @@ unsafe fn run() {
                 0x4f if GetKeyState(VK_CONTROL as i32) < 0 => action = Some(Hit::Choose),
                 _ => continue,
             },
-            CLOSE | WM_CLOSE => action = Some(Hit::Exit),
+            CLOSE | WM_CLOSE | CLOSE_APP => {
+                if ui.active() && IsIconic(h) != 0 {
+                    ShowWindow(h, SW_RESTORE);
+                }
+                action = Some(Hit::Exit);
+            }
             _ => {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
@@ -682,16 +749,39 @@ unsafe fn run() {
             }
         }
         if let Some(k) = action
-            && ui.act(h, &helper, k)
+            && ui.act(h, helper, k)
         {
+            quit_after_cleanup = msg.message == CLOSE_APP;
             break;
         }
-        repaint(h, &mut ui)
+        let minimized = IsIconic(h) != 0;
+        let refresh = !minimized && (ui.active() || ui.status.is_some());
+        if refresh != timer {
+            if refresh {
+                timer = SetTimer(h, 1, 1000, None) != 0;
+            } else {
+                KillTimer(h, 1);
+                timer = false;
+            }
+        }
+        if minimized && ui.idle() {
+            // Keep the taskbar window. The inactive Node process and its pipe
+            // threads can go away, even when a share expired while minimized.
+            let old = service.take();
+            let _ = thread::Builder::new()
+                .name("lan-idle".into())
+                .spawn(move || drop(old));
+        } else {
+            repaint(h, &mut ui)
+        }
     }
     WINDOW.store(0, Ordering::Release);
     KillTimer(h, 1);
     DestroyWindow(h);
-    drop(helper);
+    drop(service);
+    if quit_after_cleanup {
+        PostMessageW(HOST.load(Ordering::Relaxed) as HWND, QUIT, 0, 0);
+    }
 }
 
 pub fn show() {
@@ -721,4 +811,23 @@ pub fn show() {
         RUNNING.store(false, Ordering::Release);
         notice(t("暂时无法打开传文件窗口。"))
     }
+}
+
+#[test]
+fn minimizing_cannot_retire_a_starting_or_active_transfer() {
+    let mut ui = Panel::default();
+    assert!(ui.idle());
+    ui.waiting = true;
+    assert!(!ui.idle());
+    ui.waiting = false;
+    ui.state = json!({"active":true});
+    assert!(!ui.idle());
+    ui.state = json!({"active":false});
+    ui.queue.push_back("sample.txt".into());
+    assert!(!ui.idle());
+    ui.queue.clear();
+    ui.sending = true;
+    assert!(!ui.idle());
+    ui.sending = false;
+    assert!(ui.idle());
 }

@@ -969,6 +969,7 @@ unsafe fn run() {
         match m {
             #[cfg(test)]
             desktop_test::LANGUAGE => app.language_choice(w as i32),
+            QUIT if lan::defer_exit() => continue,
             QUIT => break,
             bar::OPEN => app.open_bar(),
             bar::REFRESH => app.refresh_catalog(),
@@ -1114,7 +1115,9 @@ unsafe fn run() {
                             &app.bindings.key(2),
                         ],
                     )),
-                    6 => break,
+                    6 => {
+                        PostMessageW(host, QUIT, 0, 0);
+                    }
                     _ => (),
                 }
             }
