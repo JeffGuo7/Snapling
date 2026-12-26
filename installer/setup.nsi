@@ -3,12 +3,12 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.8.0"
+!define VERSION "0.9.0"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://github.com/JeffGuo7/Snapling"
 
-Name "${PRODUCT}"
+Name "$(SnaplingName)"
 OutFile "..\dist\Snapling-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Snapling"
 RequestExecutionLevel user
@@ -27,29 +27,33 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 
 !define MUI_ICON "..\assets\snapling.ico"
 !define MUI_UNICON "..\assets\snapling.ico"
-!define MUI_WELCOMEPAGE_TITLE "安装轻划"
-!define MUI_WELCOMEPAGE_TEXT "划词翻译，随手截图。$\r$\n$\r$\n翻译通过内置 Pi 连接在线模型。请自行配置服务商和密钥。翻译原文将发送给所选服务，可能产生费用。截图和本机文字识别无需联网。$\r$\n$\r$\n升级保留旧版模型文件，本版不再加载它们。原先使用本地翻译的用户需在模型设置中重新选择服务。$\r$\n$\r$\n程序将安装到当前用户目录，并创建桌面和开始菜单快捷方式。更新时会先退出正在运行的轻划。"
+!define MUI_WELCOMEPAGE_TITLE "$(IntroTitle)"
+!define MUI_WELCOMEPAGE_TEXT "$(IntroText)"
 !define MUI_WELCOMEPAGE_BGCOLOR "FFFFFF"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW welcome
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "轻划已安装"
-!define MUI_FINISHPAGE_TEXT "按 Alt + Q，点「模型设置」选择在线服务和模型，填入密钥并保存。$\r$\n$\r$\n选中文字，按鼠标中键查看译文。$\r$\n按 Ctrl + Alt + S 框选，按 T 翻译截图。$\r$\n只需识别文字时，搜「提取文字」在本机处理。$\r$\n$\r$\n点工具搜索右下角的「退出」即可退出轻划。"
+!define MUI_FINISHPAGE_TITLE "$(ReadyTitle)"
+!define MUI_FINISHPAGE_TEXT "$(ReadyText)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\snapling.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "立即启动轻划"
+!define MUI_FINISHPAGE_RUN_TEXT "$(LaunchNow)"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro MUI_LANGUAGE "Japanese"
+!insertmacro MUI_LANGUAGE "Korean"
+!include "languages.nsh"
 
 Function welcome
   GetDlgItem $0 $HWNDPARENT 1
-  SendMessage $0 ${WM_SETTEXT} 0 "STR:安装"
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:$(^InstallBtn)"
 FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_OK|MB_ICONSTOP "请在 64 位 Windows 上安装轻划。" /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(Only64)" /SD IDOK
     Abort
   ${EndIf}
   SetShellVarContext current
@@ -71,13 +75,13 @@ FunctionEnd
       IntOp $1 $1 - 1
     ${LoopUntil} $1 == 0
     ${If} $0 != 0
-      MessageBox MB_OK|MB_ICONSTOP "请从系统托盘退出轻划，然后重试。" /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "$(ExitFirst)" /SD IDOK
       Abort
     ${EndIf}
   ${EndIf}
 !macroend
 
-Section "轻划"
+Section "Snapling"
   !insertmacro CloseApp
   SetOverwrite on
   !include "..\target\installer-files.nsh"
@@ -89,19 +93,29 @@ Section "轻划"
   ${If} $1 == ""
     WriteRegStr HKCU "Software\Classes\.snapling" "" "Snapling.Plugin"
   ${EndIf}
-  WriteRegStr HKCU "Software\Classes\Snapling.Plugin" "" "轻划插件"
+  WriteRegStr HKCU "Software\Classes\Snapling.Plugin" "" "$(PluginFile)"
   WriteRegStr HKCU "Software\Classes\Snapling.Plugin\DefaultIcon" "" '"$INSTDIR\snapling.exe",0'
   WriteRegStr HKCU "Software\Classes\Snapling.Plugin\shell\open\command" "" '"$INSTDIR\snapling.exe" --install-plugin "%1"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
-  CreateShortcut "$DESKTOP\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "Alt + Q 打开轻划，划词后按滚轮翻译，Ctrl + Alt + S 截图"
-  CreateShortcut "$SMPROGRAMS\轻划.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "智能翻译与截图"
+  ; Keep the existing shortcut name across upgrades, including legacy installs.
   ReadRegStr $1 HKCU "${KEY}" "DisplayVersion"
+  ReadRegStr $3 HKCU "${KEY}" "ShortcutName"
+  ${If} $3 != "Snapling"
+  ${AndIf} $3 != "轻划"
+    StrCpy $3 "$(ShortcutName)"
+    ${If} $1 != ""
+      StrCpy $3 "轻划"
+    ${EndIf}
+  ${EndIf}
+  CreateShortcut "$DESKTOP\$3.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "$(ShortcutTip)"
+  CreateShortcut "$SMPROGRAMS\$3.lnk" "$INSTDIR\snapling.exe" "" "$INSTDIR\snapling-swift.ico" 0 SW_SHOWNORMAL "" "$(ShortcutTip)"
+  WriteRegStr HKCU "${KEY}" "ShortcutName" "$3"
   StrCpy $0 $1 4
   ${If} $0 == "0.3."
     ; Preserve files on upgrade and remember their ownership for uninstall.
     WriteRegDWORD HKCU "${KEY}" "LegacyBundled" 1
   ${EndIf}
-  WriteRegStr HKCU "${KEY}" "DisplayName" "${PRODUCT}"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "$(SnaplingName)"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\snapling.exe,0"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
@@ -119,8 +133,12 @@ SectionEnd
 Section "Uninstall"
   SetShellVarContext current
   !insertmacro CloseApp
-  Delete "$DESKTOP\轻划.lnk"
-  Delete "$SMPROGRAMS\轻划.lnk"
+  ReadRegStr $3 HKCU "${KEY}" "ShortcutName"
+  ${If} $3 != "Snapling"
+    StrCpy $3 "轻划"
+  ${EndIf}
+  Delete "$DESKTOP\$3.lnk"
+  Delete "$SMPROGRAMS\$3.lnk"
   !include "..\target\uninstaller-files.nsh"
   !include "uninstall-legacy.nsh"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Snapling"
@@ -134,6 +152,7 @@ Section "Uninstall"
   ; Keep the user's note and imported plugins on uninstall.
   Delete "$INSTDIR\plugins.lock"
   Delete "$INSTDIR\provider.json"
+  Delete "$INSTDIR\preferences.json"
   Delete "$INSTDIR\shortcuts.json"
   Delete "$INSTDIR\shortcuts.json.tmp"
   !include "..\target\credential-cleanup.nsh"

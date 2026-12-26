@@ -1,4 +1,4 @@
 interface:
   display_name: "轻划插件制作"
-  short_description: "为轻划制作可直接导入的本地文本工具或模型插件，并进行样例测试"
-  default_prompt: "使用 $snapling-plugin 为轻划生成一个可以直接导入的插件。"
+  short_description: "制作可导入轻划的多语言文本、模型或局域网插件，并校验示例"
+  default_prompt: "使用 $snapling-plugin 为轻划制作一个可直接导入的插件，附上多语言名称、测试结果和使用方法。"

@@ -55,12 +55,19 @@ jobs:
         run: cargo +stable build --release --locked
       - name: Test the native application
         run: cargo +stable test --release --locked
+      - name: Test sign-in preferences with a volatile registry key
+        if: runner.os == 'Windows'
+        run: cargo +stable test --locked --release roundtrip_in_scratch_key -- --ignored
       - name: Exercise the CLI without a desktop session
         if: runner.os != 'Windows'
         shell: bash
         run: |
           target/release/snapling --help
+          export SNAPLING_LANG=zh-CN
           printf 'jt' | target/release/snapling --search | grep -Fx '截图'
+          printf 'jt' | SNAPLING_LANG=en-US target/release/snapling --search | grep -Fx 'Capture'
+          printf '翻訳' | SNAPLING_LANG=ja-JP target/release/snapling --search | grep -Fx '翻訳'
+          printf '번역' | SNAPLING_LANG=ko-KR target/release/snapling --search | grep -Fx '번역'
           printf 'fy' | target/release/snapling --search | grep -Fx '翻译'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -71,4 +78,6 @@ jobs:
         run: npm --prefix kernel test
       - name: Check Windows kernel bundles and licenses
         if: runner.os == 'Windows'
-        run: npm --prefix kernel run build
+        run: |
+          npm --prefix kernel run build
+          node kernel/check-bundle.cjs

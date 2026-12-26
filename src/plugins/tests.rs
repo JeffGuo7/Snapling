@@ -235,3 +235,47 @@ fn bulk_install_is_atomic_and_export_only_contains_the_manifest() {
         assert_eq!(b.compare(&a), diff);
     }
 }
+
+#[test]
+fn localized_plugin_labels_are_searchable_but_never_executable() {
+    let mut manifest: Value = serde_json::from_slice(SLUG).unwrap();
+    let copy = json!({"name":"スラッグ作成","description":"英語の見出しを変換"});
+    manifest["locales"] = json!({"ja-JP":copy});
+    let plugin = Plugin::from_value(manifest.clone(), true).unwrap();
+    assert_eq!(plugin.transform("Hello Test").unwrap(), "hello-test");
+    assert_eq!(plugin.display_name(), plugin.name);
+    let mut catalog = Catalog::default();
+    let id = catalog.add(plugin).unwrap();
+    let mut search = Search::default();
+    catalog.search(&mut search, "スラッグ作成", false);
+    assert_eq!(search.current(), Action::Plugin(id));
+    catalog.search(&mut search, "見出し", true);
+    assert_eq!(search.current(), Action::Plugin(id));
+    for bad in [
+        json!({}),
+        json!({"xy":copy}),
+        json!({"ja-JP":{"name":"bad"}}),
+        json!({"ko-KR":{"name":"번역","description":"test"}}),
+        json!({"zh-CN":{"name":"测试","description":"本地","prompt":"never"}}),
+    ] {
+        manifest["locales"] = bad;
+        assert!(Plugin::from_value(manifest.clone(), true).is_err());
+    }
+}
+
+#[test]
+fn legacy_catalog_survives_translated_builtin_names_and_aliases() {
+    let mut raw: Value = serde_json::from_slice(SLUG).unwrap();
+    raw.as_object_mut().unwrap().remove("locales");
+    raw["aliases"] = json!(["번역", "電卓", "language", "color picker"]);
+    let old = Plugin::from_value(raw.clone(), false).unwrap();
+    let mut catalog = Catalog::default();
+    let idx = catalog.add(old).unwrap();
+    let mut results = Search::default();
+    for alias in ["번역", "電卓", "language", "color picker"] {
+        catalog.search(&mut results, alias, false);
+        assert_eq!(results.current(), Action::Plugin(idx));
+    }
+    raw["locales"] = json!({"ja-JP":{"name":"旧プラグイン","description":"テスト"}});
+    assert!(Plugin::from_value(raw, true).is_err());
+}

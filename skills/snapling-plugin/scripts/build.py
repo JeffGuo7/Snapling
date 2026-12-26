@@ -10,7 +10,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
 LIMIT = 32 * 1024
-ICONS = "calculator units notes ocr picker package text code spark link transfer".split()
+ICONS = "calculator units notes ocr picker package text code spark link transfer counter encode decode minify summary proof".split()
+LEGACY_ICONS = set(ICONS[:10])
 RESERVED = set("""
 翻译 fy fanyi translate translation 英汉 中英互译
 截图 jt jietu screenshot capture snip 截屏 截图翻译 截屏翻译 ocr
@@ -21,6 +22,18 @@ RESERVED = set("""
 服务商 密钥 model 截图识别 唤醒 快捷键 鼠标中键 中键 hotkey 唤醒与快捷键
 退出 退出轻划 翻译这段文字 开机自启
 """.split())
+LANGUAGES = ("zh-CN", "en-US", "ja-JP", "ko-KR")
+LOCALIZED = {
+    "翻訳", "翻譯", "번역", "translate text", "画面切取", "スクリーンショット", "キャプチャ",
+    "화면 캡처", "캡처", "translate screenshot", "画面翻訳", "화면 번역", "電卓", "계산기",
+    "unit converter", "単位換算", "단위 변환", "quick note", "メモ", "빠른 메모",
+    "extract text", "文字抽出", "문자 추출", "color picker", "色を取得", "색상 추출",
+    "manage plugins", "プラグイン", "拡張", "プラグイン管理", "플러그인", "플러그인 관리",
+    "読み込む", "가져오기", "语言", "界面语言", "language", "languages", "言語", "언어", "字号",
+    "font", "插件库", "插件市场", "library", "ストア", "資料室", "자료실", "設定", "설정",
+    "shortcuts", "キー", "起動とキー設定", "단축키", "호출 및 단축키", "models", "モデル",
+    "モデル設定", "모델", "모델 설정",
+}
 FORBIDDEN = re.compile(
     r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200b-\u200f"
     r"\u2028-\u202e\u2066-\u2069\ud800-\udfff\ufeff]"
@@ -137,7 +150,7 @@ def step(item, index):
 
 
 def validate(data):
-    fields(data, "schema id version name description aliases icon steps prompt capability example", "插件")
+    fields(data, "schema id version name description aliases icon steps prompt capability example locales", "插件")
     require(type(data.get("schema")) is int and data["schema"] == 1, "schema 必须是整数 1")
     slug = text(data.get("id"), "id", 3, 64)
     require("." in slug and not slug.startswith(("system.", "snapling."))
@@ -150,12 +163,23 @@ def validate(data):
     text(data.get("description"), "description", 1, 72, label=True)
     aliases = data.get("aliases")
     require(isinstance(aliases, list) and len(aliases) <= 12, "aliases 需为最多 12 项的数组")
-    used = RESERVED.copy()
+    reserved = RESERVED | LOCALIZED if "locales" in data else RESERVED
+    used = reserved.copy()
     for i, word in enumerate([name, *aliases]):
         if i:
             text(word, f"aliases[{i - 1}]", 1, 32, label=True)
         require(word.lower() not in used, f"名称或别名 {word!r} 重复或已由轻划使用")
         used.add(word.lower())
+    if "locales" in data:
+        locales = data["locales"]
+        fields(locales, " ".join(LANGUAGES), "locales")
+        require(locales, "locales 至少需要一种语言")
+        for tag, translation in locales.items():
+            prefix = f"locales.{tag}"
+            fields(translation, "name description", prefix)
+            value = text(translation.get("name"), prefix + ".name", 1, 32, label=True)
+            text(translation.get("description"), prefix + ".description", 1, 96, label=True)
+            require(value.lower() not in reserved, f"{prefix}.name 已由轻划使用")
     require(data.get("icon") in ICONS, "icon 可用值为 " + ", ".join(ICONS))
     require(len(data.keys() & {"steps", "prompt", "capability"}) == 1,
             "steps、prompt 与 capability 必须且只能选择一种")
@@ -185,22 +209,50 @@ def validate(data):
     return "本地步骤和 example 测试通过"
 
 
+def load(path):
+    require(path.is_file(), "输入路径需要指向普通文件")
+    with path.open("rb") as src:
+        raw = src.read(LIMIT + 1)
+    require(len(raw) <= LIMIT, "输入文件不能超过 32 KiB")
+    data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique,
+                      parse_constant=invalid_number)
+    return data, validate(data)
+
+
+def for_legacy(data):
+    """Return a copy for Snapling 0.8.0. The text operation must not change."""
+    validate(data)
+    require("capability" not in data, "轻划 0.8.0 不支持局域网传文件")
+    icons = {"counter": "text", "encode": "link", "decode": "link", "minify": "code",
+             "summary": "spark", "proof": "spark", "transfer": "package"}
+    result = {k: v for k, v in data.items() if k != "locales"}
+    result["icon"] = icons.get(data["icon"], data["icon"])
+    require(result["icon"] in LEGACY_ICONS, "轻划 0.8.0 不支持该图标")
+    validate(result)
+    return result
+
+
+def compact(data):
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    require(len(payload) <= LIMIT, "插件不能超过 32 KiB")
+    return payload
+
+
 def main():
     parser = argparse.ArgumentParser(description="检查并生成轻划 .snapling 插件")
     parser.add_argument("manifest", type=Path, help="UTF-8 JSON 清单或插件文件")
     parser.add_argument("-o", "--output", type=Path, help="输出位置，默认为源文件同目录的 <id>.snapling")
     parser.add_argument("--check", action="store_true", help="仅检查，不写文件")
+    parser.add_argument("--legacy", action="store_true",
+                        help="为 0.8.0 生成去掉 locales 的文本插件")
     args = parser.parse_args()
+    if args.legacy and (args.check or not args.output):
+        parser.error("--legacy 需要 -o 指定独立输出文件，不能与 --check 合用")
     try:
-        require(args.manifest.is_file(), "输入路径需要指向普通文件")
-        with args.manifest.open("rb") as src:
-            raw = src.read(LIMIT + 1)
-        require(len(raw) <= LIMIT, "输入文件不能超过 32 KiB")
-        data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique,
-                          parse_constant=invalid_number)
-        status = validate(data)
-        payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        require(len(payload) <= LIMIT, "插件不能超过 32 KiB")
+        data, status = load(args.manifest)
+        if args.legacy:
+            data = for_legacy(data)
+        payload = compact(data)
         if args.check:
             print(f"{data['id']} {data['version']}  {status}")
             return

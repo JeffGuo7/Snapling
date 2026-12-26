@@ -11,7 +11,7 @@ description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling �
 
 - 能用本机字符串变换完成的优先用 `steps`。参考[标题转短链名](assets/slug.snapling)、[JSON 美化](assets/json.snapling)、[新品商品名](assets/new-product-title.snapling)。输入框按单行处理，粘贴多行时会合并。输出可多行。
 - 摘要、润色等语义任务用 `prompt`。参考[中文润色](assets/polish.snapling)。说明目标、保留事项和输出格式。用户输入由宿主单独附上，不使用占位符。Windows 上每次执行前由用户确认，可能计费。插件不携带凭证、供应商或 URL，也不能替用户批准发出请求。不要自动进行真实在线测试。
-- 局域网互传文件用 `"capability":"lan-transfer"`。参考[局域网传文件](assets/lan-transfer.snapling)。只有集成此能力的 Windows 版轻划可以运行，公开的 0.8.0 尚不支持。清单只声明入口，不设地址、端口、目录或命令。宿主负责选网卡、开启共享、展示二维码和收发文件。
+- 局域网互传文件用 `"capability":"lan-transfer"`。参考[局域网传文件](assets/lan-transfer.snapling)。需要 Windows 版轻划 0.9.0+。清单只声明入口，不设地址、端口、目录或命令。宿主负责选网卡、开启共享、展示二维码和收发文件。
 - 需要读磁盘、监听按键、执行任意代码、自绘窗口、调用指定网络接口、操作剪贴板或截图的需求，说明 v1 能力边界。若需要新能力，先讨论宿主扩展。不得把脚本塞进字段，或把本地任务擅自改成上传内容的任务。
 
 ## 单文件协议 v1
@@ -25,9 +25,33 @@ description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling �
 | `version` | 三段十进制版本号，如 `1.0.0`。更新时递增 |
 | `name`、`description` | 必填，分别 1–24、1–72 字。名称清晰，描述给出操作或示例 |
 | `aliases` | 必填数组，0–12 项，每项 1–32 字。与名称、系统指令和现有插件大小写不敏感去重。优先中文短词、拼音、英文名称 |
-| `icon` | 仅从 `calculator units notes ocr picker package text code spark link transfer` 选一个内置图标。面向公开的 0.8.0 时避开新增的 `transfer`。无合适项用 `package` |
+| `icon` | 选一个内置图标。通用为 `calculator units notes ocr picker package text code spark link`，0.9.0+ 还支持 `transfer counter encode decode minify summary proof`。无合适项用 `package` |
+| `locales` | 0.9.0+ 可选。仅支持 `zh-CN en-US ja-JP ko-KR`。每项只含 `name` 1–32 字与 `description` 1–96 字，缺失语言回退到顶层文案 |
 | `steps`、`prompt` 或 `capability` | 三选一。`steps` 含 1–16 步。`prompt` 为 1–2048 字指令。`capability` 只接受字符串 `lan-transfer` |
 | `example` | 仅 `steps` 可用。对象仅含 `input` 与 `output` 字符串。提供可复测的普通样例，轻划导入会校验。不要放用户隐私或密钥 |
+
+### 语言与兼容性
+
+新插件优先给四种界面提供自然的短名称和操作说明。中文作为顶层文案时可省略 `zh-CN`。所有名称都能用于搜索，不必为同一名称占用别名。插件的指令、数据去向和能力不能随界面语言变化。输出需跟随输入语言时在 `prompt` 中明确约定。不要声称此字段能给宿主增加新语言。
+
+```json
+{
+  "schema": 1,
+  "id": "myteam.count-text",
+  "version": "1.0.0",
+  "name": "文本长度",
+  "description": "计算字符数量，含空格",
+  "aliases": ["textlen"],
+  "icon": "counter",
+  "locales": {
+    "en-US": {"name": "Text length", "description": "Count characters including spaces"},
+    "ja-JP": {"name": "文字の長さ", "description": "空白を含む文字数を数えます"},
+    "ko-KR": {"name": "텍스트 길이", "description": "공백을 포함한 글자 수를 셉니다"}
+  },
+  "steps": ["count"],
+  "example": {"input": "A 中あ한", "output": "5"}
+}
+```
 
 ### 本地处理步骤
 
@@ -49,12 +73,14 @@ python scripts/build.py /work/manifest.json -o /work/my-tool.snapling
 python scripts/build.py --check /work/my-tool.snapling
 ```
 
+需要兼容 0.8.0 时另存文本插件，运行 `python scripts/build.py /work/my-tool.snapling --legacy -o /work/my-tool-0.8.snapling`。它会移除多语言标签、替换不兼容的图标，保留同一 ID 和实际处理逻辑。选择与宿主匹配的一份安装即可。0.8.0 不支持传文件。
+
 本地模式要验证一个典型样例，并尝试中文、空格或非法输入。检查器只检查文件和样例，无法预知对方机器上的名称冲突。缺少 Python 时仍可直接写 JSON 成品并对照规范检查，说明未运行脚本。模型模式报告格式检查结果，明确有无真实请求。
 
 传文件模式的格式检查不会启动共享。向用户说明，同一可信局域网内可用浏览器扫码或打开链接双向收发，使用 HTTP 明文，持有链接的人都能上传和下载。单个文件上限 512 MiB，总量 1 GiB。会话最长 30 分钟，用户结束共享时清除临时文件。验证收发时使用临时测试文件，核对两端字节一致，再结束测试会话。区分同机测试和真实跨设备验证。
 
-交付可点击的 `.snapling` 文件、搜索词、样例和数据去向。支持插件的 Windows 版可通过「插件 → 导入插件」选择文件，也可以在关联生效后双击文件。用户确认导入后搜索名称并回车。文本插件输入文本再按回车，传文件插件会打开轻划的桌面小窗，点「开始共享」才对局域网开放，访客通过浏览器收发。未获请求时不要安装到用户系统，也不要替用户发布。旧版 0.7.0 不支持导入。
+交付可点击的 `.snapling` 文件、搜索词、样例和数据去向。支持插件的 Windows 版可通过「插件 → 导入插件」选择文件，也可以在关联生效后双击文件。在 0.9.0+ 的插件页面可拖入文件、粘贴文件或按 Ctrl+I 多选。用户确认导入后搜索名称并回车。文本插件输入文本再按回车，传文件插件会打开轻划的桌面小窗，点「开始共享」才对局域网开放，访客通过浏览器收发。未获请求时不要安装到用户系统，也不要替用户发布。旧版 0.7.0 不支持导入。
 
 ## 向插件目录投稿
 
-用户要求投稿时，在独立的 Snapling-Plugins 仓库阅读 [贡献指南](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md)。把成品和说明置于 `plugins/community/<id>/`，附上真实作者、原始链接、许可与再分发授权。保留原始许可文本，不要改动 Skill 内的示例。用 Python 运行 `scripts/catalog.py --write` 与 `scripts/catalog.py` 校验，提交时附测试范围。如果只收到这个 Skill，可从 [社区仓库](https://github.com/JeffGuo7/Snapling-Plugins) 查阅最新投稿规则。没有用户明确授权时只交付本地成品。
+用户要求投稿时，在独立的 Snapling-Plugins 仓库阅读 [贡献指南](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md)。可以在[四语插件库](https://jeffguo7.github.io/Snapling-Plugins/)本地预览投稿草稿，或在插件仓库根目录运行 `python scripts/submit.py --help` 了解离线准备流程。默认只预览，`--write` 生成社区目录和索引，不会提交。也可手动把成品和说明置于 `plugins/community/<id>/`，附上真实作者、原始链接、许可与再分发授权。保留原始许可文本，不要改动 Skill 内的示例。用 Python 运行 `scripts/catalog.py --write` 与 `scripts/catalog.py` 校验，提交时附测试范围。如果只收到这个 Skill，可从 [社区仓库](https://github.com/JeffGuo7/Snapling-Plugins) 查阅最新投稿规则。没有用户明确授权时只交付本地成品。

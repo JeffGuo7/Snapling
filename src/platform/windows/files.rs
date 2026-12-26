@@ -74,12 +74,12 @@ pub unsafe fn has_files() -> bool {
 }
 pub unsafe fn paste(owner: HWND) -> Result<Vec<String>, String> {
     if OpenClipboard(owner) == 0 {
-        return Err("剪贴板正忙，请重试。".into());
+        return Err(t("剪贴板正忙，请重试。").into());
     }
     let handle = GetClipboardData(CF_HDROP);
     // The clipboard owns this handle. Never finish or free it.
     let paths = if handle.is_null() {
-        Err("请先在文件夹中复制插件文件。".into())
+        Err(t("请先在文件夹中复制插件文件。").into())
     } else {
         from_handle(handle)
     };

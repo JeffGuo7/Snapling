@@ -36,7 +36,7 @@ fn write(key: &str, cmd: &[u16], on: bool) -> Result<(), &'static str> {
     let status = unsafe {
         if on {
             if cmd.len() > 261 {
-                return Err("轻划安装路径过长，无法设置开机自启。");
+                return Err(t("轻划安装路径过长，无法设置开机自启。"));
             }
             RegSetKeyValueW(
                 HKEY_CURRENT_USER,
@@ -53,7 +53,9 @@ fn write(key: &str, cmd: &[u16], on: bool) -> Result<(), &'static str> {
     if status == ERROR_SUCCESS || (!on && status == ERROR_FILE_NOT_FOUND) {
         Ok(())
     } else {
-        Err(ERROR)
+        #[cfg(test)]
+        eprintln!("Registry error {status}, enable={on}");
+        Err(t(ERROR))
     }
 }
 
@@ -61,7 +63,7 @@ pub fn enabled() -> bool {
     std::env::current_exe().is_ok_and(|path| matches_entry(RUN, &command(&path)))
 }
 pub fn toggle() -> Result<bool, &'static str> {
-    let cmd = command(&std::env::current_exe().map_err(|_| ERROR)?);
+    let cmd = command(&std::env::current_exe().map_err(|_| t(ERROR))?);
     let on = !matches_entry(RUN, &cmd);
     write(RUN, &cmd, on)?;
     Ok(on)
@@ -87,14 +89,42 @@ fn roundtrip_in_scratch_key() {
             .unwrap()
             .as_nanos()
     );
+    // Match the existing sign-in key without creating a real sign-in entry.
+    // The disposable key is volatile even if this test process is interrupted.
+    let mut scratch = null_mut();
+    let mut created = 0;
+    assert_eq!(
+        unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                wide(&key).as_ptr(),
+                0,
+                null(),
+                REG_OPTION_VOLATILE,
+                KEY_SET_VALUE | KEY_QUERY_VALUE,
+                null(),
+                &mut scratch,
+                &mut created,
+            )
+        },
+        ERROR_SUCCESS,
+        "create volatile test key"
+    );
+    unsafe { RegCloseKey(scratch) };
+    assert_eq!(created, REG_CREATED_NEW_KEY);
+    struct Scratch(Vec<u16>);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            unsafe {
+                RegDeleteKeyW(HKEY_CURRENT_USER, self.0.as_ptr());
+            }
+        }
+    }
+    let _scratch = Scratch(wide(&key));
     let cmd = command(std::path::Path::new(r"C:\Program Files\轻划\snapling.exe"));
     assert!(!matches_entry(&key, &cmd));
     write(&key, &cmd, true).unwrap();
     assert!(matches_entry(&key, &cmd));
     write(&key, &cmd, false).unwrap();
     assert!(!matches_entry(&key, &cmd));
-    assert_eq!(
-        unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, wide(&key).as_ptr()) },
-        ERROR_SUCCESS
-    );
 }

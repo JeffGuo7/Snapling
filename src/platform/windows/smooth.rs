@@ -2,7 +2,7 @@
 use super::*;
 use windows_sys::Win32::Graphics::GdiPlus::*;
 
-type FontEntry = ((i32, bool), *mut GpFont);
+type FontEntry = ((i32, bool, locale::Language), *mut GpFont);
 struct Runtime {
     token: usize,
     fonts: RefCell<Vec<FontEntry>>,
@@ -15,7 +15,9 @@ impl Runtime {
             ..Default::default()
         };
         unsafe {
-            GdiplusStartup(&mut token, &input, null_mut());
+            if GdiplusStartup(&mut token, &input, null_mut()) != 0 {
+                token = 0;
+            }
         }
         Self {
             token,
@@ -23,6 +25,7 @@ impl Runtime {
         }
     }
     unsafe fn font(&self, dc: HDC, key: (i32, bool)) -> *mut GpFont {
+        let key = (key.0, key.1, locale::ui());
         let mut fonts = self.fonts.borrow_mut();
         if let Some((_, font)) = fonts.iter().find(|(k, _)| *k == key) {
             return *font;
@@ -50,13 +53,30 @@ impl Drop for Runtime {
         }
     }
 }
-thread_local! {static RUNTIME: Runtime = Runtime::start();}
+// Complete GDI+ shutdown on the owning UI thread before its Windows
+// thread-detach callbacks run, once all drawing objects are gone.
+thread_local! {static RUNTIME: RefCell<Option<Runtime>> = const {RefCell::new(None)};}
+#[must_use]
+pub struct Session;
+impl Session {
+    pub fn start() -> Self {
+        RUNTIME.set(Some(Runtime::start()));
+        Self
+    }
+}
+impl Drop for Session {
+    fn drop(&mut self) {
+        drop(RUNTIME.take());
+    }
+}
 
 struct Canvas(*mut GpGraphics);
 impl Canvas {
     unsafe fn new(dc: HDC) -> Option<Self> {
         let mut g = null_mut();
-        if !RUNTIME.with(|rt| rt.token != 0) || GdipCreateFromHDC(dc, &mut g) != 0 {
+        if !RUNTIME.with_borrow(|rt| rt.as_ref().is_some_and(|v| v.token != 0))
+            || GdipCreateFromHDC(dc, &mut g) != 0
+        {
             return None;
         }
         GdipSetSmoothingMode(g, SmoothingModeAntiAlias8x8);
@@ -132,7 +152,7 @@ pub fn label(dc: HDC, text: &[u16], r: RECT, ink: u32, key: (i32, bool), center:
         let Some(g) = Canvas::new(dc) else {
             return false;
         };
-        let font = RUNTIME.with(|rt| rt.font(dc, key));
+        let font = RUNTIME.with_borrow(|rt| rt.as_ref().map_or(null_mut(), |v| v.font(dc, key)));
         if font.is_null() {
             return false;
         }

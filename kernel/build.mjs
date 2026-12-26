@@ -2,12 +2,14 @@ import { build } from 'esbuild'
 import { readFileSync, mkdirSync, copyFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { catalogs } from './catalog.mjs'
+import { buildGuest } from './guest.mjs'
 import { models, vision } from './translate.mjs'
 const dir = '../target/pi'
 mkdirSync(dir, {recursive:true})
 // Separate entry point, only loaded when the LAN plugin is opened.
 const lan = await build({entryPoints:['lan.mjs'], bundle:true, outfile:dir+'/lan.cjs',
-    loader:{'.html':'text','.svg':'text'}, platform:'node', target:'node24',
+    define:{GUEST_PAGE:JSON.stringify(buildGuest())},
+    platform:'node', target:'node24',
     minify:true, metafile:true, legalComments:'inline'})
 const output = await build({entryPoints:['main.mjs'], bundle:true, outfile:dir+'/pi.cjs',
     // Gemini only needs the fetch client. Skip Node's ADC, metadata and proxy dependencies.

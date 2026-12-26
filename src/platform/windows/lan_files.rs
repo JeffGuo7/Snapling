@@ -16,7 +16,7 @@ fn suggested_name(raw: &str) -> String {
         .trim_end_matches(['.', ' '])
         .replace(unsafe_char, "_");
     if name.is_empty() || name.encode_utf16().count() > 255 {
-        return "收到的文件".into();
+        return t("收到的文件").into();
     }
     let stem = name
         .split('.')
@@ -59,12 +59,12 @@ unsafe fn dialog(owner: HWND, suggested: Option<&str>) -> Result<Vec<u16>, Strin
         flags |= OFN_NOTESTFILECREATE;
         let name = wide(&suggested_name(raw));
         buf[..name.len()].copy_from_slice(&name);
-        wide("另存为新文件")
+        wide(t("另存为新文件"))
     } else {
         flags |= OFN_FILEMUSTEXIST | OFN_ALLOWMULTISELECT;
-        wide("选择要发送的文件")
+        wide(t("选择要发送的文件"))
     };
-    let filter = wide("所有文件\0*.*\0");
+    let filter = wide(&format!("{}\0*.*\0", t("所有文件")));
     let mut dlg = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as _,
         hwndOwner: owner,
@@ -85,8 +85,8 @@ unsafe fn dialog(owner: HWND, suggested: Option<&str>) -> Result<Vec<u16>, Strin
     }
     match CommDlgExtendedError() {
         0 => Ok(Vec::new()),
-        FNERR_BUFFERTOOSMALL => Err("文件路径过长，请分批选择。".into()),
-        _ => Err("文件选择窗口出错，请重试。".into()),
+        FNERR_BUFFERTOOSMALL => Err(t("文件路径过长，请分批选择。").into()),
+        _ => Err(t("文件选择窗口出错，请重试。").into()),
     }
 }
 
@@ -110,20 +110,21 @@ pub unsafe fn save(owner: HWND, suggested: &str) -> Result<Option<String>, Strin
         .and_then(|s| s.to_str())
         .ok_or(BAD_PATH)?;
     if name != suggested_name(name) {
-        return Err("文件名包含无效字符，请重新命名。".into());
+        return Err(t("文件名包含无效字符，请重新命名。").into());
     }
     // The helper uses exclusive creation even if this check races another save.
-    if target.try_exists().map_err(|_| "无法检查保存位置。")? {
-        return Err("已有同名文件，请另选名称或目录。".into());
+    if target.try_exists().map_err(|_| t("无法检查保存位置。"))? {
+        return Err(t("已有同名文件，请另选名称或目录。").into());
     }
     if risky(name)
         && MessageBoxW(
             owner,
-            wide(&format!(
-                "「{name}」可能运行程序或修改系统。仅在确认来源可信时保存。继续吗？"
+            wide(&locale::render(
+                "「{}」可能运行程序或修改系统。仅在确认来源可信时保存。继续吗？",
+                &[name],
             ))
             .as_ptr(),
-            wide("轻划 · 保存文件").as_ptr(),
+            wide(t("轻划 · 保存文件")).as_ptr(),
             MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
         ) != IDYES
     {

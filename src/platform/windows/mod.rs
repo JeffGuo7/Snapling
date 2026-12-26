@@ -1,16 +1,20 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 mod bar;
 mod compat;
+#[cfg(test)]
+mod desktop_test;
 mod draw;
 mod files;
 mod input;
 mod lan;
 mod lan_files;
+mod languages;
 mod ocr;
 mod panel;
 mod pick;
 mod picture;
 mod provider;
+mod reading;
 mod region;
 mod selection;
 mod smooth;
@@ -22,6 +26,7 @@ use snapling::{engine, tools, tools::Action};
 use draw::*;
 use input::*;
 use panel::*;
+use snapling::locale::{self, t};
 use std::{
     cell::{OnceCell, RefCell},
     ptr::{null, null_mut},
@@ -66,8 +71,8 @@ fn notice(s: &str) {
     unsafe {
         MessageBoxW(
             null_mut(),
-            wide(s).as_ptr(),
-            wide("轻划").as_ptr(),
+            wide(t(s)).as_ptr(),
+            wide(t("轻划")).as_ptr(),
             MB_OK | MB_ICONINFORMATION | MB_TOPMOST,
         );
     }
@@ -169,7 +174,7 @@ unsafe fn tray(h: HWND, op: u32, icon: HICON) -> bool {
         hIcon: icon,
         ..Default::default()
     };
-    let tip = wide("轻划  ·  中键打开工具搜索，划词后中键翻译");
+    let tip = wide(t("轻划  ·  中键打开工具搜索，划词后中键翻译"));
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(op, &n) != 0
 }
@@ -185,10 +190,20 @@ unsafe fn menu(h: HWND, bindings: &wake::Bindings) -> i32 {
         m,
         MF_STRING | check | if bindings.hook { 0 } else { MF_GRAYED },
         1,
-        wide("启用鼠标中键").as_ptr(),
+        wide(t("启用鼠标中键")).as_ptr(),
     );
-    AppendMenuW(m, MF_STRING, 13, wide("插件管理…").as_ptr());
-    AppendMenuW(m, MF_STRING, 12, wide("唤醒与快捷键…").as_ptr());
+    let lang_menu = CreatePopupMenu();
+    if !lang_menu.is_null() {
+        languages::append(lang_menu);
+        AppendMenuW(
+            m,
+            MF_POPUP,
+            lang_menu as usize,
+            wide(t("语言与阅读")).as_ptr(),
+        );
+    }
+    AppendMenuW(m, MF_STRING, 13, wide(t("插件管理…")).as_ptr());
+    AppendMenuW(m, MF_STRING, 12, wide(t("唤醒与快捷键…")).as_ptr());
     let extra = if TOOLBAR.load(Ordering::Relaxed) {
         MF_CHECKED
     } else {
@@ -198,21 +213,21 @@ unsafe fn menu(h: HWND, bindings: &wake::Bindings) -> i32 {
         m,
         MF_STRING | extra | if check == 0 { MF_GRAYED } else { 0 },
         7,
-        wide("未划词时中键打开工具搜索").as_ptr(),
+        wide(t("未划词时中键打开工具搜索")).as_ptr(),
     );
     AppendMenuW(
         m,
         MF_STRING | if startup::enabled() { MF_CHECKED } else { 0 },
         11,
-        wide("开机自启").as_ptr(),
+        wide(t("开机自启")).as_ptr(),
     );
-    AppendMenuW(m, MF_STRING, 10, wide("模型与密钥…").as_ptr());
+    AppendMenuW(m, MF_STRING, 10, wide(t("模型与密钥…")).as_ptr());
     AppendMenuW(m, MF_STRING, 2, wide(&bindings.label(1)).as_ptr());
-    AppendMenuW(m, MF_STRING, 3, wide("翻译剪贴板").as_ptr());
+    AppendMenuW(m, MF_STRING, 3, wide(t("翻译剪贴板")).as_ptr());
     AppendMenuW(m, MF_STRING, 4, wide(&bindings.label(2)).as_ptr());
     AppendMenuW(m, MF_SEPARATOR, 0, null());
-    AppendMenuW(m, MF_STRING, 5, wide("使用说明").as_ptr());
-    AppendMenuW(m, MF_STRING, 6, wide("退出轻划").as_ptr());
+    AppendMenuW(m, MF_STRING, 5, wide(t("使用说明")).as_ptr());
+    AppendMenuW(m, MF_STRING, 6, wide(t("退出轻划")).as_ptr());
     let p = cursor();
     SetForegroundWindow(h);
     let ret = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, h, null());
@@ -227,9 +242,9 @@ unsafe fn choose_save() -> Option<std::path::PathBuf> {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
-    let name = wide(&format!("截图-{ts}.png"));
+    let name = wide(&locale::render("截图-{}.png", &[&ts.to_string()]));
     path[..name.len()].copy_from_slice(&name);
-    let filter = wide("PNG 图片\0*.png\0");
+    let filter = wide(&format!("{}\0*.png\0", t("PNG 图片")));
     let ext = wide("png");
     let mut f = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as _,
@@ -411,7 +426,7 @@ impl App {
         if self.bar.visible {
             self.bar.busy = false;
             self.bar.valid = r.result.is_ok();
-            self.bar.body = r.result.unwrap_or_else(|e| e);
+            self.bar.body = r.result.unwrap_or_else(|e| t(&e).to_string());
             self.bar.paint();
             return;
         }
@@ -434,22 +449,17 @@ impl App {
         c.failed = r.result.is_err();
         if c.extract {
             c.valid = r.result.is_ok();
-            c.body = r.result.unwrap_or_else(|e| e);
-            c.title = "提取文字  ·  本机识别".into();
+            c.body = r.result.unwrap_or_else(|e| t(&e).to_string());
+            c.title = t("提取文字  ·  本机识别").into();
             self.paint();
             return;
         }
-        c.title = if engine::direction(&r.src) == "zh-en" {
-            "中文 → 英语"
-        } else {
-            "英语 → 中文"
-        }
-        .into();
+        c.title = engine::label(&r.src);
         c.source = r.src;
         c.paste = c.source.is_empty() && !c.screenshot;
         c.valid = r.result.is_ok();
         if c.screenshot {
-            c.title = format!("截图翻译  ·  {}", c.title);
+            c.title = format!("{}  ·  {}", t("截图翻译"), c.title);
             if let Some(view) = &mut c.preview
                 && let Some(Ok(pixels)) = image
             {
@@ -467,12 +477,12 @@ impl App {
         }
         c.body = r.result.unwrap_or_else(|err| {
             c.title = if c.screenshot {
-                "截图翻译"
+                t("截图翻译")
             } else {
-                "轻划翻译"
+                t("轻划翻译")
             }
             .into();
-            err
+            t(&err).to_string()
         });
         self.paint();
     }
@@ -483,11 +493,11 @@ impl App {
         self.hide();
         DwmFlush();
         let Some(mut shot) = Shot::capture() else {
-            notice("无法截取当前桌面。");
+            notice(t("无法截取当前桌面。"));
             return;
         };
         let Some(frame) = Surface::new(shot.original.w, shot.original.h, None) else {
-            notice("无法分配截图画布。");
+            notice(t("无法分配截图画布。"));
             return;
         };
         FRAME.set(Some(frame));
@@ -502,8 +512,8 @@ impl App {
         self.hide();
         let mut c = Card::new(cursor());
         c.extract = true;
-        c.title = "提取文字  ·  本机识别".into();
-        c.body = "正在本机识别选区文字…".into();
+        c.title = t("提取文字  ·  本机识别").into();
+        c.body = t("正在本机识别选区文字…").into();
         self.card = Some(c);
         HAS_CARD.store(true, Ordering::Relaxed);
         RegisterHotKey(self.host, 3, MOD_NOREPEAT, VK_ESCAPE as _);
@@ -520,17 +530,17 @@ impl App {
         let input = match choice {
             Some(c) if c.ocr == snapling::provider::OcrMode::Vision => {
                 if !c.supports_image(std::env::current_exe().unwrap().parent().unwrap()) {
-                    notice("该模型不支持图片。请在模型设置中选择本机识别。");
+                    notice(t("该模型不支持图片。请在模型设置中选择本机识别。"));
                     return;
                 }
-                let message = format!(
+                let message = locale::render(
                     "将这次框选的图片发给 {} 的 {} 识别并翻译？\n\n图片可能包含隐私信息，并可能产生费用。",
-                    c.provider, c.model
+                    &[&c.provider, &c.model],
                 );
                 if MessageBoxW(
                     self.host,
                     wide(&message).as_ptr(),
-                    wide("轻划 · 发送本次截图").as_ptr(),
+                    wide(t("轻划 · 发送本次截图")).as_ptr(),
                     MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_TOPMOST,
                 ) != IDYES
                 {
@@ -543,8 +553,8 @@ impl App {
         let mut card = Card::new(cursor());
         card.screenshot = true;
         card.preview = Some(picture::Preview::new(crop, origin));
-        card.title = "截图翻译".into();
-        card.body = "正在识别并翻译选区文字…".into();
+        card.title = t("截图翻译").into();
+        card.body = t("正在识别并翻译选区文字…").into();
         HAS_CARD.store(true, Ordering::Relaxed);
         self.card = Some(card);
         RegisterHotKey(self.host, 3, MOD_NOREPEAT, VK_ESCAPE as _);
@@ -577,7 +587,7 @@ impl App {
         }
         let Some(pixels) = sh.original.pixels(r) else {
             self.hide();
-            notice("未能提取选区。");
+            notice(t("未能提取选区。"));
             return;
         };
         if action == ShotAction::Translate {
@@ -606,7 +616,7 @@ impl App {
             if copy_pixels(self.host, w, h, &pixels) {
                 self.hide()
             } else {
-                notice("剪贴板被占用，请重试。")
+                notice(t("剪贴板被占用，请重试。"))
             }
             return;
         }
@@ -614,7 +624,7 @@ impl App {
         if let Some(path) = choose_save()
             && save_png(&path, w, h, pixels).is_err()
         {
-            notice("保存失败，请检查文件夹权限。")
+            notice(t("保存失败，请检查文件夹权限。"))
         }
     }
     unsafe fn click(&mut self, h: HWND, m: u32, p: POINT) {
@@ -649,6 +659,15 @@ impl App {
                     Action::Paste => {
                         self.translate(Some(clip_read(self.host).unwrap_or_default()), 0)
                     }
+                    Action::Original => {
+                        c.flip();
+                        self.paint();
+                    }
+                    Action::Zoom(by) => {
+                        if languages::zoom(by) {
+                            self.paint()
+                        }
+                    }
                     Action::Compare => {
                         if let Some(preview) = &mut c.preview {
                             preview.compare = !preview.compare;
@@ -664,7 +683,7 @@ impl App {
                                 if copy_pixels(self.host, w, height, bytes) {
                                     self.hide()
                                 } else {
-                                    notice("剪贴板被占用，请重试。")
+                                    notice(t("剪贴板被占用，请重试。"))
                                 }
                             } else {
                                 let pixels = std::mem::take(bytes);
@@ -672,15 +691,18 @@ impl App {
                                 if let Some(path) = choose_save()
                                     && save_png(&path, w, height, pixels).is_err()
                                 {
-                                    notice("保存失败，请检查文件夹权限。")
+                                    notice(t("保存失败，请检查文件夹权限。"))
                                 }
                             }
                         }
                     }
-                    Action::CopySource => {
+                    action
+                        if action == Action::CopySource
+                            || (c.original && m == WM_LBUTTONDBLCLK) =>
+                    {
                         c.source_copied = copy_text(self.host, &c.source);
                         if !c.source_copied {
-                            notice("剪贴板被占用，请重试。")
+                            notice(t("剪贴板被占用，请重试。"))
                         }
                         self.paint_controls();
                     }
@@ -691,7 +713,7 @@ impl App {
                     a if c.valid && (a == Action::Copy || m == WM_LBUTTONDBLCLK) => {
                         c.copied = copy_text(self.host, &c.body);
                         if !c.copied {
-                            notice("剪贴板被占用，请重试。")
+                            notice(t("剪贴板被占用，请重试。"))
                         }
                         self.paint_controls()
                     }
@@ -748,6 +770,7 @@ impl App {
 
 unsafe fn run() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    languages::init();
     let class = wide("Snapling.Light.1");
     let title = wide("轻划");
     let installing = std::env::args_os()
@@ -825,13 +848,14 @@ unsafe fn run() {
     let overlay = create(WS_EX_TOPMOST, wide("框选截图").as_ptr());
     let launch = create(WS_EX_TOPMOST, wide("轻划输入栏").as_ptr());
     SetWindowLongPtrW(launch, GWL_STYLE, (WS_POPUP | WS_CLIPCHILDREN) as _);
+    let _drawing = smooth::Session::start();
     let Some(bar) = bar::Bar::create(launch) else {
-        notice("创建输入栏失败。");
+        notice(t("创建输入栏失败。"));
         return;
     };
     let edit = bar.edit;
     if host.is_null() || popup.is_null() || overlay.is_null() {
-        notice("创建窗口失败。");
+        notice(t("创建窗口失败。"));
         return;
     }
     let attr = 2i32;
@@ -870,7 +894,12 @@ unsafe fn run() {
     let diag = std::env::args().any(|s| s == "--diagnose");
     let mut tray_ok = tray(host, NIM_ADD, icon);
     if diag {
-        println!("bar={hot_b}");
+        println!(
+            "bar={hot_b} startup={} language={} font={}",
+            startup::enabled(),
+            locale::ui().tag(),
+            locale::prefs().font
+        );
         println!(
             "hook={} screenshot={} translate={} tray={} err={}",
             !hook.is_null(),
@@ -908,6 +937,8 @@ unsafe fn run() {
         translator: OnceCell::new(),
         bindings,
     };
+    #[cfg(test)]
+    desktop_test::reading_sample();
     if !diag && !std::env::args().any(|v| v == "--background") {
         app.open_bar();
     }
@@ -936,6 +967,8 @@ unsafe fn run() {
             None
         };
         match m {
+            #[cfg(test)]
+            desktop_test::LANGUAGE => app.language_choice(w as i32),
             QUIT => break,
             bar::OPEN => app.open_bar(),
             bar::REFRESH => app.refresh_catalog(),
@@ -943,6 +976,9 @@ unsafe fn run() {
                 app.hide()
             }
             bar::CHANGED if app.bar.visible => app.sync_query(),
+            languages::REFRESH => {
+                tray(host, NIM_MODIFY, icon);
+            }
             WM_HOTKEY if shortcut == Some(wake::Route::Open) => {
                 if app.bar.visible {
                     app.dismiss_bar()
@@ -959,7 +995,13 @@ unsafe fn run() {
                 app.bar_key(w as u16, l & (1 << 30) != 0)
             }
             WM_MOUSEWHEEL if app.bar.visible && (h == launch || h == edit) => {
-                if app.bar.wheel(w as u32 as i32 >> 16) {
+                let delta = w as u32 as i32 >> 16;
+                let changed = if app.bar.valid && GetKeyState(VK_CONTROL as i32) < 0 {
+                    app.bar.zoom_wheel(delta)
+                } else {
+                    app.bar.wheel(delta)
+                };
+                if changed {
                     app.bar.paint();
                 }
             }
@@ -1043,6 +1085,11 @@ unsafe fn run() {
                     SetForegroundWindow(fg);
                 }
                 match cmd {
+                    100..=156 => {
+                        if languages::select(cmd) {
+                            tray(host, NIM_MODIFY, icon);
+                        }
+                    }
                     8 => app.open_bar(),
                     10 => app.settings(),
                     12 => app.wake_settings(),
@@ -1059,11 +1106,13 @@ unsafe fn run() {
                     2 => app.translate(None, fg as usize),
                     3 => app.translate(Some(clip_read(host).unwrap_or_default()), 0),
                     4 => app.capture(),
-                    5 => notice(&format!(
-                        "轻划  ·  中英互译与截图\n\n点「模型设置」选择服务商和模型，填写密钥。在线翻译会发送原文。\n\n{} 打开工具搜索。上下键选择，回车打开。输入整句可直接翻译，Ctrl + Enter 强制翻译原文。\n拖选或双击选词后，在选区附近按滚轮翻译。\n也可按 {}，双击译文复制，点外部关闭。\n若 uTools 也弹出，可将其超级面板触发键改为长按右键。\n\n{} 框选，T 翻译，回车或双击复制，S 保存，Esc 取消。\n默认在本机识别。在线翻译发送原文，视觉模型每次发送截图前都会询问。\n在工具搜索左下角或托盘菜单切换开机自启。\n未划词时按中键打开工具搜索，再按一次收起。\n按住 Alt 再按中键可跳过轻划。可在托盘菜单关闭中键面板。",
-                        app.bindings.key(0),
-                        app.bindings.key(1),
-                        app.bindings.key(2)
+                    5 => notice(&locale::render(
+                        "{} 打开工具，选中文字后按中键或 {} 翻译。双击译文复制。\n{} 截图，T 翻译，Enter 复制，S 保存。\nF2 调整语言和字号。在线翻译发送原文，使用视觉模型时每次确认截图。",
+                        &[
+                            &app.bindings.key(0),
+                            &app.bindings.key(1),
+                            &app.bindings.key(2),
+                        ],
                     )),
                     6 => break,
                     _ => (),
@@ -1123,18 +1172,18 @@ unsafe fn run() {
                 }
                 if app.bar.visible && app.bar.busy {
                     app.bar.busy = false;
-                    app.bar.body = "处理超时，请按回车重试。".into();
+                    app.bar.body = t("处理超时，请按回车重试。").into();
                     app.bar.paint();
                 }
                 if let Some(c) = &mut app.card {
                     c.preview = None;
                     c.failed = !c.source.is_empty();
                     c.body = if c.extract {
-                        "文字识别超时，请重新框选。"
+                        t("文字识别超时，请重新框选。")
                     } else if c.screenshot {
-                        "识别或翻译超时，请重新框选。"
+                        t("识别或翻译超时，请重新框选。")
                     } else {
-                        "读取或翻译超时，请重新划选。"
+                        t("读取或翻译超时，请重新划选。")
                     }
                     .into();
                     app.paint();
@@ -1154,6 +1203,13 @@ unsafe fn run() {
             }
             SCROLL => {
                 if let Some(c) = &mut app.card {
+                    if c.valid && l != 0 && c.preview.is_none() {
+                        let by = c.zoom_wheel.delta(w as u32 as i32 >> 16, 1);
+                        if by != 0 && languages::zoom((-by).clamp(-12, 12) as i8) {
+                            app.paint();
+                        }
+                        continue;
+                    }
                     let delta = c.wheel.delta(w as u32 as i32 >> 16, c.scale / 2);
                     let next = (c.scroll + delta).clamp(0, c.max_scroll);
                     if next != c.scroll {
@@ -1200,6 +1256,9 @@ unsafe fn run() {
     app.bindings.unregister();
     if let Some(worker) = app.translator.take() {
         worker.shutdown();
+    }
+    for window in [launch, overlay, popup, host] {
+        DestroyWindow(window);
     }
 }
 pub fn main() {

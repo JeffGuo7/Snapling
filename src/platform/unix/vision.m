@@ -5,18 +5,32 @@
 #include <stdlib.h>
 #include <string.h>
 
+// A single Rust translation table supplies both the CLI and Cocoa dialogs.
+static NSDictionary<NSString *, NSString *> *labels;
+static CGFloat readingSize = 18;
+static NSString *selectedOCR;
+void snap_language(const char *json, int font, const char *tag) {
+    @autoreleasepool {
+        labels = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json length:strlen(json)]
+                                                  options:0 error:NULL];
+        selectedOCR = tag ? [NSString stringWithUTF8String:tag] : nil;
+        readingSize = font;
+    }
+}
+static NSString *localized(NSString *key) { return labels[key] ?: key; }
+
 static NSAlert *panel(NSString *title) {
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     if (!NSApp.mainMenu) {
         NSMenu *bar = [NSMenu new];
-        [bar addItemWithTitle:@"轻划" action:NULL keyEquivalent:@""];
-        NSMenuItem *edit = [bar addItemWithTitle:@"编辑" action:NULL keyEquivalent:@""];
-        edit.submenu = [[NSMenu alloc] initWithTitle:@"编辑"];
-        [edit.submenu addItemWithTitle:@"全选" action:@selector(selectAll:) keyEquivalent:@"a"];
-        [edit.submenu addItemWithTitle:@"复制" action:@selector(copy:) keyEquivalent:@"c"];
-        [edit.submenu addItemWithTitle:@"粘贴" action:@selector(paste:) keyEquivalent:@"v"];
-        [edit.submenu addItemWithTitle:@"剪切" action:@selector(cut:) keyEquivalent:@"x"];
+        [bar addItemWithTitle:localized(@"轻划") action:NULL keyEquivalent:@""];
+        NSMenuItem *edit = [bar addItemWithTitle:localized(@"编辑") action:NULL keyEquivalent:@""];
+        edit.submenu = [[NSMenu alloc] initWithTitle:localized(@"编辑")];
+        [edit.submenu addItemWithTitle:localized(@"全选") action:@selector(selectAll:) keyEquivalent:@"a"];
+        [edit.submenu addItemWithTitle:localized(@"复制") action:@selector(copy:) keyEquivalent:@"c"];
+        [edit.submenu addItemWithTitle:localized(@"粘贴") action:@selector(paste:) keyEquivalent:@"v"];
+        [edit.submenu addItemWithTitle:localized(@"剪切") action:@selector(cut:) keyEquivalent:@"x"];
         NSApp.mainMenu = bar;
     }
     [NSApp activateIgnoringOtherApps:YES];
@@ -34,8 +48,8 @@ int snap_choose(const char *title, const char *json) {
         NSPopUpButton *choices = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0,0,340,30) pullsDown:NO];
         [choices addItemsWithTitles:names];
         dialog.accessoryView = choices;
-        [dialog addButtonWithTitle:@"确定"];
-        [dialog addButtonWithTitle:@"取消"];
+        [dialog addButtonWithTitle:localized(@"确定")];
+        [dialog addButtonWithTitle:localized(@"取消")];
         return [dialog runModal] == NSAlertFirstButtonReturn ? (int)choices.indexOfSelectedItem : -1;
     }
 }
@@ -58,13 +72,13 @@ char *snap_key(const char *provider) {
 
 int snap_store(const char *provider) {
     @autoreleasepool {
-        NSAlert *dialog = panel(@"保存到钥匙串");
+        NSAlert *dialog = panel(localized(@"保存到钥匙串"));
         NSSecureTextField *field = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0,0,370,28)];
-        field.placeholderString = @"输入 API 密钥，留空沿用已保存的密钥";
+        field.placeholderString = localized(@"输入 API 密钥，留空沿用已保存的密钥");
         dialog.accessoryView = field;
         [dialog.window setInitialFirstResponder:field];
-        [dialog addButtonWithTitle:@"保存"];
-        [dialog addButtonWithTitle:@"取消"];
+        [dialog addButtonWithTitle:localized(@"保存")];
+        [dialog addButtonWithTitle:localized(@"取消")];
         if ([dialog runModal] != NSAlertFirstButtonReturn) return 0;
         if (!field.stringValue.length) return 1;
         NSMutableDictionary *query = credential(provider);
@@ -81,7 +95,7 @@ int snap_store(const char *provider) {
 char *snap_plugin_file(void) {
     @autoreleasepool {
         NSOpenPanel *picker = [NSOpenPanel openPanel];
-        picker.message = @"选择要导入的 .snapling 插件文件";
+        picker.message = localized(@"选择要导入的 .snapling 插件文件");
         if ([picker runModal] != NSModalResponseOK || ![picker.URL isFileURL]) return NULL;
         return strdup(picker.URL.path.UTF8String);
     }
@@ -95,7 +109,7 @@ char *snap_prompt(const char *title, const char *hint, const char *action) {
         dialog.accessoryView = field;
         [dialog.window setInitialFirstResponder:field];
         [dialog addButtonWithTitle:[NSString stringWithUTF8String:action]];
-        [dialog addButtonWithTitle:@"取消"];
+        [dialog addButtonWithTitle:localized(@"取消")];
         if ([dialog runModal] != NSAlertFirstButtonReturn) return NULL;
         return strdup(field.stringValue.UTF8String);
     }
@@ -103,18 +117,18 @@ char *snap_prompt(const char *title, const char *hint, const char *action) {
 
 void snap_show(const char *text) {
     @autoreleasepool {
-        NSAlert *dialog = panel(@"轻划");
+        NSAlert *dialog = panel(localized(@"轻划"));
         NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0,0,380,140)];
         scroll.hasVerticalScroller = YES;
         NSTextView *body = [[NSTextView alloc] initWithFrame:scroll.contentView.bounds];
         body.editable = NO;
         body.selectable = YES;
-        body.font = [NSFont systemFontOfSize:16];
+        body.font = [NSFont systemFontOfSize:readingSize];
         body.string = [NSString stringWithUTF8String:text];
         scroll.documentView = body;
         dialog.accessoryView = scroll;
-        [dialog addButtonWithTitle:@"完成"];
-        [dialog addButtonWithTitle:@"复制"];
+        [dialog addButtonWithTitle:localized(@"完成")];
+        [dialog addButtonWithTitle:localized(@"复制")];
         if ([dialog runModal] == NSAlertSecondButtonReturn) {
             NSPasteboard *paste = [NSPasteboard generalPasteboard];
             [paste clearContents];
@@ -142,7 +156,21 @@ char *snap_vision(const unsigned char *pixels, int width, int height) {
         CGImageRelease(image);
         VNRecognizeTextRequest *request = [VNRecognizeTextRequest new];
         request.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-        request.recognitionLanguages = @[@"zh-Hans",@"en-US"];
+        NSArray<NSString *> *desired = selectedOCR ? @[selectedOCR] : @[@"zh-Hans", @"en-US", @"ja-JP", @"ko-KR"];
+        if (@available(macOS 12.0, *)) {
+            NSArray<NSString *> *supported = [request supportedRecognitionLanguagesAndReturnError:NULL];
+            if (supported.count) {
+                NSMutableArray *available = [NSMutableArray array];
+                for (NSString *language in desired) {
+                    if ([supported containsObject:language]) [available addObject:language];
+                }
+                if (available.count == 0) return NULL;
+                desired = available;
+            }
+        } else if (!selectedOCR) {
+            desired = @[@"zh-Hans", @"en-US"];
+        }
+        request.recognitionLanguages = desired;
         request.usesLanguageCorrection = YES;
         if (![handler performRequests:@[request] error:NULL]) return NULL;
         NSMutableArray<NSString *> *lines = [NSMutableArray array];

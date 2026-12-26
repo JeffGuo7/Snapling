@@ -36,8 +36,8 @@ pub unsafe fn modal_message(host: HWND, message: u32, event: isize) {
             return;
         }
         let menu = CreatePopupMenu();
-        AppendMenuW(menu, MF_STRING, 1, wide("返回设置").as_ptr());
-        AppendMenuW(menu, MF_STRING, 2, wide("退出轻划").as_ptr());
+        AppendMenuW(menu, MF_STRING, 1, wide(t("返回设置")).as_ptr());
+        AppendMenuW(menu, MF_STRING, 2, wide(t("退出轻划")).as_ptr());
         let p = cursor();
         let chosen = TrackPopupMenu(
             menu,
@@ -173,7 +173,7 @@ pub unsafe extern "system" fn hook(code: i32, msg: usize, data: isize) -> isize 
                             host,
                             SCROLL,
                             (*(data as *const MSLLHOOKSTRUCT)).mouseData as usize,
-                            0,
+                            (GetAsyncKeyState(VK_CONTROL as i32) < 0) as isize,
                         );
                         return true;
                     }

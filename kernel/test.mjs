@@ -20,7 +20,7 @@ for (const provider of ['deepseek','opencode-go']) {
     assert.equal(request.url, provider === 'deepseek' ? 'https://api.deepseek.com/chat/completions' :
         'https://opencode.ai/inference/go/openai/v1/chat/completions')
     assert.equal(request.headers.get('authorization'),'Bearer '+secret)
-    assert.equal(request.headers.get('user-agent'),'Snapling/0.8.0')
+    assert.equal(request.headers.get('user-agent'),'Snapling/0.9.0')
     if (provider==='opencode-go') assert.ok(request.headers.get('x-opencode-session'))
     assert.equal(request.redirect,'error')
     assert.equal(request.body.model,model)
@@ -230,4 +230,26 @@ test('plugin requests accept bounded Unicode, reject invalid output and do not e
   }
   assert.deepEqual(await translate(action, async () =>
     new Response(JSON.stringify({error:{message:secret}}), {status:401})), {error:'401'})
+})
+
+test('only four language targets for text, screenshot rows and confirmed vision', async()=>{
+  const provider='opencode-go'
+  const form={provider,model:vision[provider][0],key:secret}
+  const png=Buffer.from([137,80,78,71])
+  const never=()=>assert.fail('unrecognized instruction reached transport')
+  for (const [target,word] of Object.entries({Chinese:'Simplified Chinese',English:'US English',Japanese:'Japanese',Korean:'Korean'})) {
+    for (const action of [{target,text:'안녕하세요'}, {target,task:'layout',text:'道\n路'}, {target,task:'vision',png}, {auto:target,task:'vision',png}]) {
+      let prompt
+      await translate({...form,...action},async (_,options)=>{
+        prompt=JSON.parse(options.body).messages[0].content
+        return new Response('{}',{status:401})
+      })
+      assert.ok(prompt.includes(word))
+      if (action.auto) assert.ok(prompt.includes('instead'))
+    }
+  }
+  for (const action of [{target:'auto',text:'x'}, {target:'English',auto:'Chinese',text:'x'},
+    {task:'vision',target:'unknown',png},{task:'vision',auto:'unknown',png},{task:'vision',auto:'Korean',target:'English',png}]) {
+    assert.deepEqual(await translate({...form,...action},never),{error:'input'})
+  }
 })

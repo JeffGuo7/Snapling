@@ -15,7 +15,12 @@ pub fn config() -> PathBuf {
     base().join("provider.json")
 }
 fn credential_name(provider: &str) -> Vec<u16> {
-    wide(&format!("Snapling/{provider}"))
+    // The interactive smoke test must not read or replace the user's keys.
+    #[cfg(test)]
+    let namespace = "SnaplingUiTestOnly";
+    #[cfg(not(test))]
+    let namespace = "Snapling";
+    wide(&format!("{namespace}/{provider}"))
 }
 pub fn key(provider: &str) -> Option<String> {
     read_credential(provider, str::to_owned)
@@ -72,10 +77,14 @@ unsafe fn save(h: HWND, choice: Choice) -> Result<(), &'static str> {
         return Err(KERNEL_ERROR);
     }
     if ocr == OcrMode::Vision && !choice.supports_image(&base()) {
-        return Err("当前模型不支持图片，请改用本机识别或选择支持图片的模型。");
+        return Err(t(
+            "当前模型不支持图片，请改用本机识别或选择支持图片的模型。",
+        ));
     }
     if ocr == OcrMode::Tesseract && snapling::tesseract::Tesseract::find().is_none() {
-        return Err("未找到 Tesseract，请安装到 Program Files 或选择本机自动识别。");
+        return Err(t(
+            "未找到 Tesseract，请安装到 Program Files 或选择本机自动识别。",
+        ));
     }
     let secret = value(h, 112);
     if secret.is_empty() {
@@ -83,9 +92,9 @@ unsafe fn save(h: HWND, choice: Choice) -> Result<(), &'static str> {
             return Err(KEY_ERROR);
         }
     } else if !secret.bytes().all(|b| b.is_ascii_graphic()) || !save_key(provider, &secret) {
-        return Err("密钥格式错误或 Windows 无法保存凭据。");
+        return Err(t("密钥格式错误或 Windows 无法保存凭据。"));
     }
-    choice.save(&config()).map_err(|_| "无法保存模型选择。")
+    choice.save(&config()).map_err(|_| t("无法保存模型选择。"))
 }
 
 #[path = "settings.rs"]

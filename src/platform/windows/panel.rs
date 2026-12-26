@@ -19,6 +19,11 @@ pub struct Card {
     pub middle: bool,
     pub owner: Option<usize>,
     pub failed: bool,
+    pub original: bool,
+    pub zoom_wheel: Wheel,
+    other_scroll: i32,
+    paragraph: reading::Paragraph,
+    sample: reading::Paragraph,
 }
 impl Card {
     pub fn new(point: POINT) -> Self {
@@ -34,9 +39,9 @@ impl Card {
         }
         Self {
             point,
-            title: "轻划翻译".into(),
+            title: t("轻划翻译").into(),
             source: "".into(),
-            body: "正在翻译…".into(),
+            body: t("正在翻译…").into(),
             valid: false,
             paste: false,
             copied: false,
@@ -52,7 +57,16 @@ impl Card {
             middle: false,
             owner: None,
             failed: false,
+            original: false,
+            zoom_wheel: Wheel::default(),
+            other_scroll: 0,
+            paragraph: reading::Paragraph::default(),
+            sample: reading::Paragraph::default(),
         }
+    }
+    pub fn flip(&mut self) {
+        self.original = !self.original;
+        std::mem::swap(&mut self.scroll, &mut self.other_scroll);
     }
     pub fn lost_focus(&self) -> bool {
         self.owner
@@ -96,28 +110,30 @@ impl Card {
         .min(work.right - work.left - z(12));
         let pad = z(18);
         let area = w - 2 * pad;
-        let source = self.source.split_whitespace().collect::<Vec<_>>().join(" ");
-        let metrics = Surface::new(1, 1, None)?;
-        let measure = |text: &str, size| {
-            metrics.text(
-                text,
-                rect(0, 0, area, 0),
-                size,
-                false,
-                DARK,
-                DT_WORDBREAK | DT_EXTERNALLEADING | DT_CALCRECT,
-            )
-        };
-        let source_h = if source.is_empty() {
+        let compare = self.valid && !self.source.is_empty() && !self.extract;
+        let source_h = if self.source.is_empty() || self.original {
             0
         } else {
-            measure(&source, z(14)).min(z(44)) + z(7)
+            let text = self.source.split_whitespace().collect::<Vec<_>>().join(" ");
+            self.sample
+                .measure(&text, z(14), area, reading::Style::Preview)
+                + z(8)
         };
         let top = z(51) + source_h;
-        let font = if self.valid { z(18) } else { z(15) };
+        let font = z(if self.valid { locale::prefs().font } else { 15 });
         let available = (work.bottom - work.top - top - z(87)).max(z(24));
-        let full = measure(&self.body, font).max(font * 3 / 2);
-        let shown = full.min(z(262)).min(available);
+        let text = if self.original {
+            &self.source
+        } else {
+            &self.body
+        };
+        let style = if self.valid {
+            reading::Style::Body
+        } else {
+            reading::Style::Message
+        };
+        let full = self.paragraph.measure(text, font, area, style);
+        let shown = full.min(z(302)).min(available);
         let foot = top + shown + z(14);
         let h = foot + z(49);
         let s = Surface::frame(w, h)?;
@@ -131,99 +147,119 @@ impl Card {
         .paint(&s, pad, z(14), z(22));
         s.text(
             &self.title,
-            rect(pad + z(30), z(9), area - z(68), z(32)),
+            rect(
+                pad + z(30),
+                z(9),
+                area - z(if compare {
+                    204
+                } else if self.valid {
+                    154
+                } else {
+                    68
+                }),
+                z(32),
+            ),
             z(13),
             true,
             TEAL,
             DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
         );
         s.close_button(&mut self.controls, rect(w - z(42), z(10), z(30), z(30)));
-        if source_h > 0 {
-            s.text(
-                &source,
-                rect(pad, z(49), area, source_h - z(5)),
-                z(14),
-                false,
-                MUTED,
-                DT_WORDBREAK | DT_END_ELLIPSIS | DT_EXTERNALLEADING,
+        if self.valid {
+            reading::zoom_controls(&s, &mut self.controls, w - z(132), z(10), scale);
+        }
+        if compare {
+            self.controls.button(
+                &s,
+                rect(w - z(193), z(10), z(56), z(29)),
+                Action::Original,
+                if self.original {
+                    t("看译文")
+                } else {
+                    t("看原文")
+                },
+                z(12),
             );
         }
-        self.max_scroll = s.paragraph(
-            &self.body,
-            rect(pad, top, area, shown),
-            font,
-            full,
-            &mut self.scroll,
-        );
+        if source_h > 0 {
+            self.sample
+                .paint(&s, rect(pad, z(49), area, source_h - z(8)), &mut 0);
+        }
+        self.max_scroll = self
+            .paragraph
+            .paint(&s, rect(pad, top, area, shown), &mut self.scroll);
         s.fill(rect(0, foot, w, h - foot), SOFT);
         s.fill(rect(0, foot, w, 1), HAIRLINE);
         let y = foot + z(9);
         let btn = |x, width| rect(x, y, z(width), z(31));
-        if self.screenshot && !self.source.is_empty() {
+        let show_source = self.screenshot && !self.source.is_empty() && !self.original;
+        if show_source {
             self.controls.button(
                 &s,
-                btn(z(9), 72),
+                btn(z(9), 84),
                 Action::CopySource,
                 if self.source_copied {
-                    "已复制"
+                    t("已复制")
                 } else {
-                    "复制原文"
+                    t("复制原文")
                 },
                 z(13),
             );
         } else {
             self.controls
-                .button(&s, btn(z(9), 70), Action::Input, "全部工具", z(13));
+                .button(&s, btn(z(9), 70), Action::Input, t("全部工具"), z(13));
         }
         self.controls.button(
             &s,
-            btn(
-                z(81),
-                if self.screenshot || self.extract {
-                    74
-                } else {
-                    48
-                },
-            ),
+            btn(z(if show_source { 95 } else { 81 }), 78),
             Action::Capture,
             if self.screenshot || self.extract {
-                "重新框选"
+                t("重新框选")
             } else {
-                "截图"
+                t("截图")
             },
             z(13),
         );
-        let (action, title) = if self.valid {
+        let (action, title) = if self.original {
+            (
+                Action::CopySource,
+                if self.source_copied {
+                    t("已复制")
+                } else {
+                    t("复制原文")
+                },
+            )
+        } else if self.valid {
             (
                 Action::Copy,
                 if self.copied {
-                    "已复制"
+                    t("已复制")
                 } else {
                     if self.extract {
-                        "复制文字"
+                        t("复制文字")
                     } else {
-                        "复制译文"
+                        t("复制译文")
                     }
                 },
             )
         } else if self.paste {
-            (Action::Paste, "粘贴翻译")
+            (Action::Paste, t("粘贴翻译"))
         } else if !self.extract && self.failed && self.screenshot && self.source.is_empty() {
-            (Action::Settings, "模型设置")
+            (Action::Settings, t("模型设置"))
         } else if self.failed && !self.source.is_empty() {
             self.controls.button(
                 &s,
                 btn(w - z(if self.screenshot { 189 } else { 168 }), 65),
                 Action::Settings,
-                "模型设置",
+                t("模型设置"),
                 z(13),
             );
             (
                 Action::Retry,
                 if self.screenshot {
-                    "重试文字翻译"
+                    t("重试文字翻译")
                 } else {
-                    "重新翻译"
+                    t("重新翻译")
                 },
             )
         } else {
@@ -403,15 +439,21 @@ impl Shot {
         let (w, h) = (r.right - r.left, r.bottom - r.top);
         if w < 2 || h < 2 {
             self.dim(s);
+            let hint_w = z(if locale::ui() == locale::Language::Zh {
+                348
+            } else {
+                440
+            })
+            .min(m.right - m.left - z(12));
             let hint = rect(
-                (m.left + m.right - z(318)) / 2,
+                (m.left + m.right - hint_w) / 2,
                 m.top + z(35),
-                z(318),
+                hint_w,
                 z(40),
             );
             s.rounded(hint, z(10), DARK);
             s.label(
-                "拖动框选  ·  T 翻译  ·  双击复制  ·  Esc 取消",
+                t("拖动框选  ·  T 翻译  ·  双击复制  ·  Esc 取消"),
                 hint,
                 z(14),
                 WHITE,
@@ -492,14 +534,14 @@ impl Shot {
                 _ => DARK,
             };
             let label = match action {
-                ShotAction::Copy if self.extract => "复制 C",
-                ShotAction::Translate if self.extract => "提取 ↵",
-                _ => label,
+                ShotAction::Copy if self.extract => t("复制 C"),
+                ShotAction::Translate if self.extract => t("提取 ↵"),
+                _ => t(label),
             };
             s.label(
                 label,
                 b,
-                z(if action == ShotAction::Cancel { 21 } else { 14 }),
+                z(if action == ShotAction::Cancel { 21 } else { 13 }),
                 ink,
                 matches!(action, ShotAction::Copy | ShotAction::Translate),
             );
@@ -647,8 +689,8 @@ mod tests {
             )?;
             let source = layout.text;
             assert_eq!(source, sample);
-            assert_eq!(engine::direction(&source), pair);
-            assert_ne!(engine::direction(body), pair);
+            assert_eq!(engine::direction(&source).1, engine::detect(body));
+            assert_ne!(engine::direction(body), engine::direction(&source));
             let mut card = Card::new(POINT { x: 160, y: 180 });
             card.valid = true;
             card.screenshot = true;

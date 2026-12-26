@@ -1,0 +1,257 @@
+"""Isolated Windows UI checks. Uses a private desktop and synthetic files.
+
+Run with Python 3.11+, pywin32 and Pillow. No real keyboard or clipboard
+input, no model request. Run npm --prefix kernel run build first.
+"""
+import ctypes as ct
+import ctypes.wintypes as wt
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / 'target' / 'ui-smoke'
+LOCALES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
+
+
+def build():
+    cmd = ['cargo', 'test', '--locked', '--release', '--bin', 'snapling',
+           '--no-run', '--message-format=json']
+    out = subprocess.check_output(cmd, cwd=ROOT)
+    for line in out.splitlines():
+        obj = json.loads(line)
+        if obj.get('executable') and obj['target']['name'] == 'snapling':
+            return obj['executable']
+    raise RuntimeError("test executable not found")
+
+
+def launch(artifact, language):
+    assert language in LOCALES
+    name = f'snapling_qa_{os.getpid()}_{language}'
+    folder = OUT / name
+    kernel = folder / 'kernel'
+    kernel.mkdir(parents=True)
+    for item in ['models.json', 'node.exe']:
+        shutil.copyfile(ROOT / 'target' / 'pi' / item, kernel / item)
+    # This helper only reports a fictitious network. It cannot open a listener.
+    (kernel / 'lan.cjs').write_text("""
+const iface = [{name: 'Wi-Fi',ip:'192.0.2.10'}]
+console.log(JSON.stringify({type:'state',active:false,interfaces:iface,files:[]}))
+process.stdin.on('data', chunk => {
+    if (chunk.toString().includes('"close"')) process.exit(0)
+})
+""", encoding='utf-8')
+    lan_test = language == 'zh-CN' and os.environ.get('SNAPLING_TEST_LAN') == '1'
+    if lan_test:
+        fixture = (ROOT / 'scripts/lan-smoke.mjs').as_uri()
+        (kernel / 'lan.cjs').write_text(f'import("{fixture}")', encoding='utf8')
+    exe = folder / 'snapling-test.exe'
+    shutil.copyfile(artifact, exe)
+    (folder / 'preferences.json').write_text(json.dumps({'language': language}))
+    # Retired provider must never be promoted to a live account.
+    (folder / 'provider.json').write_text('{"provider":"offline","model":"old"}')
+    plugins = [json.loads(p.read_text('utf8')) for p in sorted(
+        (ROOT / 'skills/snapling-plugin/assets').glob('*.snapling'))]
+    (folder / 'plugins.json').write_text(json.dumps({'schema': 1, 'home': [], 'plugins': plugins}))
+    u = ct.windll.user32
+    u.CreateDesktopW.restype = wt.HANDLE
+
+    class Security(ct.Structure):
+        _fields_ = [('size', wt.DWORD), ('descriptor', ct.c_void_p), ('inherit', wt.BOOL)]
+    attr = Security(ct.sizeof(Security), None, 1)
+    desktop = u.CreateDesktopW(name, None, None, 0, 0x1ff, ct.byref(attr))
+    assert desktop and u.SetThreadDesktop(wt.HANDLE(desktop)), ct.WinError()
+    u.SetProcessDpiAwarenessContext(ct.c_void_p(-4))
+    import win32gui as g
+    import win32process as process
+    import win32event
+    import win32ui
+    from PIL import Image
+
+    args = [str(exe), '--exact', 'platform::desktop_test::isolated', '--ignored', '--nocapture']
+    env = dict(os.environ, SNAPLING_QA_DESKTOP=name, SNAPLING_QA_HANDLE=str(desktop),
+               TEMP=str(folder), TMP=str(folder))
+    info = process.STARTUPINFO()
+    proc, _, pid, _ = process.CreateProcess(str(exe), subprocess.list2cmdline(args),
+        None, None, True, subprocess.CREATE_NO_WINDOW, env, str(folder), info)
+
+    def ours(h):
+        return h and g.IsWindow(h) and process.GetWindowThreadProcessId(h)[1] == pid
+
+    def locate(cls, title=None):
+        h = g.FindWindow(cls, title)
+        return h if ours(h) else 0
+
+    def wait(test):
+        until = time.monotonic() + 8
+        while time.monotonic() < until:
+            if result := test():
+                return result
+            time.sleep(.035)
+        windows = []
+        g.EnumWindows(lambda w, _: windows.append([g.GetClassName(w), g.GetWindowText(w),
+            g.IsWindowVisible(w)]) if ours(w) else None, None)
+        raise RuntimeError('UI timeout', language, process.GetExitCodeProcess(proc), windows)
+
+    def post(h, msg, w=0, l=0):
+        assert ours(h)
+        g.PostMessage(h, msg, w, l)
+        time.sleep(.10)
+
+    def shot(h, tag):
+        assert ours(h) and g.IsWindowVisible(h)
+        time.sleep(.14)
+        _, _, w, height = g.GetClientRect(h)
+        assert w and height
+        dc = g.GetWindowDC(h)
+        screen = win32ui.CreateDCFromHandle(dc)
+        mem = screen.CreateCompatibleDC()
+        bmp = win32ui.CreateBitmap()
+        bmp.CreateCompatibleBitmap(screen, w, height)
+        mem.SelectObject(bmp)
+        assert u.PrintWindow(h, mem.GetSafeHdc(), 2)
+        image = Image.frombuffer('RGB', (w, height), bmp.GetBitmapBits(True), 'raw', 'BGRX', 0, 1)
+        mem.DeleteDC()
+        screen.DeleteDC()
+        g.ReleaseDC(h, dc)
+        g.DeleteObject(bmp.GetHandle())
+        assert image.getextrema()[0][1] > 170
+        if tag:
+            image.save(OUT / f'{language}-{tag}.png')
+        return image
+
+    host = None
+    try:
+        host = wait(lambda: locate('Snapling.Light.1', '轻划'))
+        bar = wait(lambda: locate('Snapling.Light.1', '轻划输入栏'))
+        edit = wait(lambda: g.FindWindowEx(bar, 0, 'Edit', None))
+        assert ours(edit)
+
+        def home():
+            post(host, 0x8008)
+            wait(lambda: g.IsWindowVisible(bar))
+
+        def switch(index):
+            # Only the test binary understands this private message.
+            post(host, 0x80bf, 101 + index)
+            wait(lambda: json.loads((folder / 'preferences.json').read_text())['language'] == LOCALES[index])
+
+        def enter(text):
+            assert g.IsWindowVisible(bar) and ours(edit)
+            assert u.SendMessageW(edit, 12, 0, text)
+            time.sleep(.10)
+            post(edit, 0x100, 13)
+
+        home()
+        shutil.copyfile(folder / 'reading.png', OUT / f'{language}-reading.png')
+        shot(bar, 'home')
+        enter('plugins')
+        first = shot(bar, 'plugins')
+        post(edit, 0x100, 0x22)
+        second = shot(bar, 'more')
+        assert first.size == second.size and first.tobytes() != second.tobytes()
+        post(edit, 0x100, 0x21)
+        post(edit, 0x100, 9)
+        assert shot(bar, 'pinned').height < first.height
+        post(edit, 0x100, 9)
+        post(edit, 0x100, 9)
+        shot(bar, 'imported')
+        post(edit, 0x100, 0x70)
+        details = wait(lambda: locate('#32770'))
+        post(details, 0x10)
+        wait(lambda: not g.IsWindow(details))
+        enter('slug')
+        enter('New  Year 2027')
+        before = shot(bar, 'result')
+        original = LOCALES.index(language)
+        switch((original + 1) % 4)
+        changed = shot(bar, 'switch')
+        assert before.size == changed.size and changed.tobytes() != before.tobytes()
+        query = ct.create_unicode_buffer(128)
+        assert u.SendMessageW(edit, 13, len(query), query) and query.value == 'New  Year 2027'
+        line = (0, int(before.height * .44), before.width, int(before.height * .69))
+        assert before.crop(line).tobytes() == changed.crop(line).tobytes()
+        switch(original)
+        assert shot(bar, 'back').size == before.size
+        post(edit, 0x100, 27)
+        assert shot(bar, 'restored').height != before.height
+        home()
+        enter('model')
+        form = wait(lambda: locate('#32770'))
+        time.sleep(.45)
+        shot(form, 'model')
+        post(form, 0x111, 2)
+        wait(lambda: not g.IsWindow(form))
+        assert json.loads((folder / 'provider.json').read_text())['provider'] == 'offline'
+        home()
+        enter('hotkey')
+        title = ['轻划 · 唤醒与快捷键', 'Snapling · Shortcuts', 'Snapling · 起動とキー設定', 'Snapling · 호출 및 단축키'][LOCALES.index(language)]
+        wake = wait(lambda: locate('Snapling.Light.1', title))
+        shot(wake, 'shortcuts')
+        post(wake, 0x100, 27)
+        wait(lambda: not g.IsWindow(wake))
+        home()
+        enter('lan')
+        lan = wait(lambda: locate('Snapling.Transfer.1'))
+        time.sleep(.4)
+        shot(lan, 'transfer')
+        initial_title = g.GetWindowText(lan)
+        switch((original + 1) % 4)
+        wait(lambda: g.GetWindowText(lan) != initial_title)
+        switch(original)
+        wait(lambda: g.GetWindowText(lan) == initial_title)
+        if lan_test:
+            from lan_smoke import transfer
+            transfer(lan, folder, pid, (wait, post, locate, shot))
+        post(lan, 0x100, 27)
+        wait(lambda: not g.IsWindow(lan))
+        time.sleep(.2)
+        home()
+        enter('lan')
+        again = wait(lambda: locate('Snapling.Transfer.1'))
+        post(again, 0x10)
+        wait(lambda: not g.IsWindow(again))
+        time.sleep(.2)
+        assert json.loads((folder / 'plugins.json').read_text())['plugins'] == plugins
+    finally:
+        if ours(host):
+            post(host, 0x8006)
+        # Wait for the actual event loop to return and destroy every window,
+        # then dispose of the dedicated libtest worker on its private desktop.
+        # Windows can block a test worker migrating back to its old desktop.
+        import win32api
+        try:
+            marker = folder / 'ui-closed'
+            wait(lambda: marker.exists() and marker.read_bytes() == b'ok')
+            assert not ours(host)
+            if win32event.WaitForSingleObject(proc, 300) == 0:
+                assert process.GetExitCodeProcess(proc) == 0
+        finally:
+            if win32event.WaitForSingleObject(proc, 0) != 0:
+                win32api.TerminateProcess(proc, 0)
+                assert win32event.WaitForSingleObject(proc, 3000) == 0
+        # This generated directory is private to the current test process.
+        assert folder.resolve().parent == OUT.resolve() and folder.name == name
+        for attempt in range(30):
+            try:
+                shutil.rmtree(folder)
+                break
+            except PermissionError:
+                if attempt == 29:
+                    raise
+                time.sleep(.1)
+    print(language, "passed", flush=True)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3:
+        launch(sys.argv[1], sys.argv[2])
+    else:
+        test_app = sys.argv[1] if len(sys.argv) == 2 else build()
+        for tag in LOCALES:
+            subprocess.run([sys.executable, '-X', 'utf8', __file__, test_app, tag],
+                           check=True, timeout=55)

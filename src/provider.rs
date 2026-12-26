@@ -16,7 +16,8 @@ pub struct Provider {
 
 impl Provider {
     pub fn matches(&self, query: &str) -> bool {
-        self.search.contains(&query.trim().to_lowercase())
+        let query = query.trim().to_lowercase();
+        self.search.contains(&query) || crate::locale::t(&self.name).to_lowercase().contains(&query)
     }
 }
 
@@ -203,7 +204,7 @@ pub fn translate(
     }
     let folder = base.join("kernel");
     let mut request = json!({"provider":choice.provider,"model":choice.model,"key":secret,"text":text,
-        "target":if engine::direction(text)=="zh-en"{"English"}else{"Chinese"}});
+        "target":engine::direction(text).1.prompt()});
     if layout && text.contains('\n') {
         request["task"] = json!("layout");
     }
@@ -277,7 +278,13 @@ pub(crate) fn vision(
         return Err("已取消".into());
     }
     let secret = key(&choice.provider).ok_or(KEY_ERROR)?;
-    let request = json!({"task":"vision","imageBytes":bytes.len(),"provider":choice.provider,"model":choice.model,"key":secret});
+    let prefs = crate::locale::prefs();
+    let mut request = json!({"task":"vision","imageBytes":bytes.len(),"provider":choice.provider,"model":choice.model,"key":secret});
+    if let Some(lang) = prefs.target {
+        request["target"] = json!(lang.prompt());
+    } else {
+        request["auto"] = json!(prefs.display().prompt());
+    }
     let answer = invoke(&base.join("kernel"), request, bytes, stale)?;
     parse_vision(&answer)
 }

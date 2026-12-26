@@ -37,9 +37,22 @@ fn search_entries(
         return;
     }
     let command = match q.to_ascii_lowercase().as_str() {
-        "插件" | "插件管理" | "插件中心" | "plugin" | "plugins" => Some(Action::Manage),
-        "导入插件" | "import" => Some(Action::Install),
-        "插件库" | "插件市场" | "library"
+        "插件"
+        | "插件管理"
+        | "插件中心"
+        | "plugin"
+        | "plugins"
+        | "manage plugins"
+        | "拡張"
+        | "プラグイン"
+        | "プラグイン管理"
+        | "플러그인"
+        | "플러그인 관리" => Some(Action::Manage),
+        "导入插件" | "import" | "読み込む" | "가져오기" => Some(Action::Install),
+        "语言" | "界面语言" | "language" | "languages" | "言語" | "언어" | "字号" | "font" => {
+            Some(Action::Languages)
+        }
+        "插件库" | "插件市场" | "library" | "ストア" | "資料室" | "자료실"
             if search.results.first() == Some(&Action::TranslateText) =>
         {
             Some(Action::Library)
@@ -47,9 +60,12 @@ fn search_entries(
         _ => None,
     };
     if let Some(action) = command {
-        search.results.insert(0, action);
+        // A pre-0.9 plugin may own an exact alias introduced by a translation.
+        let keep = matches!(search.current(), Action::Plugin(i)
+            if !catalog.entries[i].system() && catalog.entries[i].exact_match(q));
+        search.results.insert(usize::from(keep), action);
     }
-    let both = q == "设置" || q.eq_ignore_ascii_case("settings");
+    let both = matches!(q, "设置" | "設定" | "설정") || q.eq_ignore_ascii_case("settings");
     for (action, words) in [
         (
             Action::Wake,
@@ -67,7 +83,22 @@ fn search_entries(
             ["模型", "模型设置", "服务商", "密钥", "model", "截图识别"],
         ),
     ] {
-        if both || words.iter().any(|word| q.eq_ignore_ascii_case(word)) {
+        let translated = match action {
+            Action::Wake => [
+                "shortcuts",
+                "キー",
+                "起動とキー設定",
+                "단축키",
+                "호출 및 단축키",
+            ],
+            _ => ["models", "モデル", "モデル設定", "모델", "모델 설정"],
+        };
+        if both
+            || translated
+                .iter()
+                .chain(words.iter())
+                .any(|word| q.eq_ignore_ascii_case(word))
+        {
             // Keep the literal translation shortcut last.
             search.results.insert(search.results.len() - 1, action);
         }
@@ -117,9 +148,9 @@ unsafe extern "system" fn edit_proc(
         let hint = wide(if !cue.is_empty() {
             &cue
         } else if EDIT_TRANSLATION.load(Ordering::Relaxed) {
-            "输入或粘贴文字，回车翻译"
+            t("输入或粘贴文字，回车翻译")
         } else {
-            "搜索工具，或输入文字翻译"
+            t("搜索工具，或输入文字翻译")
         });
         let mut lf = LOGFONTW::default();
         GetObjectW(
@@ -179,6 +210,8 @@ pub struct Bar {
     pub busy: bool,
     pub valid: bool,
     pub body: String,
+    paragraph: reading::Paragraph,
+    zoom_wheel: Wheel,
     pub copied: bool,
     pub scroll: i32,
     max_scroll: i32,
@@ -266,6 +299,8 @@ impl Bar {
         self.previous_row = None;
         self.busy = false;
         self.body.clear();
+        self.paragraph = reading::Paragraph::default();
+        self.zoom_wheel = Wheel::default();
         self.valid = false;
         self.copied = false;
         self.scroll = 0;
@@ -298,6 +333,32 @@ impl Bar {
         self.refresh_plugins();
         self.open_with(anchor, None);
     }
+    unsafe fn edit_font(&mut self) {
+        let font = CreateFontW(
+            -((17 * self.dpi + 48) / 96),
+            0,
+            0,
+            0,
+            400,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET as _,
+            0,
+            0,
+            CLEARTYPE_QUALITY as _,
+            0,
+            wide(locale::ui().font()).as_ptr(),
+        );
+        if font.is_null() {
+            return;
+        }
+        SendMessageW(self.edit, WM_SETFONT, font as usize, 0);
+        if !self.font.is_null() {
+            DeleteObject(self.font);
+        }
+        self.font = font;
+    }
     unsafe fn open_with(&mut self, anchor: Option<POINT>, resume: Option<Resume>) {
         let monitor = match &resume {
             Some(saved) if anchor.is_none() => {
@@ -323,33 +384,13 @@ impl Bar {
         self.width = z(if anchor.is_some() { 440 } else { 516 })
             .min(self.work.right - self.work.left - z(12));
         self.page = ((self.work.bottom - self.work.top - z(126)) / z(50)).clamp(1, 6) as usize;
-        let font = CreateFontW(
-            -z(17),
-            0,
-            0,
-            0,
-            400,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET as _,
-            0,
-            0,
-            CLEARTYPE_QUALITY as _,
-            0,
-            wide("Microsoft YaHei UI").as_ptr(),
-        );
-        SendMessageW(self.edit, WM_SETFONT, font as usize, 0);
-        if !self.font.is_null() {
-            DeleteObject(self.font);
-        }
-        self.font = font;
+        self.edit_font();
         SetWindowPos(
             self.edit,
             null_mut(),
             z(57),
             z(18),
-            (self.width - z(109)).max(1),
+            (self.width - z(139)).max(1),
             z(26),
             SWP_NOZORDER | SWP_NOACTIVATE,
         );
@@ -436,13 +477,7 @@ impl Bar {
     unsafe fn mode(&mut self, active: bool, text: &str, position: tools::Position) {
         self.prepare_mode(active, text, position);
         DragAcceptFiles(self.hwnd, i32::from(self.managing && !active));
-        CUE.set(if let Some(p) = self.active_plugin() {
-            p.description.clone()
-        } else if self.managing && !active {
-            plugin_browser::PLACEHOLDER.into()
-        } else {
-            String::new()
-        });
+        self.cue();
         EDIT_TRANSLATION.store(active, Ordering::Relaxed);
         SetWindowTextW(self.edit, wide(text).as_ptr());
         SendMessageW(self.edit, EM_SETSEL, text.encode_utf16().count(), -1);
@@ -450,6 +485,34 @@ impl Bar {
         InvalidateRect(self.edit, null(), 1);
         self.paint();
         SetFocus(self.edit);
+    }
+    fn cue(&self) {
+        CUE.set(if let Some(p) = self.active_plugin() {
+            p.summary().to_owned()
+        } else if self.managing && !self.translating {
+            t(plugin_browser::PLACEHOLDER).into()
+        } else {
+            String::new()
+        });
+    }
+    // Preserve the edit selection, undo history and any in-flight or finished result.
+    unsafe fn refresh_language(&mut self) {
+        self.previous_row = None;
+        self.controls.hover = Action::None;
+        self.edit_font();
+        self.cue();
+        if !self.translating {
+            let position = self.search.position(tools::TOOLS);
+            search_entries(
+                &self.catalog,
+                &mut self.search,
+                &self.query,
+                self.managing.then_some(self.filter),
+            );
+            self.search.restore(tools::TOOLS, position, self.page);
+            self.align_page();
+        }
+        InvalidateRect(self.edit, null(), 1);
     }
     pub fn step(&mut self, delta: i32) -> bool {
         if self.translating {
@@ -477,6 +540,10 @@ impl Bar {
         }
         self.scroll = next;
         true
+    }
+    pub fn zoom_wheel(&mut self, raw: i32) -> bool {
+        let delta = self.zoom_wheel.delta(raw, 1);
+        delta != 0 && languages::zoom((-delta).clamp(-12, 12) as i8)
     }
     pub fn wheel(&mut self, raw: i32) -> bool {
         if self.translating {
@@ -513,23 +580,27 @@ impl Bar {
         };
         let row = z(50);
         let pad = z(18);
-        let mut full = 0;
         let content = if self.translating {
             if self.body.is_empty() {
                 0
             } else {
-                let tmp = Surface::new(1, 1, None)?;
-                full = tmp.text(
-                    &self.body,
-                    rect(0, 0, w - 2 * pad, 0),
-                    z(18),
-                    false,
-                    DARK,
-                    DT_CALCRECT | DT_WORDBREAK | DT_EXTERNALLEADING,
-                );
+                let code = self
+                    .active_plugin()
+                    .is_some_and(|p| matches!(p.icon, tools::Icon::Plugin(108 | 115)));
+                let font = if self.valid { locale::prefs().font } else { 15 };
+                let style = if !self.valid {
+                    reading::Style::Message
+                } else if code {
+                    reading::Style::Code
+                } else {
+                    reading::Style::Body
+                };
+                let full = self
+                    .paragraph
+                    .measure(&self.body, z(font), w - 2 * pad, style);
                 full.clamp(
                     z(28),
-                    z(224).min((self.work.bottom - self.work.top - z(156)).max(z(28))),
+                    z(282).min((self.work.bottom - self.work.top - z(156)).max(z(28))),
                 ) + z(29)
             }
         } else {
@@ -555,6 +626,7 @@ impl Bar {
             } else {
                 s.icon(1, z(16), z(15), z(30));
             }
+            languages::globe(&s, &mut self.controls, w - z(76), z(15), dpi);
             s.close_button(&mut self.controls, rect(w - z(41), z(15), z(30), z(30)));
             if managing {
                 self.tabs(&s, z(60));
@@ -567,11 +639,9 @@ impl Bar {
         if self.translating {
             if content > 0 {
                 self.viewport = content - z(29);
-                self.max_scroll = s.paragraph(
-                    &self.body,
-                    rect(pad, header + z(14), w - 2 * pad, content - z(29)),
-                    z(18),
-                    full,
+                self.max_scroll = self.paragraph.paint(
+                    &s,
+                    rect(pad, header + z(14), w - 2 * pad, self.viewport),
                     &mut self.scroll,
                 );
             }
@@ -579,9 +649,9 @@ impl Bar {
             if self.search.results.is_empty() {
                 s.label(
                     if self.query.is_empty() && self.filter == Filter::Imported {
-                        "还没有导入插件，去插件库挑一个吧"
+                        t("还没有导入插件，去插件库挑一个吧")
                     } else {
-                        "没有匹配的插件，试试其他关键词或分类"
+                        t("没有匹配的插件，试试其他关键词或分类")
                     },
                     rect(pad, header, w - 2 * pad, content),
                     z(14),
@@ -607,62 +677,64 @@ impl Bar {
                         let p = self.catalog.entries.get(index)?;
                         let info = if self.managing {
                             subtitle = if p.system() {
-                                format!("系统插件  ·  {}", p.description)
+                                format!("{}  ·  {}", t("系统插件"), p.summary())
                             } else {
                                 format!("v{}  ·  {}", p.version, p.permission())
                             };
                             subtitle.as_str()
                         } else if matches!(p.kind, Kind::LanTransfer) {
-                            "打开传文件小窗，手机扫码互传"
+                            t("打开传文件小窗，手机扫码互传")
                         } else if matches!(p.kind, Kind::Model(_)) {
-                            subtitle = format!("在线模型  ·  {}", p.description);
+                            subtitle = format!("{}  ·  {}", t("在线模型"), p.summary());
                             subtitle.as_str()
                         } else {
-                            p.description.as_str()
+                            p.summary()
                         };
-                        (p.name.as_str(), info, p.icon)
+                        (p.display_name(), info, p.icon)
                     }
+                    Action::Languages => (
+                        t("语言与阅读"),
+                        t("界面语言、翻译目标、识别语言和字号"),
+                        tools::Icon::Sliders,
+                    ),
                     Action::Manage => (
-                        "插件管理",
-                        "查看系统插件，导入或管理自己的插件",
+                        t("插件管理"),
+                        t("查看系统插件，导入或管理自己的插件"),
                         tools::Icon::Plugin(106),
                     ),
                     Action::Library => (
-                        "插件库",
-                        "在浏览器中查找、下载或投稿插件",
+                        t("插件库"),
+                        t("在浏览器中查找、下载或投稿插件"),
                         tools::Icon::Plugin(106),
                     ),
                     Action::Install => (
-                        "导入插件",
-                        "选择一个或多个 .snapling 文件",
+                        t("导入插件"),
+                        t("选择一个或多个 .snapling 文件"),
                         tools::Icon::Plugin(106),
                     ),
                     Action::Tool(id) => {
                         let t = registry.get(id)?;
                         match t.hint(&self.query) {
-                            Some(hint) => (hint.name, hint.description, t.icon),
-                            None => (t.name, t.description, t.icon),
+                            Some(hint) => {
+                                (locale::t(hint.name), locale::t(hint.description), t.icon)
+                            }
+                            None => (locale::t(t.name), locale::t(t.description), t.icon),
                         }
                     }
                     Action::Wake => (
-                        "唤醒与快捷键",
-                        "调整中键行为、查看或修改快捷键",
+                        t("唤醒与快捷键"),
+                        t("调整中键行为、查看或修改快捷键"),
                         tools::Icon::Keyboard,
                     ),
                     Action::Settings => (
-                        "模型设置",
-                        "选择服务商、模型和截图识别方式",
+                        t("模型设置"),
+                        t("选择服务商、模型和截图识别方式"),
                         tools::Icon::Sliders,
                     ),
-                    Action::TranslateText => (
-                        "翻译这段文字",
-                        if engine::direction(&self.query) == "zh-en" {
-                            "中文 → 英语"
-                        } else {
-                            "英语 → 中文"
-                        },
-                        tools::TRANSLATE_ICON,
-                    ),
+                    Action::TranslateText => {
+                        subtitle = engine::label(&self.query);
+                        (t("翻译这段文字"), subtitle.as_str(), tools::TRANSLATE_ICON)
+                    }
                     _ => continue,
                 };
                 let y = header + z(8) + (i - self.search.first) as i32 * row;
@@ -737,9 +809,13 @@ impl Bar {
                         );
                         s.label(
                             if p.pinned {
-                                if over { "移出首页" } else { "已在首页" }
+                                if over {
+                                    t("移出首页")
+                                } else {
+                                    t("已在首页")
+                                }
                             } else {
-                                "加到首页"
+                                t("加到首页")
                             },
                             pin,
                             z(12),
@@ -767,7 +843,7 @@ impl Bar {
                         }
                     } else {
                         s.label(
-                            "系统核心",
+                            t("系统核心"),
                             rect(w - z(89), y + z(9), z(72), z(30)),
                             z(12),
                             MUTED,
@@ -815,21 +891,21 @@ impl Bar {
                 btn(z(8), 74),
                 Action::Back,
                 if self.managing {
-                    "返回插件"
+                    t("返回插件")
                 } else {
-                    "返回工具"
+                    t("返回工具")
                 },
                 z(13),
             );
             if let Some(p) = plugin {
                 let online = matches!(p.kind, Kind::Model(_));
                 let caption = if online {
-                    format!("{}  ·  在线模型", p.name)
+                    format!("{}  ·  {}", p.display_name(), t("在线模型"))
                 } else {
                     if self.valid && matches!(p.kind, Kind::Notes) {
-                        format!("{}  ·  已保存在本机", p.name)
+                        format!("{}  ·  {}", p.display_name(), t("已保存在本机"))
                     } else {
-                        format!("{}  ·  本机", p.name)
+                        format!("{}  ·  {}", p.display_name(), t("本机"))
                     }
                 };
                 s.text(
@@ -846,13 +922,21 @@ impl Bar {
                     DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
                 );
                 if online {
-                    controls.button(&s, btn(w - z(177), 70), Action::Settings, "模型设置", z(13));
+                    controls.button(
+                        &s,
+                        btn(w - z(177), 70),
+                        Action::Settings,
+                        t("模型设置"),
+                        z(13),
+                    );
                 }
             } else {
-                controls.button(&s, btn(z(85), 70), Action::Settings, "模型设置", z(13));
+                controls.button(&s, btn(z(85), 70), Action::Settings, t("模型设置"), z(13));
             }
-            if plugin.is_none() && w >= z(327) {
-                controls.button(&s, btn(z(160), 48), Action::Exit, "退出", z(13));
+            if self.valid && plugin.is_none() && w >= z(360) {
+                reading::zoom_controls(&s, controls, w - z(194), foot + z(6), dpi);
+            } else if plugin.is_none() && w >= z(327) {
+                controls.button(&s, btn(z(160), 48), Action::Exit, t("退出"), z(13));
             }
             controls.button(
                 &s,
@@ -860,34 +944,35 @@ impl Bar {
                 Action::Submit,
                 if self.busy {
                     if plugin.is_some() {
-                        "处理中…"
+                        t("处理中…")
                     } else {
-                        "翻译中…"
+                        t("翻译中…")
                     }
                 } else if self.copied {
-                    "已复制"
+                    t("已复制")
                 } else if self.valid {
                     if plugin.is_some() {
-                        "复制结果"
+                        t("复制结果")
                     } else {
-                        "复制译文"
+                        t("复制译文")
                     }
                 } else if let Some(p) = plugin {
                     match p.kind {
-                        Kind::Notes => "保存",
-                        Kind::Calculator => "计算",
-                        Kind::Units => "换算",
-                        Kind::Model(_) => "确认运行",
-                        _ => "运行",
+                        Kind::Notes => t("保存"),
+                        Kind::Calculator => t("计算"),
+                        Kind::Units => t("换算"),
+                        Kind::Model(_) => t("确认运行"),
+                        _ => t("运行"),
                     }
                 } else {
-                    "翻译"
+                    t("翻译")
                 },
                 z(13),
             );
         } else {
             if self.query.is_empty() && w >= z(304) {
-                let toggle = btn(z(9), 98);
+                let label = (w - z(if w >= z(365) { 310 } else { 244 })).clamp(z(52), z(90));
+                let toggle = rect(z(9), foot + z(6), label + z(43), z(30));
                 controls.add(toggle, Action::Startup);
                 if controls.hover == Action::Startup {
                     s.rounded(toggle, z(7), MINT);
@@ -905,16 +990,16 @@ impl Bar {
                     WHITE,
                 );
                 s.text(
-                    "开机自启",
-                    btn(z(52), 55),
+                    t("开机自启"),
+                    rect(z(52), toggle.top, label, toggle.bottom - toggle.top),
                     z(12),
                     false,
                     if on { TEAL } else { MUTED },
                     DT_SINGLELINE | DT_VCENTER,
                 );
-            } else if !self.query.is_empty() && w >= z(430) {
+            } else if !self.query.is_empty() && w >= z(449) {
                 s.text(
-                    "上下键选择    回车确认",
+                    t("上下键选择    回车确认"),
                     btn(pad, 170),
                     z(12),
                     false,
@@ -922,17 +1007,23 @@ impl Bar {
                     DT_SINGLELINE | DT_VCENTER,
                 );
             }
-            if w >= z(355) && !self.search.results.contains(&Action::Manage) {
-                controls.button(&s, btn(w - z(241), 48), Action::Manage, "插件", z(13));
+            if w >= z(365) && !self.search.results.contains(&Action::Manage) {
+                controls.button(&s, btn(w - z(255), 61), Action::Manage, t("插件"), z(13));
             }
             if w >= z(200) && !self.search.results.contains(&Action::Wake) {
-                controls.button(&s, btn(w - z(189), 48), Action::Wake, "唤醒", z(13));
+                controls.button(&s, btn(w - z(189), 48), Action::Wake, t("唤醒"), z(13));
             }
             if !self.search.results.contains(&Action::Settings) {
-                controls.button(&s, btn(w - z(137), 72), Action::Settings, "模型设置", z(13));
+                controls.button(
+                    &s,
+                    btn(w - z(137), 72),
+                    Action::Settings,
+                    t("模型设置"),
+                    z(13),
+                );
             }
             s.fill(rect(w - z(61), foot + z(14), 1, z(14)), color(0xd5dfe2));
-            controls.button(&s, btn(w - z(57), 48), Action::Exit, "退出", z(13));
+            controls.button(&s, btn(w - z(57), 48), Action::Exit, t("退出"), z(13));
         }
         Some(s)
     }
@@ -1042,6 +1133,26 @@ impl App {
         self.bar.mode(true, &text, position);
         self.submit()
     }
+    unsafe fn language_menu(&mut self) {
+        let z = |v: i32| (v * self.bar.dpi + 48) / 96;
+        let mut p = POINT {
+            x: self.bar.width - z(48),
+            y: z(48),
+        };
+        ClientToScreen(self.bar.hwnd, &mut p);
+        let id = languages::menu(self.bar.hwnd, p);
+        self.language_choice(id);
+        SetFocus(self.bar.edit);
+    }
+    pub(super) unsafe fn language_choice(&mut self, id: i32) {
+        if languages::select(id) {
+            PostMessageW(self.host, languages::REFRESH, 0, 0);
+            if self.bar.visible && (100..=104).contains(&id) {
+                self.bar.refresh_language();
+            }
+            self.bar.paint();
+        }
+    }
     pub unsafe fn bar_action(&mut self, action: Action) {
         if matches!(
             action,
@@ -1058,6 +1169,12 @@ impl App {
         }
         match action {
             Action::Manage => self.manage_plugins(),
+            Action::Languages => self.language_menu(),
+            Action::Zoom(delta) => {
+                if languages::zoom(delta) {
+                    self.bar.paint();
+                }
+            }
             Action::Page(forward) if self.bar.turn_page(forward) => self.bar.paint(),
             Action::Filter(f) => self.bar.filter(f),
             Action::Library => self.open_library(),
@@ -1129,6 +1246,16 @@ impl App {
         {
             return true;
         }
+        if key == VK_F2
+            || (self.bar.valid
+                && ctrl
+                && matches!(
+                    key,
+                    VK_OEM_PLUS | VK_ADD | VK_OEM_MINUS | VK_SUBTRACT | VK_0 | VK_NUMPAD0
+                ))
+        {
+            return true;
+        }
         if !self.bar.translating && ctrl && key == VK_I {
             return true;
         }
@@ -1161,6 +1288,10 @@ impl App {
                 }
             }
             _ if repeated => (),
+            VK_F2 => self.language_menu(),
+            VK_OEM_PLUS | VK_ADD => self.bar_action(Action::Zoom(1)),
+            VK_OEM_MINUS | VK_SUBTRACT => self.bar_action(Action::Zoom(-1)),
+            VK_0 | VK_NUMPAD0 => self.bar_action(Action::Zoom(0)),
             VK_L if ctrl => {
                 SendMessageW(self.bar.edit, EM_SETSEL, 0, -1);
             }
@@ -1218,7 +1349,7 @@ impl App {
         if b.valid {
             b.copied = copy_text(self.host, &b.body);
             if !b.copied {
-                notice("剪贴板被占用，请重试。")
+                notice(t("剪贴板被占用，请重试。"))
             }
             b.paint();
             return;

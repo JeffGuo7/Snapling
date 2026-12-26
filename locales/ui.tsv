@@ -1,0 +1,529 @@
+# zh-CN	en-US	ja-JP	ko-KR
+中文	Chinese	中国語	중국어
+英语	English	英語	영어
+日语	Japanese	日本語	일본어
+韩语	Korean	韓国語	한국어
+界面语言	Interface language	表示言語	표시 언어
+跟随系统	System default	システムに合わせる	시스템 기본값
+翻译为	Translate to	翻訳先	번역 대상
+自动互译	Auto	自動切替	자동 전환
+本机识别语言	Local OCR language	端末での認識言語	기기 문자 인식 언어
+自动	Auto	自動	자동
+默认	Default	既定	기본값
+译文字号	Text size	訳文の文字サイズ	번역 글자 크기
+语言与阅读	Language & text	言語と文字サイズ	언어 및 글자 크기
+界面语言、翻译目标、识别语言和字号	Set display, translation, OCR and text size	表示言語、翻訳先、文字認識、文字サイズ	표시 언어, 번역 대상, 문자 인식 및 글자 크기
+无法保存偏好设置，请检查程序目录写入权限。	Could not save preferences. Check write access to the app folder.	設定を保存できません。アプリのフォルダーへの書き込み権限を確認してください。	설정을 저장하지 못했습니다. 앱 폴더 쓰기 권한을 확인하세요.
+输入或粘贴文字，回车翻译	Type or paste text, then press Enter	入力または貼り付けて Enter で翻訳	텍스트를 입력하거나 붙여넣고 Enter로 번역
+搜索工具，或输入文字翻译	Find a tool or type to translate	ツールを検索、または入力して翻訳	도구 검색 또는 번역할 텍스트 입력
+还没有导入插件，去插件库挑一个吧	No imports yet. Browse the plugin library.	未導入です。ライブラリから選べます	가져온 플러그인이 없습니다. 라이브러리에서 찾아보세요.
+没有匹配的插件，试试其他关键词或分类	No matches. Try another word or tab.	見つかりません。別の語や分類をお試しください	결과가 없습니다. 검색어나 분류를 바꿔 보세요.
+系统插件	Built-in	標準	기본
+打开传文件小窗，手机扫码互传	Share files with a phone via QR code	QR コードでスマホとファイルを送受信	QR 코드로 휴대폰과 파일 주고받기
+在线模型	Cloud AI	オンライン AI	온라인 AI
+插件管理	Manage plugins	プラグイン管理	플러그인 관리
+查看系统插件，导入或管理自己的插件	Browse, pin and import plugins	標準機能を確認し、プラグインを追加・管理	기본 도구 확인 및 플러그인 추가·관리
+插件库	Library	ストア	자료실
+在浏览器中查找、下载或投稿插件	Browse, download or submit plugins in your browser	ブラウザーで検索、ダウンロード、投稿	브라우저에서 플러그인 검색, 다운로드 및 제출
+导入插件	Import	読み込む	가져오기
+选择一个或多个 .snapling 文件	Choose one or more .snapling files	.snapling ファイルを選択（複数可）	.snapling 파일을 하나 이상 선택
+唤醒与快捷键	Shortcuts	起動とキー設定	호출 및 단축키
+调整中键行为、查看或修改快捷键	Change middle-click actions and hotkeys	中央ボタンの動作とショートカットの設定	가운데 버튼 동작과 단축키 변경
+模型设置	Models	モデル	모델
+选择服务商、模型和截图识别方式	Choose a provider, model and OCR method	プロバイダー、モデル、文字認識を選択	제공 업체, 모델 및 문자 인식 방식 선택
+翻译这段文字	Translate this text	このテキストを翻訳	이 텍스트 번역
+移出首页	Unpin	外す	고정 해제
+已在首页	Pinned	固定済み	고정됨
+加到首页	Pin	固定	홈에 고정
+系统核心	Core	基本	핵심
+返回插件	Plugins	一覧へ	플러그인
+返回工具	Back	戻る	뒤로
+已保存在本机	Saved locally	端末に保存済み	기기에 저장됨
+本机	Local	端末内	기기 내
+退出	Quit	終了	종료
+处理中…	Working…	処理中…	처리 중…
+翻译中…	Translating	翻訳中…	번역 중…
+已复制	Copied	コピー済み	복사됨
+复制结果	Copy	コピー	결과 복사
+复制译文	Copy	訳をコピー	번역 복사
+保存	Save	保存	저장
+计算	Calculate	計算	계산
+换算	Convert	換算	변환
+确认运行	Review	確認	확인 후 실행
+运行	Run	実行	실행
+翻译	Translate	翻訳	번역
+开机自启	At sign-in	自動起動	자동 시작
+上下键选择    回车确认	↑ ↓ Select    Enter Open	↑ ↓ 選択    Enter 決定	↑ ↓ 선택    Enter 열기
+插件	Plugins	拡張	플러그인
+唤醒	Keys	キー	단축키
+搜插件名称、别名、ID 或说明	Search by name, alias, ID or description	名前・別名・ID・説明を検索	이름, 별칭, ID 또는 설명 검색
+全部	All	すべて	전체
+首页	Home	ホーム	홈
+内置	Built-in	標準	기본
+已导入	Added	追加済み	설치됨
+共 {} 项	{} items	{} 件	{}개
+返回	Back	戻る	뒤로
+导入	Import	追加	추가
+回车打开   Ctrl + I 导入	Enter Open   Ctrl+I Import	Enter 開く   Ctrl+I 追加	Enter 열기   Ctrl+I 추가
+轻划翻译	Snapling	Snapling 翻訳	Snapling 번역
+正在翻译…	Translating…	翻訳中…	번역 중…
+看译文	Result	訳文	번역
+看原文	Source	原文	원문
+复制原文	Original	原文コピー	원문 복사
+全部工具	Tools	ツール	도구
+重新框选	Reselect	再選択	다시 선택
+截图	Capture	画面切取	화면 캡처
+复制文字	Copy text	コピー	문자 복사
+粘贴翻译	Paste	貼り付け	붙여넣기
+重试文字翻译	Retry text	文字を再翻訳	텍스트 재번역
+重新翻译	Retry	再翻訳	다시 번역
+复制  ↵	Copy  ↵	コピー  ↵	복사  ↵
+翻译  T	Translate  T	翻訳  T	번역  T
+保存  S	Save  S	保存  S	저장  S
+拖动框选  ·  T 翻译  ·  双击复制  ·  Esc 取消	Drag to select · T Translate · Double-click to copy · Esc Cancel	ドラッグで選択 · T 翻訳 · ダブルクリックでコピー · Esc 取消	드래그 선택 · T 번역 · 두 번 클릭 복사 · Esc 취소
+复制 C	Copy C	コピー C	복사 C
+提取 ↵	Extract ↵	抽出 ↵	추출 ↵
+输入或粘贴文字，自动识别语言	Type or paste text to translate	入力または貼り付けて翻訳	번역할 텍스트 입력 또는 붙여넣기
+框选后按 T 翻译，回车复制，S 保存	Select an area. T to translate, Enter to copy, S to save	範囲選択後、T で翻訳、Enter でコピー、S で保存	영역 선택 후 T 번역, Enter 복사, S 저장
+截图翻译	Translate screenshot	画面翻訳	화면 번역
+框选文字后按 T，在图上查看译文	Select text and press T to translate in place	範囲を選択し T で画像内を翻訳	영역 선택 후 T로 이미지 위에 번역 표시
+计算器	Calculator	電卓	계산기
+输入算式，例如 (128+32)×85%	Try (128+32)×85%	式を入力（例 (128+32)×85%）	계산식 입력 예시 (128+32)×85%
+单位换算	Unit converter	単位換算	단위 변환
+输入数值和单位，例如 10 km 转 m	Try 10 km to m or 32°F to °C	数値と単位を入力（例 10 km to m）	값과 단위 입력 예시 10 km to m
+速记	Quick note	メモ	빠른 메모
+一条本地便笺，回车保存，清空后回车删除	Enter to save, clear and Enter to delete	Enter で端末に保存、空欄で Enter を押すと削除	Enter로 기기에 저장, 빈칸에서 Enter로 삭제
+提取文字	Extract text	文字抽出	문자 추출
+框选后回车，本机识别，无需翻译	Select an area, Enter for local OCR	範囲を選択し Enter で文字を端末内で認識	영역 선택 후 Enter로 기기에서 문자 인식
+屏幕取色	Color picker	色を取得	색상 추출
+点击复制 HEX 色值，Esc 取消	Click to copy HEX. Esc to cancel	クリックで HEX をコピー、Esc で取消	클릭하여 HEX 복사, Esc 취소
+轻划	Snapling	Snapling	Snapling
+轻划  ·  中键打开工具搜索，划词后中键翻译	Snapling · Middle-click to search or translate selected text	Snapling · 中央ボタンでツール検索、選択した文字を翻訳	Snapling · 가운데 버튼으로 검색하거나 선택한 텍스트 번역
+启用鼠标中键	Enable middle click	中央ボタンを有効にする	가운데 버튼 사용
+插件管理…	Manage plugins…	プラグイン管理…	플러그인 관리…
+唤醒与快捷键…	Shortcuts…	起動とキー設定…	호출 및 단축키…
+未划词时中键打开工具搜索	Search on middle click without a selection	未選択時は中央ボタンでツール検索	선택 영역이 없으면 가운데 버튼으로 도구 검색
+模型与密钥…	Models & API keys…	モデルと API キー…	모델 및 API 키…
+翻译剪贴板	Translate clipboard	クリップボードを翻訳	클립보드 번역
+使用说明	Quick guide	使い方	사용 안내
+退出轻划	Quit Snapling	Snapling を終了	Snapling 종료
+PNG 图片	PNG image	PNG 画像	PNG 이미지
+提取文字  ·  本机识别	Extract text · Local OCR	文字抽出 · 端末内で認識	문자 추출 · 기기 내 인식
+无法截取当前桌面。	Could not capture this desktop.	この画面をキャプチャできません。	현재 화면을 캡처하지 못했습니다.
+无法分配截图画布。	Not enough memory to capture this screen.	画面の取り込みに必要なメモリがありません。	화면 캡처에 필요한 메모리가 부족합니다.
+正在本机识别选区文字…	Reading the selection on this device…	端末で選択範囲を認識中…	기기에서 선택 영역 인식 중…
+该模型不支持图片。请在模型设置中选择本机识别。	This model does not accept images. Select local OCR in Models.	画像非対応のモデルです。モデル設定で端末内認識を選んでください。	이미지를 지원하지 않는 모델입니다. 모델 설정에서 기기 내 인식을 선택하세요.
+将这次框选的图片发给 {} 的 {} 识别并翻译？\n\n图片可能包含隐私信息，并可能产生费用。	Send the selected image to {} / {} for recognition and translation?\n\nThe image may contain private information. Charges may apply.	選択した画像を {} の {} に送信して認識・翻訳しますか？\n\n画像に個人情報が含まれる場合があります。料金が発生することがあります。	선택한 이미지를 {}의 {}에 보내 인식하고 번역할까요?\n\n개인정보가 포함될 수 있으며 요금이 부과될 수 있습니다.
+轻划 · 发送本次截图	Snapling · Send selected image	Snapling · 画像の送信	Snapling · 선택 이미지 전송
+正在识别并翻译选区文字…	Reading and translating…	文字を認識・翻訳中…	문자 인식 및 번역 중…
+未能提取选区。	Could not read the selected area.	選択範囲を取得できません。	선택 영역을 읽지 못했습니다.
+剪贴板被占用，请重试。	Clipboard busy. Try again.	クリップボードが使用中です。再試行してください。	클립보드가 사용 중입니다. 다시 시도하세요.
+保存失败，请检查文件夹权限。	Could not save. Check folder permissions.	保存できません。フォルダーの権限を確認してください。	저장 실패. 폴더 권한을 확인하세요.
+创建输入栏失败。	Could not open the launcher.	検索バーを開けません。	검색창을 열 수 없습니다.
+创建窗口失败。	Could not create the window.	ウィンドウを作成できません。	창을 만들 수 없습니다.
+处理超时，请按回车重试。	Timed out. Press Enter to retry.	タイムアウトしました。Enter で再試行。	시간이 초과되었습니다. Enter로 재시도하세요.
+文字识别超时，请重新框选。	OCR timed out. Select the area again.	文字認識がタイムアウトしました。範囲を選び直してください。	문자 인식 시간 초과. 영역을 다시 선택하세요.
+识别或翻译超时，请重新框选。	OCR or translation timed out. Reselect the area.	認識または翻訳がタイムアウトしました。範囲を選び直してください。	인식 또는 번역 시간 초과. 영역을 다시 선택하세요.
+读取或翻译超时，请重新划选。	Timed out. Select the text again.	タイムアウトしました。文字を選び直してください。	시간 초과. 텍스트를 다시 선택하세요.
+{} 打开工具，选中文字后按中键或 {} 翻译。双击译文复制。\n{} 截图，T 翻译，Enter 复制，S 保存。\nF2 调整语言和字号。在线翻译发送原文，使用视觉模型时每次确认截图。	{} opens tools. Middle-click a selection or use {} to translate. Double-click the result to copy.\n{} captures an area. T translates, Enter copies, S saves.\nF2 changes languages and text size. Translation sends the text to your provider. Images require confirmation.	{} でツールを開きます。選択して中央ボタンまたは {} で翻訳。訳文をダブルクリックでコピー。\n{} で範囲選択、T で翻訳、Enter でコピー、S で保存。\nF2 で言語と文字サイズを設定。オンライン翻訳では原文を送信します。画像は毎回確認します。	{}로 도구를 엽니다. 텍스트 선택 후 가운데 버튼이나 {}로 번역합니다. 결과를 두 번 클릭하면 복사됩니다.\n{}로 캡처, T 번역, Enter 복사, S 저장.\nF2로 언어와 글자 크기를 변경합니다. 온라인 번역은 원문을 전송하며 이미지 전송은 매번 확인합니다.
+自动（仅本机）	Auto (on device)	自動（端末内のみ）	자동 (기기 내)
+Windows 文字识别	Windows OCR	Windows 文字認識	Windows 문자 인식
+Tesseract（需安装）	Tesseract (separate install)	Tesseract（要インストール）	Tesseract (별도 설치)
+视觉模型（每次发送前确认）	Vision model (always ask)	画像対応モデル（毎回確認）	비전 모델 (전송 전 매번 확인)
+未找到模型	No models found	該当モデルなし	모델 없음
+留空沿用原密钥，输入可替换	Leave empty to keep the saved key	空欄で保存済みのキーを使用	비워 두면 저장된 키 사용
+正在检查本机密钥，也可直接粘贴	Checking local key. You can paste now.	端末のキーを確認中。貼り付けも可能	저장된 키 확인 중. 지금 붙여넣을 수 있습니다.
+粘贴此服务商的 API 密钥	Paste this provider’s API key	このプロバイダーの API キーを貼り付け	이 업체의 API 키 붙여넣기
+测试中…	Testing…	テスト中…	테스트 중…
+重新测试	Retest	再テスト	다시 테스트
+测试连接	Test	接続テスト	연결 테스트
+无法启动测试，请重新打开模型设置。	Reopen Models to start the test.	モデル設定を開き直してください。	모델 설정을 다시 열고 테스트하세요.
+无法打开模型列表。	Cannot open model list.	モデル一覧を開けません。	모델 목록을 열 수 없습니다.
+搜索模型名称（共 {} 个）	Search {} models	モデルを検索（{} 件）	모델 검색 ({}개)
+模型	Model	モデル	모델
+划词、输入和截图翻译共用	All translations	全翻訳で共通	모든 번역에 사용
+支持图片	Vision	画像対応	이미지 지원
+仅文字	Text	文字のみ	텍스트 전용
+API 密钥	API key	API キー	API 키
+保存后替换本机密钥	Save to replace the key	保存するとキーを更新	저장 시 기존 키 교체
+尚未保存，切换服务商将清空	Unsaved. Switching clears this key.	切替時に未保存のキーを消去	업체 변경 시 미저장 키 삭제
+正在检查本机密钥…	Checking saved key…	キーを確認中…	저장된 키 확인 중…
+仅保存在本机	Stored on this device	端末だけに保存	이 기기에만 저장
+截图识别	Image OCR	画像認識	이미지 인식
+文字发送原文，截图选区逐次确认后才发送。	Text goes to the model. Images require consent.	原文を送信。画像送信前に毎回確認します。	원문을 전송하며 이미지는 매번 확인합니다.
+截图在本机识别，仅将文字发送给当前服务。	OCR runs locally. Only text goes to the model.	端末内で認識し、文字だけを送信します。	기기에서 인식 후 텍스트만 전송합니다.
+测试只翻译 Hello，不保存设置。在线调用可能计费。	Test sends “Hello” without saving. Fees may apply.	テストは Hello のみ送信。保存せず、課金の可能性あり。	테스트는 저장 없이 Hello만 전송합니다. 요금이 발생할 수 있습니다.
+正在请求当前模型，修改配置会停止测试。	Testing… Editing cancels the request.	テスト中。設定を変えると中止します。	테스트 중. 설정을 바꾸면 중지됩니다.
+文字测试通过，尚未验证截图识别。	Text test passed. OCR not tested.	文字翻訳に成功。画像認識は未確認です。	텍스트 번역 성공. 문자 인식은 미확인입니다.
+请确认套餐支持当前用途。	Check that your plan covers this use.	ご利用プランの対象かご確認ください。	요금제에서 이 용도를 지원하는지 확인하세요.
+请先选择在线服务商，填写密钥并保存以启用翻译。	Select a provider, enter a key and save.	プロバイダーを選び、キーを入力して保存。	업체를 선택하고 키를 입력한 후 저장하세요.
+保存后，新的翻译请求将使用此配置。	Save to use these settings for future requests.	保存後、次の翻訳から適用します。	저장 후 다음 번역부터 적용됩니다.
+没有匹配项	No matches	該当なし	결과 없음
+搜索服务商	Find a provider	プロバイダー検索	제공 업체 검색
+立即清除本机保存的 {} 密钥？\n\n该服务商下的所有模型都需要重新填写密钥。当前输入也会清空。取消设置无法撤销此操作。	Remove the saved key for {} now?\n\nThis also clears your input. All models from this provider will need a new key. Canceling settings will not undo this.	{} の保存済みキーを削除しますか？\n\n入力中の文字も消去され、このプロバイダーの全モデルでキーの再入力が必要になります。設定のキャンセルでは元に戻せません。	저장된 {} 키를 삭제할까요?\n\n현재 입력값도 지워지며 이 업체의 모든 모델에 새 키가 필요합니다. 설정을 취소해도 되돌릴 수 없습니다.
+轻划 · 清除密钥	Snapling · Remove key	Snapling · キーの削除	Snapling · 키 삭제
+轻划 · 模型设置	Snapling · Models	Snapling · モデル	Snapling · 모델
+清除失败，请检查系统凭据。	Could not delete the key. Check Windows credentials.	キーを削除できません。Windows 資格情報をご確認ください。	키 삭제 실패. Windows 자격 증명을 확인하세요.
+无法打开模型设置。	Could not open Models.	モデル設定を開けません。	모델 설정을 열 수 없습니다.
+清除密钥	Remove key	キー削除	키 삭제
+取消	Cancel	取消	취소
+关闭	Close	閉じる	닫기
+已取消	Canceled	キャンセル済み	취소됨
+请先填写此服务商的密钥。	Enter the provider’s API key first.	プロバイダーのキーを入力してください。	먼저 해당 업체의 API 키를 입력하세요.
+请检查密钥中的空格或其他无效字符。	Check the key for spaces or invalid characters.	キーに空白や無効な文字がないか確認してください。	키에 공백이나 잘못된 문자가 있는지 확인하세요.
+请在「模型设置」中选择在线服务商和模型，填写 API 密钥后保存。	Open Models, choose a provider and model, enter the API key and save.	モデル設定でプロバイダーとモデルを選び、API キーを入力して保存してください。	모델 설정에서 업체와 모델을 선택하고 API 키를 입력한 후 저장하세요.
+当前模型不支持图片，请改用本机识别或选择支持图片的模型。	Choose local OCR or a model that accepts images.	端末内認識または画像対応モデルを選んでください。	기기 내 인식 또는 이미지를 지원하는 모델을 선택하세요.
+未找到 Tesseract，请安装到 Program Files 或选择本机自动识别。	Install Tesseract under Program Files or select Auto.	Tesseract を Program Files にインストールするか自動を選んでください。	Program Files에 Tesseract를 설치하거나 자동 인식을 선택하세요.
+密钥格式错误或 Windows 无法保存凭据。	Invalid key or Windows could not save it.	キーが無効か Windows に保存できません。	키 형식이 잘못되었거나 Windows에서 저장하지 못했습니다.
+无法保存模型选择。	Could not save the model.	モデルを保存できません。	모델을 저장할 수 없습니다.
+Kimi 国内版	Kimi (China)	Kimi（中国）	Kimi (중국)
+MiniMax 国内版	MiniMax (China)	MiniMax（中国）	MiniMax (중국)
+小米 MiMo	Xiaomi MiMo	Xiaomi MiMo	Xiaomi MiMo
+千问 Token Plan	Qwen Token Plan	Qwen Token Plan	Qwen Token Plan
+智谱 Coding Plan	Zhipu Coding Plan	Zhipu Coding Plan	Zhipu Coding Plan
+蚂蚁 Ling	Ant Ling	Ant Ling	Ant Ling
+Kimi 国际版	Kimi (Global)	Kimi（海外）	Kimi (글로벌)
+MiniMax 国际版	MiniMax (Global)	MiniMax（海外）	MiniMax (글로벌)
+打开工具搜索	Open launcher	ツール検索	도구 검색 열기
+翻译当前选区	Translate selection	選択範囲を翻訳	선택 영역 번역
+框选截图	Capture an area	範囲キャプチャ	영역 캡처
+保存失败，请检查轻划目录的写入权限	Cannot save. Check folder access.	フォルダーへの書き込み権限を確認してください	저장 실패. 앱 폴더의 쓰기 권한을 확인하세요.
+中键监听未启动，请重启轻划后重试	Restart Snapling to enable middle click.	中央ボタンを使うには再起動してください	가운데 버튼을 사용하려면 앱을 다시 시작하세요.
+请先开启鼠标中键	Enable middle click first.	中央ボタンを有効にしてください	가운데 버튼을 먼저 켜세요.
+（未注册）	 (unavailable)	（未登録）	 (등록 안 됨)
+这个组合已分配给其他操作	That shortcut is already assigned.	別の操作に割り当てられています	다른 동작에 이미 할당된 단축키입니다.
+快捷键被占用或不可用，原设置已保留	Shortcut unavailable. Kept the previous one.	このキーは使用できません。前の設定を保持します	사용할 수 없는 단축키입니다. 기존 설정을 유지합니다.
+鼠标中键	Middle click	中央ボタン	가운데 버튼
+全局快捷键	Global shortcuts	グローバルキー	전역 단축키
+启用中键唤醒	Enable middle click	中央ボタンで起動	가운데 버튼 사용
+无选区时打开搜索	Search without a selection	未選択時に検索を開く	선택 영역이 없으면 검색
+监听未启动，请重启轻划	Restart Snapling to enable the hook.	アプリを再起動してください	앱을 다시 시작하세요.
+划词后直接翻译，按住 Alt 可临时跳过	Translate selections. Hold Alt to bypass.	選択後すぐ翻訳。Alt で一時無効	선택 후 바로 번역. Alt로 잠시 해제
+先开启鼠标中键	Turn on middle click first.	先に中央ボタンを有効にしてください	가운데 버튼을 먼저 켜세요.
+在指针附近展开，再按一次收起	Opens at the pointer. Click again to hide.	ポインター付近に表示。再度押すと閉じます	포인터 옆에 표시하고 다시 누르면 닫기
+按下新组合键，Esc 取消	Press a new shortcut. Esc cancels.	新しいキーを入力。Esc で取消	새 단축키 입력. Esc 취소
+未注册，点击更换或重试	Click to change or retry.	未登録。クリックで変更または再試行	등록 안 됨. 클릭하여 변경 또는 재시도
+搜索工具，或输入要翻译的文字	Find a tool or enter text to translate.	ツール検索、または翻訳する文字を入力	도구 검색 또는 번역할 텍스트 입력
+保留当前应用的输入焦点	Keeps focus in your current app.	現在のアプリにフォーカスを維持	현재 앱에 입력 포커스 유지
+框选后 T 翻译，回车复制，S 保存	T translates, Enter copies, S saves.	T で翻訳、Enter でコピー、S で保存	T 번역, Enter 복사, S 저장
+按下组合键…	Press keys…	キーを入力…	키 입력…
+Ctrl 或 Alt + 字母 / 数字，也可使用 F1–F11	Ctrl or Alt + a letter or digit, or F1–F11	Ctrl または Alt ＋ 英数字、または F1–F11	Ctrl 또는 Alt + 영숫자 또는 F1–F11
+点击一行即可修改，按 Delete 恢复该行默认快捷键	Click a row to edit. Delete resets that shortcut.	行を選んで変更。Delete で既定のキーに戻す	행을 클릭해 변경하고 Delete로 기본값 복원
+修改自动保存。若其他工具也响应中键，请关闭其中一个。	Changes save automatically. Use only one middle-click tool.	自動保存されます。中央ボタンの競合を避けてください。	자동 저장됩니다. 가운데 버튼은 한 앱에서만 사용하세요.
+组合不可用，常用编辑键已保留。请换一组快捷键	Reserved for editing. Try a different shortcut.	編集用のキーです。別のキーをお試しください	편집용 단축키입니다. 다른 키를 선택하세요.
+轻划 · 唤醒与快捷键	Snapling · Shortcuts	Snapling · 起動とキー設定	Snapling · 호출 및 단축키
+无法打开唤醒设置。	Could not open Shortcuts.	キー設定を開けません。	단축키 설정을 열 수 없습니다.
+看译图	Result	訳画像	번역본
+看原图	Original	原画像	원본
+存译图	Save	保存	저장
+复制译图	Copy image	画像コピー	이미지 복사
+文字区域不可靠，已显示文字译文	Text view · Unclear regions	位置不明のため文字表示	위치가 불분명해 텍스트로 표시
+原文与译文未逐行对应，已显示文字	Text view · Line mismatch	行が一致せず文字表示	줄이 맞지 않아 텍스트로 표시
+原位置放不下译文，已显示文字	Text view · Limited space	スペース不足で文字表示	공간 부족으로 텍스트 표시
+无法生成译图，已显示文字	Text view · Image failed	画像生成に失敗し文字表示	이미지 생성 실패로 텍스트 표시
+已取消截图翻译	Canceled	翻訳をキャンセル	번역 취소
+单击复制  ·  Esc 取消	Copy · Esc cancel	クリックでコピー・Esc 取消	클릭 복사 · Esc 취소
+无法读取屏幕颜色，请重试。	Could not read this color. Try again.	色を取得できません。再試行してください。	색상을 읽지 못했습니다. 다시 시도하세요.
+无法更新开机自启，请检查 Windows 启动应用设置。	Check Windows startup app settings.	Windows のスタートアップ設定を確認してください。	Windows 시작 앱 설정을 확인하세요.
+轻划安装路径过长，无法设置开机自启。	Installation path too long for automatic startup.	インストール先のパスが長すぎます。	설치 경로가 너무 길어 자동 시작을 설정할 수 없습니다.
+未读到选区。请按 Ctrl + C 复制原文，再点「粘贴翻译」。	No selection found. Press Ctrl+C, then click Paste.	選択範囲を取得できません。Ctrl+C でコピーし「貼り付け」を押してください。	선택 영역이 없습니다. Ctrl+C로 복사한 뒤 붙여넣기를 누르세요.
+返回设置	Back to settings	設定に戻る	설정으로 돌아가기
+在线模型 · 每次确认	Cloud AI · Ask each time	オンライン AI · 毎回確認	온라인 AI · 매번 확인
+局域网传文件 · 手动开启共享	LAN · Start manually	LAN 転送 · 手動で開始	LAN 전송 · 직접 시작
+本地文本处理	Local text	端末内で処理	기기 내 처리
+轻划插件	Snapling plugins	Snapling プラグイン	Snapling 플러그인
+导入轻划插件（可多选）	Import Snapling plugins (multiple allowed)	プラグインを読み込む（複数可）	플러그인 가져오기 (여러 개 선택 가능)
+路径过长，请分批选择。	Paths too long. Select fewer files.	パスが長すぎます。分けて選択してください。	경로가 너무 깁니다. 나눠 선택하세요.
+无法打开插件文件，请重试。	Could not open the plugin. Try again.	プラグインを開けません。再試行してください。	플러그인을 열 수 없습니다. 다시 시도하세요.
+导出插件为新文件	Export plugin as a new file	新しいファイルに書き出す	새 파일로 플러그인 내보내기
+无法打开保存窗口。	Could not open the save dialog.	保存画面を開けません。	저장 대화 상자를 열 수 없습니다.
+请以 .snapling 为后缀保存。	Use the .snapling extension.	拡張子を .snapling にしてください。	.snapling 확장자로 저장하세요.
+文件已存在或无法写入，请另选文件名。	File already exists or is not writable. Choose a different name.	ファイルが存在するか書き込めません。別の名前を選んでください。	파일이 존재하거나 쓸 수 없습니다. 다른 이름을 선택하세요.
+导出失败，请检查磁盘空间。	Could not export. Check disk space.	書き出せません。空き容量を確認してください。	내보내기 실패. 디스크 공간을 확인하세요.
+手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。	After you start sharing, anyone on the same subnet with the link can exchange files over unencrypted HTTP. Use a trusted network.	共有を開始すると、同じサブネットでリンクを知る人が送受信できます。暗号化されない HTTP のため信頼できるネットワークでのみご利用ください。	공유를 시작하면 같은 서브넷에서 링크를 가진 사람이 파일을 주고받습니다. 암호화되지 않은 HTTP이므로 신뢰하는 네트워크에서만 사용하세요.
+每次确认后将指令和输入发给所选在线模型，可能计费。	After each confirmation, sends instructions and input to your model. Fees may apply.	毎回確認して指示と入力を選択したモデルに送信します。課金の可能性があります。	매번 확인한 후 지시문과 입력을 선택한 모델에 보냅니다. 요금이 부과될 수 있습니다.
+仅在本机处理你主动输入的文本。	Processes only the text you provide on this device.	入力した文字だけを端末内で処理します。	입력한 텍스트만 기기에서 처리합니다.
+轻划内置工具。	Built into Snapling.	Snapling の標準機能です。	Snapling 기본 도구입니다.
+降级	Downgrade	旧版に戻す	다운그레이드
+同版本不同内容	Same version, changed content	同じバージョンで内容が変更済み	같은 버전, 다른 내용
+更新	Update	更新	업데이트
+已安装	Installed	導入済み	설치됨
+新增	New	追加	추가
+所选插件已安装，内容相同，无需重复导入。	Already installed. The contents are identical.	同じ内容のプラグインが導入済みです。	같은 내용의 플러그인이 이미 설치되어 있습니다.
+轻划 · 导入插件	Snapling · Import plugins	Snapling · プラグインの追加	Snapling · 플러그인 가져오기
+继续查看下一组？取消将放弃整个批次。	Review the next group? Canceling skips this entire batch.	次のグループを確認しますか？キャンセルすると全件中止します。	다음 그룹을 검토할까요? 취소하면 전체 작업이 중단됩니다.
+确认导入？仅导入你信任的插件。	Import these plugins? Only import plugins you trust.	読み込みますか？信頼できるプラグインのみ追加してください。	가져올까요? 신뢰할 수 있는 플러그인만 가져오세요.
+本地便笺已清空。	Local note cleared.	端末のメモを消去しました。	기기 메모를 지웠습니다.
+处理完成，结果为空。	Done. The result is empty.	完了しました。結果は空です。	완료되었습니다. 결과가 비어 있습니다.
+从轻划移除「{}」？\n\n保留原来的 .snapling 文件。	Remove “{}” from Snapling?\n\nThe original .snapling file will be kept.	「{}」を削除しますか？\n\n元の .snapling ファイルは残ります。	Snapling에서 ‘{}’ 플러그인을 제거할까요?\n\n원래 .snapling 파일은 유지됩니다.
+轻划 · 移除插件	Snapling · Remove plugin	Snapling · プラグインの削除	Snapling · 플러그인 제거
+未修改插件列表。	Your plugins are unchanged.	プラグインに変更はありません。	플러그인은 변경되지 않았습니다.
+无法打开浏览器。请访问 github.com/JeffGuo7/Snapling-Plugins	Could not open browser. Visit github.com/JeffGuo7/Snapling-Plugins	ブラウザーを開けません。github.com/JeffGuo7/Snapling-Plugins を開いてください。	브라우저를 열 수 없습니다. github.com/JeffGuo7/Snapling-Plugins 에 방문하세요.
+搜索词	Keywords	検索語	검색어
+模型指令	Instructions	モデルへの指示	모델 지시문
+…（导出可查看全文）	… (export for full text)	…（書き出すと全文を確認可能）	… (내보내서 전체 보기)
+查看详情\tF1	Details\tF1	詳細\tF1	상세 정보\tF1
+移出首页\tCtrl+D	Unpin\tCtrl+D	固定を解除\tCtrl+D	고정 해제\tCtrl+D
+加到首页\tCtrl+D	Pin to Home\tCtrl+D	ホームに固定\tCtrl+D	홈에 고정\tCtrl+D
+导出插件…\tCtrl+S	Export…\tCtrl+S	書き出す…\tCtrl+S	내보내기…\tCtrl+S
+移除插件…\tCtrl+Delete	Remove…\tCtrl+Delete	削除…\tCtrl+Delete	제거…\tCtrl+Delete
+输入超过 4096 字，请缩短后重试。	Shorten your input to 4,096 characters.	入力を 4096 文字以内にしてください。	입력을 4096자 이내로 줄이세요.
+将插件「{}」的指令和输入的 {} 字发送给 {} / {}？可能产生费用。\n\n插件指令\n{}	Send instructions from “{}” and {} characters of input to {} / {}? Charges may apply.\n\nInstructions\n{}	「{}」の指示と入力 {} 文字を {} / {} に送信しますか？料金が発生することがあります。\n\n指示\n{}	‘{}’의 지시문과 입력 {}자를 {} / {}에 보낼까요? 요금이 부과될 수 있습니다.\n\n지시문\n{}
+轻划 · 本次在线处理	Snapling · Confirm online request	Snapling · オンライン処理の確認	Snapling · 온라인 요청 확인
+局域网传文件	LAN transfer	LAN ファイル転送	LAN 파일 전송
+手机、电脑，轻松互传	Connect a phone or computer	スマホとパソコンでファイル転送	휴대폰과 PC 간에 파일 전송
+连上同一个 Wi-Fi，扫码或打开链接	Use the same Wi-Fi. Scan or open the link.	同じ Wi-Fi で QR を読むかリンクを開く	같은 Wi-Fi에서 QR 스캔 또는 링크 열기
+服务未启动，请检查安装文件	Check the installed app files.	サービスを起動できません。再インストールしてください	서비스 시작 실패. 설치 파일을 확인하세요.
+正在获取本机网络…	Looking for networks…	ネットワークを検索中…	네트워크 찾는 중…
+暂无局域网，点击刷新网络	No LAN found. Click to refresh.	LAN がありません。クリックで更新	LAN 없음. 클릭하여 새로 고침
+正在开启…	Starting…	開始中…	시작 중…
+开始共享	Start sharing	共有を開始	공유 시작
+共享中	Sharing	共有中	공유 중
+扫码连接	Scan to connect	読み取って接続	QR 코드로 연결
+请在同一局域网内打开	Use the same local network	同じ LAN 内で開いてください	같은 네트워크에서 열어 주세요
+复制链接	Copy link	リンクをコピー	링크 복사
+结束共享	Stop sharing	共有を終了	공유 종료
+共享文件	Shared files	共有ファイル	공유 파일
+取消传输	Cancel	転送を中止	전송 취소
+＋ 选择文件	Add files	ファイル追加	파일 추가
+拖入文件，或点击选择文件	Drop files here or click Add files	ドラッグまたはファイル追加を選択	파일을 끌어놓거나 파일 추가를 누르세요
+单个文件最大 512 MiB	Up to 512 MiB per file	1 ファイル最大 512 MiB	파일당 최대 512 MiB
+本机发送	Sent	送信	보냄
+收到文件	Received	受信	받음
+另存为	Save	保存	저장
+移除	Remove	削除	제거
+请及时另存收到的文件，结束共享会清除临时文件。	Save received files before you stop sharing.	共有終了で一時ファイルを消去します。先に保存してください。	공유를 종료하면 임시 파일이 삭제됩니다. 먼저 저장하세요.
+仅在可信网络使用  ·  HTTP 明文  ·  30 分钟后结束	Trusted LAN only · Unencrypted HTTP · 30 min	信頼できる LAN のみ · 平文 HTTP · 30 分で終了	신뢰하는 LAN에서만 사용 · 평문 HTTP · 30분 후 종료
+正在处理上一项，请稍后重试。	Busy. Try again shortly.	処理中です。しばらくお待ちください。	처리 중입니다. 잠시 후 다시 시도하세요.
+请先开始共享，再拖入文件。	Start sharing before adding files.	共有を開始してから追加してください。	먼저 공유를 시작한 뒤 파일을 추가하세요.
+最多共享 64 个文件，请先移除部分文件。	64 files maximum. Remove some files first.	上限は 64 件です。ファイルを減らしてください。	최대 64개입니다. 파일을 일부 제거하세요.
+共享已结束，旧链接已失效。	Sharing stopped. The old link has expired.	共有が終了し、リンクは無効になりました。	공유가 종료되어 이전 링크가 만료되었습니다.
+轻划 · 局域网传文件	Snapling · LAN transfer	Snapling · LAN ファイル転送	Snapling · LAN 파일 전송
+结束共享并清除临时文件？\n\n未另存的文件将无法恢复。	Stop sharing and clear temporary files?\n\nUnsaved files cannot be recovered.	共有を終了し、一時ファイルを消去しますか？\n\n未保存のファイルは復元できません。	공유를 종료하고 임시 파일을 지울까요?\n\n저장하지 않은 파일은 복구할 수 없습니다.
+刷新网络	Refresh networks	ネットワークを更新	네트워크 새로 고침
+共享链接已复制	Link copied	リンクをコピーしました	링크 복사됨
+剪贴板正忙，请重试。	Clipboard busy. Try again.	クリップボードが使用中です。再試行してください。	클립보드 사용 중. 다시 시도하세요.
+从共享列表移除「{}」？\n已保存的副本会保留。	Remove “{}” from sharing?\nSaved copies will be kept.	「{}」の共有を停止しますか？\n保存済みのコピーは残ります。	공유 목록에서 ‘{}’ 파일을 제거할까요?\n저장된 사본은 유지됩니다.
+无法创建传文件窗口。	Cannot create the transfer window.	転送ウィンドウを作成できません。	전송 창을 열 수 없습니다.
+无法打开传文件服务，请检查轻划的 kernel 目录。	Could not start LAN transfer. Check the kernel folder.	転送を開始できません。kernel フォルダーを確認してください。	전송을 시작할 수 없습니다. kernel 폴더를 확인하세요.
+暂时无法打开传文件窗口。	Cannot open LAN transfer right now.	現在、転送画面を開けません。	지금 전송 창을 열 수 없습니다.
+收到的文件	Received file	受信ファイル	받은 파일
+另存为新文件	Save as new file	名前を付けて保存	새 파일로 저장
+选择要发送的文件	Choose files to send	送信ファイルを選択	보낼 파일 선택
+所有文件	All files	すべてのファイル	모든 파일
+文件路径过长，请分批选择。	Paths too long. Select fewer files.	パスが長すぎます。分けて選択してください。	경로가 너무 깁니다. 나눠 선택하세요.
+文件选择窗口出错，请重试。	Could not open the file dialog.	ファイル選択画面を開けません。	파일 선택 창을 열 수 없습니다.
+文件名包含无效字符，请重新命名。	Invalid file name. Rename the file.	ファイル名に使えない文字があります。	파일 이름에 잘못된 문자가 있습니다.
+无法检查保存位置。	Cannot check the save location.	保存先を確認できません。	저장 위치를 확인할 수 없습니다.
+已有同名文件，请另选名称或目录。	File already exists. Choose another name or folder.	同名のファイルがあります。別の名前か場所を選んでください。	동일한 파일이 있습니다. 다른 이름이나 폴더를 선택하세요.
+「{}」可能运行程序或修改系统。仅在确认来源可信时保存。继续吗？	“{}” may run programs or change your system. Only save files you trust. Continue?	「{}」はプログラムの実行やシステムの変更が可能です。信頼できるファイルのみ保存してください。続けますか？	‘{}’ 파일은 프로그램을 실행하거나 시스템을 변경할 수 있습니다. 출처를 신뢰할 경우에만 저장하세요. 계속할까요?
+轻划 · 保存文件	Snapling · Save file	Snapling · ファイル保存	Snapling · 파일 저장
+一次最多选择 64 个文件。	Select up to 64 files.	一度に選べるのは 64 件までです。	한 번에 최대 64개까지 선택하세요.
+无法读取文件路径，请重新选择。	Invalid file path. Select the file again.	パスが無効です。選び直してください。	잘못된 경로입니다. 파일을 다시 선택하세요.
+请先在文件夹中复制插件文件。	Copy plugin files in Explorer first.	先にファイルをコピーしてください。	탐색기에서 플러그인 파일을 먼저 복사하세요.
+已有同名文件，请换个名称。	File exists. Pick a different name.	ファイルが既に存在します。別の名前を指定してください。	파일이 이미 있습니다. 다른 이름을 선택하세요.
+文件或目录已不存在。	File or folder no longer exists.	ファイルまたはフォルダーがありません。	파일 또는 폴더가 없습니다.
+磁盘空间不足。	Not enough disk space.	空き容量が不足しています。	디스크 공간이 부족합니다.
+传输失败，请检查文件、可用空间和读写权限。	Check the file, free space and permissions.	ファイル、空き容量、権限を確認してください。	파일, 여유 공간 및 권한을 확인하세요.
+文件名为空或过长。	File name is empty or too long.	ファイル名が空か長すぎます。	파일 이름이 비어 있거나 너무 깁니다.
+缺少文件大小。	Missing file size.	ファイルサイズがありません。	파일 크기 정보가 없습니다.
+单个文件不能超过 512 MiB。	Each file must be 512 MiB or smaller.	1 ファイルは 512 MiB までです。	파일당 512 MiB를 초과할 수 없습니다.
+共享空间已满，请让电脑端先移除部分文件。	Shared space full. Remove files on the host.	共有が満杯です。パソコン側でファイルを減らしてください。	공유 공간이 가득 찼습니다. PC에서 파일을 제거하세요.
+传输未完成，请重新发送。	Transfer incomplete. Send again.	転送が完了しませんでした。再送してください。	전송 미완료. 다시 보내세요.
+文件已移除。	File removed.	ファイルを削除しました。	파일 제거됨.
+文件正在下载，请稍后再移除。	Download in progress. Remove later.	ダウンロード終了後に削除してください。	다운로드가 끝난 후 제거하세요.
+请重新选择文件或保存位置。	Choose the file or destination again.	ファイルか保存先を再選択してください。	파일 또는 저장 위치를 다시 선택하세요.
+请选择普通文件。	Choose a regular file.	通常のファイルを選んでください。	일반 파일을 선택하세요.
+文件已变化，请重新发送。	File changed. Send it again.	ファイルが変更されました。再送してください。	파일이 변경되었습니다. 다시 보내세요.
+请选择已连接的局域网。	Select a connected LAN.	接続済みの LAN を選んでください。	연결된 LAN을 선택하세요.
+请先结束当前共享。	Stop the current share first.	現在の共有を先に終了してください。	기존 공유를 먼저 종료하세요.
+无法开启共享，请检查网络连接。	Cannot share. Check your connection.	共有できません。接続を確認してください。	공유 실패. 네트워크를 확인하세요.
+请先开始共享。	Start sharing first.	先に共有を開始してください。	공유를 먼저 시작하세요.
+请等待当前文件传输完成。	Wait for the current transfer to finish.	現在の転送が終わるまでお待ちください。	현재 전송이 끝날 때까지 기다리세요.
+文件已发送。	File sent.	送信しました。	파일 전송 완료.
+文件已保存。	File saved.	保存しました。	파일 저장 완료.
+已取消传输。	Transfer canceled.	転送を中止しました。	전송이 취소되었습니다.
+无法执行这项操作。	Action unavailable.	この操作はできません。	이 작업은 사용할 수 없습니다.
+指令格式错误。	Invalid request.	要求形式が無効です。	잘못된 요청입니다.
+连接中	Connecting	接続中	연결 중
+选择文件	Choose files	ファイルを選択	파일 선택
+也可以拖到这里	Or drag files here	ファイルをドロップ	파일을 여기에 놓기
+取消发送	Cancel upload	送信中止	전송 취소
+双方发来的文件都会出现在这里	Shared files from both devices will appear here.	両端末から送信したファイルがここに表示されます。	양쪽에서 보낸 파일이 여기에 표시됩니다.
+请在共享结束前下载需要保留的文件。不要打开来源不明的文件。	Download what you need before sharing ends. Only open files from people you trust.	共有終了前に必要なファイルを保存してください。心当たりのないファイルは開かないでください。	공유 종료 전에 필요한 파일을 받으세요. 출처가 불분명한 파일은 열지 마세요.
+连接已断开	Disconnected	接続が切れました	연결이 끊겼습니다
+同网段持有链接的人都能上传和下载文件。HTTP 明文传输，请勿发送敏感内容。	Anyone on this subnet with the link can upload and download files. HTTP is unencrypted. Do not send sensitive data.	同じネットワークでリンクを知る人は誰でもファイルを送受信できます。平文 HTTP のため機密情報は送らないでください。	같은 네트워크에서 링크가 있는 사람은 누구나 파일을 주고받을 수 있습니다. 평문 HTTP로 전송되므로 민감한 정보는 보내지 마세요.
+访客发送	From guest	ゲストから	게스트가 보냄
+电脑发送	From host	ホストから	PC에서 보냄
+下载	Download	ダウンロード	다운로드
+已断开	Offline	切断	연결 끊김
+请检查 Wi-Fi，或让电脑重新开始共享并扫码。	Check Wi-Fi or restart sharing on the computer and scan the new code.	Wi-Fi を確認するか共有を開始し直して新しい QR コードを読み取ってください。	Wi-Fi를 확인하거나 PC에서 공유를 다시 시작한 뒤 새 QR 코드를 스캔하세요.
+发送失败，请检查共享状态。	Upload failed. Check the connection.	送信失敗。接続を確認してください。	전송 실패. 연결을 확인하세요.
+已取消发送	Upload canceled	送信中止	전송 취소됨
+发送中断，请检查网络和共享状态。	Upload interrupted. Check the network and sharing status.	送信中断。ネットワークと共有状態を確認してください。	전송이 중단되었습니다. 네트워크와 공유 상태를 확인하세요.
+超出共享上限。请减少文件或先移除部分文件，最多 64 个、合计 1 GiB。	Too many files or too much data. Choose fewer files. Limit 64 files and 1 GiB total.	上限を超えています。最大 64 ファイル、合計 1 GiB に収めてください。	공유 한도 초과. 파일을 줄이세요. 최대 64개, 합계 1 GiB입니다.
+共享已中断。	Sharing ended.	共有が終了しました。	공유가 종료되었습니다.
+已发送	Sent	送信済み	보냄
+重新连接	Reconnect	再接続	다시 연결
+链接无效，请重新扫码。	Invalid link. Scan again.	リンクが無効です。もう一度スキャンしてください。	링크가 잘못되었습니다. 다시 스캔하세요.
+请求格式不正确。	Invalid request.	要求の形式が無効です。	요청 형식이 잘못되었습니다.
+传输中断，请检查可用空间后重试。	Transfer interrupted. Check free space and retry.	転送が中断されました。空き容量を確認してください。	전송 중단. 저장 공간을 확인하세요.
+请使用同一局域网。	Join the same local network.	同じ LAN に接続してください。	같은 네트워크에 연결하세요.
+未找到请求内容。	File not found.	ファイルがありません。	파일을 찾을 수 없습니다.
+截图范围过大，请分段框选文字。	Select a smaller area.	範囲が広すぎます。分けて選択してください。	선택 영역이 너무 큽니다. 나눠서 선택하세요.
+未识别到文字，请放大原文后重新框选。	No text found. Zoom in and try again.	文字が見つかりません。拡大して選び直してください。	텍스트가 없습니다. 원문을 확대한 후 다시 선택하세요.
+文字识别失败，请缩小范围后重试。	OCR failed. Select a smaller area.	認識失敗。範囲を小さくしてください。	문자 인식 실패. 영역을 줄이세요.
+无法读取 PNG 图片。	Could not read PNG.	PNG を読み込めません。	PNG를 읽을 수 없습니다.
+请在「模型设置」中填写此服务的 API 密钥。	Enter the provider’s API key in Models.	モデル設定で API キーを入力してください。	모델 설정에서 API 키를 입력하세요.
+无法启动内置 Pi，请重新安装轻划。	Cannot start Pi. Reinstall Snapling.	Pi を起動できません。再インストールしてください。	Pi 시작 실패. Snapling을 다시 설치하세요.
+请在「模型设置」选择可用的在线模型。	Choose an available model in Models.	モデル設定で利用可能なモデルを選んでください。	모델 설정에서 사용 가능한 모델을 선택하세요.
+模型结果过长或含不可显示的字符，请缩短输入后重试。	Response too long or invalid. Try shorter input.	長すぎるか表示できない結果です。入力を短くしてください。	결과가 너무 길거나 잘못되었습니다. 입력을 줄이세요.
+密钥无效或无权限，请检查模型设置和服务商权限。	Check the API key and model permissions.	キーとモデルの権限を確認してください。	API 키와 모델 권한을 확인하세요.
+服务额度不足或请求频繁，请检查余额或稍后再试。	Check your quota or try again later.	残高を確認するか、後で再試行してください。	잔액을 확인하거나 잠시 후 다시 시도하세요.
+该模型不可用，请点「模型设置」切换。	Model unavailable. Choose another in Models.	このモデルは利用できません。変更してください。	사용할 수 없는 모델입니다. 다른 모델을 선택하세요.
+请求超时，请重试。	Request timed out. Retry.	時間切れです。再試行してください。	요청 시간 초과. 다시 시도하세요.
+插件请求失败，请检查网络、模型和服务状态。	Plugin failed. Check connection and model.	ネットワークとモデルを確認してください。	플러그인 실패. 네트워크와 모델을 확인하세요.
+译文过长，请分段翻译。	Result too long. Translate in parts.	長すぎます。分けて翻訳してください。	번역이 너무 깁니다. 나누어 번역하세요.
+翻译失败，请检查网络、模型和服务状态。	Translation failed. Check network and model.	翻訳失敗。ネットワークとモデルを確認してください。	번역 실패. 연결과 모델을 확인하세요.
+请检查插件指令和输入文字。指令限 2048 字，输入限 4096 字，请移除控制字符。	Remove control characters. Limit instructions to 2,048 characters and input to 4,096.	制御文字を削除してください。指示は 2048 文字、入力は 4096 文字以内です。	제어 문자를 지우세요. 지시문 2048자, 입력 4096자까지입니다.
+该模型不支持图片，请更换模型或使用本机识别。	Choose a vision model or use local OCR.	画像対応モデルか端末内認識を選んでください。	비전 모델이나 기기 내 인식을 선택하세요.
+视觉模型未返回可用译文，请重选或改用本机识别。	No usable result. Reselect or use local OCR.	訳文を取得できません。再選択するか端末内認識をご利用ください。	번역 결과가 없습니다. 다시 선택하거나 기기 내 인식을 사용하세요.
+插件请求超时，请重试。	Plugin timed out. Try again.	プラグインがタイムアウトしました。再試行してください。	플러그인 시간 초과. 다시 시도하세요.
+翻译请求超时，请重试。	Translation timed out. Try again.	翻訳がタイムアウトしました。再試行してください。	번역 시간 초과. 다시 시도하세요.
+本地文字识别超时，请缩小选区后重试。	Local OCR timed out. Select a smaller area.	認識がタイムアウトしました。範囲を狭めてください。	인식 시간 초과. 영역을 줄이세요.
+本地文字识别失败，请检查 Tesseract 语言数据或缩小选区。	Check Tesseract language data or select a smaller area.	Tesseract の言語データを確認するか範囲を狭めてください。	Tesseract 언어 데이터를 확인하거나 영역을 줄이세요.
+请输入或粘贴要翻译的文字。	Type or paste text to translate.	翻訳する文字を入力または貼り付けてください。	번역할 텍스트를 입력하거나 붙여넣으세요.
+文字超过 4096 个字符，请分段翻译。	Limit each translation to 4,096 characters.	4096 文字以内に分けてください。	번역할 내용을 4096자 이내로 나누세요.
+未找到 Tesseract，请在模型设置中切换为自动。	Tesseract unavailable. Choose Auto in Models.	Tesseract がありません。自動に切り替えてください。	Tesseract가 없습니다. 모델 설정에서 자동으로 전환하세요.
+请先确认本次截图发送。	Confirm before sending the image.	画像送信の確認が必要です。	이미지 전송을 먼저 확인하세요.
+无法使用系统文字识别。请检查识别语言或安装对应的 Windows 文字识别组件。	Check the OCR language or install its Windows OCR component.	認識言語を確認するか、対応する Windows の文字認識機能をインストールしてください。	인식 언어를 확인하거나 Windows의 해당 문자 인식 기능을 설치하세요.
+请检查数字、运算符和括号。	Check the numbers, operators and parentheses.	数字、演算子、括弧をご確認ください。	숫자, 연산자, 괄호를 확인하세요.
+计算结果超出范围或不是实数。	Result out of range or not a real number.	結果が範囲外か実数ではありません。	결과가 범위를 벗어나거나 실수가 아닙니다.
+输入过长，请分段计算。	Input too long. Split the calculation.	式が長すぎます。分けて計算してください。	식이 너무 깁니다. 나눠서 계산하세요.
+算式嵌套过深，请简化。	Too many nested operations. Simplify the expression.	式の入れ子が深すぎます。	중첩이 너무 깊습니다. 식을 단순화하세요.
+除数不能为零。	Cannot divide by zero.	0 で割れません。	0으로 나눌 수 없습니다.
+请输入数值和单位，例如 10 km 转 m、32°F 转 °C。	Enter a value and units, e.g. 10 km to m or 32°F to °C.	数値と単位を入力してください。例 10 km to m、32°F to °C	값과 단위를 입력하세요. 예시 10 km to m, 32°F to °C
+请检查目标单位是否与原单位同类。	Choose units of the same type.	同じ種類の単位を選んでください。	같은 종류의 단위를 선택하세요.
+温度不能低于绝对零度。	Temperature below absolute zero.	絶対零度より低い温度です。	절대 영도보다 낮습니다.
+无法读取便笺，请检查本机文件。	Cannot read the local note file.	メモファイルを読み取れません。	메모 파일을 읽을 수 없습니다.
+无法保存便笺，请检查目录写入权限。	Cannot save the note. Check folder permissions.	メモを保存できません。権限を確認してください。	메모 저장 실패. 폴더 권한을 확인하세요.
+这条便笺超过 4096 个字符。	Note exceeds 4,096 characters.	メモは 4096 文字以内です。	메모는 4096자까지입니다.
+便笺只支持单行文字。	Use a single line for the note.	メモは 1 行だけ入力できます。	메모는 한 줄만 입력하세요.
+无法清空本机便笺。	Could not clear the local note.	メモを消去できません。	메모를 지울 수 없습니다.
+模板必须包含且只包含一个 {input}。	Template must contain {input} exactly once.	テンプレートには {input} が 1 つだけ必要です。	템플릿에 {input}이 정확히 하나 있어야 합니다.
+不支持这个处理步骤，请检查 steps。	Unsupported step. Check steps.	未対応の処理です。steps を確認してください。	지원하지 않는 단계입니다. steps를 확인하세요.
+百分号后需要两位十六进制数字。	Expected two hex digits after %.	% の後に 16 進数が 2 桁必要です。	% 뒤에 두 자리 16진수가 필요합니다.
+URL 中的文字不是有效的 UTF-8。	URL text is not valid UTF-8.	URL の文字が UTF-8 ではありません。	URL이 유효한 UTF-8이 아닙니다.
+请输入有效的 JSON。	Enter valid JSON.	有効な JSON を入力してください。	올바른 JSON을 입력하세요.
+无法格式化 JSON。	Could not format JSON.	JSON を整形できません。	JSON 형식을 지정할 수 없습니다.
+替换结果过长。	Replacement too long.	置換結果が長すぎます。	치환 결과가 너무 깁니다.
+请输入不超过 4096 字的普通文字。	Enter up to 4,096 plain text characters.	4096 文字以内のテキストを入力してください。	일반 텍스트를 4096자 이내로 입력하세요.
+结果过长或含不支持的控制字符。	Result too long or contains unsupported characters.	結果が長すぎるか無効な文字を含んでいます。	결과가 너무 길거나 지원하지 않는 문자가 포함되어 있습니다.
+此插件需要宿主提供对应的能力。	This plugin requires a feature provided by Snapling.	このプラグインにはSnapling 本体の機能が必要です。	이 플러그인에는 Snapling의 기능이 필요합니다.
+内置工具无须导出。	Built-in tools are already included.	標準ツールはエクスポート不要です。	기본 도구는 내보낼 필요가 없습니다.
+无法生成插件文件。	Could not create the plugin file.	プラグインファイルを作成できません。	플러그인 파일을 만들 수 없습니다.
+请选择 .snapling 插件文件。	Choose a .snapling file.	.snapling ファイルを選択してください。	.snapling 파일을 선택하세요.
+插件文件不能超过 32 KiB。	Plugin files can be up to 32 KiB.	プラグインは 32 KiB 以下にしてください。	플러그인 파일은 32 KiB 이하여야 합니다.
+插件 JSON 格式有误，第 {} 行。	Invalid plugin JSON on line {}.	プラグインの JSON の {} 行目に誤りがあります。	플러그인 JSON의 {}번째 줄에 오류가 있습니다.
+插件格式版本暂不支持，当前支持 schema 1。	Unsupported plugin format. Use schema 1.	未対応のプラグイン形式です。schema 1 を使用してください。	지원하지 않는 형식입니다. schema 1을 사용하세요.
+请使用独立插件 ID，例如 studio.word-count。	Use a unique plugin ID such as studio.word-count.	studio.word-count のような固有の ID を指定してください。	studio.word-count와 같은 고유한 ID를 사용하세요.
+版本号应为三段数字，例如 1.0.0。	Use three version numbers, e.g. 1.0.0.	バージョンは 1.0.0 のように 3 つの数値で指定します。	버전은 1.0.0처럼 숫자 세 개로 지정하세요.
+aliases 应为不超过 12 项的数组。	Use an array of up to 12 aliases.	aliases は 12 個以内の配列にしてください。	aliases는 최대 12개 항목의 배열이어야 합니다.
+请选择轻划内置图标。	Choose a built-in icon.	標準アイコンを選択してください。	기본 아이콘을 선택하세요.
+需要 1 至 16 个处理步骤。	Use 1–16 steps.	処理は 1～16 ステップで指定してください。	처리 단계는 1~16개로 지정하세요.
+模型指令不能为空，且不能带本地测试。	Provide a prompt without a local example.	プロンプトは必須です。ローカルのテストは指定できません。	프롬프트를 입력하고 로컬 테스트는 제외하세요.
+仅支持 lan-transfer 宿主能力，且不能带本地测试。	Only lan-transfer is supported. Omit the local example.	対応する機能は lan-transfer のみです。ローカルのテストは指定できません。	lan-transfer만 지원합니다. 로컬 테스트는 제외하세요.
+请在 steps、prompt 和 capability 中选择一种插件模式。	Specify exactly one of steps, prompt or capability.	steps、prompt、capability のいずれか 1 つを指定してください。	steps, prompt, capability 중 하나만 지정하세요.
+名称或别名「{}」重复或已由轻划使用。	“{}” is duplicated or reserved by Snapling.	「{}」は重複しているか、Snapling で使用中です。	“{}”은 중복되었거나 Snapling에서 사용 중입니다.
+locales 需要至少一种语言。	Specify at least one language in locales.	locales に言語を 1 つ以上指定してください。	locales에 언어를 하나 이상 지정하세요.
+语言代码仅支持 zh-CN、en-US、ja-JP 和 ko-KR。	Supported languages are zh-CN, en-US, ja-JP and ko-KR.	対応言語は zh-CN、en-US、ja-JP、ko-KR です。	zh-CN, en-US, ja-JP, ko-KR만 지원합니다.
+插件的本地示例测试未通过。	The local example failed its test.	ローカルのサンプルテストに失敗しました。	로컬 예제 테스트가 실패했습니다.
+名称、描述和别名需要 1 至 {} 字的单行文字，首尾不留空格。	Use 1–{} characters on one line with no outer spaces.	前後の空白を除き、1～{} 文字の 1 行で指定してください。	앞뒤 공백 없이 한 줄에 1~{}자로 입력하세요.
+{} 字段需要 {} 至 {} 字的有效文字。	The {} field requires {}–{} valid characters.	{} 欄は有効な文字で {}～{} 文字にしてください。	{} 필드에 올바른 문자를 {}~{}자로 입력하세요.
+插件需要 JSON 对象。	Expected a JSON object.	JSON オブジェクトが必要です。	JSON 객체가 필요합니다.
+插件含有不支持的字段，无法导入。	Cannot import a plugin with unsupported fields.	未対応の項目があるため読み込めません。	지원하지 않는 필드가 있어 가져올 수 없습니다.
+请选择普通插件文件。	Choose a regular plugin file.	通常のプラグインファイルを選択してください。	일반 플러그인 파일을 선택하세요.
+无法打开插件文件。	Could not open the plugin file.	プラグインファイルを開けません。	플러그인 파일을 열 수 없습니다.
+文件过大或不是普通文件。	Choose a regular file within the size limit.	サイズ制限内の通常ファイルを選択してください。	크기 제한 이내의 일반 파일을 선택하세요.
+无法读取插件文件。	Could not read the plugin file.	プラグインファイルを読み込めません。	플러그인 파일을 읽을 수 없습니다.
+插件数据超过大小限制。	Plugin data exceeds the size limit.	プラグインデータのサイズが上限を超えています。	플러그인 데이터가 크기 제한을 초과합니다.
+系统插件由轻划提供。	Built-in plugins come with Snapling.	標準プラグインは Snapling に含まれます。	기본 플러그인은 Snapling에 포함되어 있습니다.
+「{}」已被「{}」使用，请修改名称或别名。	“{}” is used by “{}”. Change the name or alias.	「{}」は「{}」で使用中です。名前か別名を変更してください。	“{}”은 “{}”에서 사용 중입니다. 이름 또는 별칭을 변경하세요.
+最多安装 64 个自定义插件，请先移除不用的插件。	Up to 64 imported plugins. Remove an unused plugin first.	追加できるのは 64 個までです。不要なプラグインを削除してください。	최대 64개까지 설치할 수 있습니다. 사용하지 않는 플러그인을 삭제하세요.
+无法检查插件配置。	Could not check plugin settings.	プラグインの設定を確認できません。	플러그인 설정을 확인할 수 없습니다.
+插件配置损坏。请备份并检查 plugins.json。	Plugin settings are damaged. Back up and check plugins.json.	設定が破損しています。plugins.json をバックアップし、内容を確認してください。	설정이 손상되었습니다. plugins.json을 백업한 후 확인하세요.
+插件配置版本不兼容。	Incompatible plugin settings version.	プラグイン設定のバージョンが一致しません。	호환되지 않는 플러그인 설정 버전입니다.
+插件列表格式错误。	Invalid plugin list.	プラグイン一覧の形式が正しくありません。	플러그인 목록 형식이 잘못되었습니다.
+插件 ID 重复。	Duplicate plugin ID.	プラグイン ID が重複しています。	플러그인 ID가 중복되었습니다.
+插件首页配置错误。	Invalid pinned plugin settings.	ホームに固定したプラグインの設定に誤りがあります。	홈에 고정한 플러그인 설정이 잘못되었습니다.
+一次可导入 1 至 {} 个插件。	Import 1–{} plugins at a time.	一度に 1～{} 個を読み込めます。	한 번에 1~{}개를 가져올 수 있습니다.
+一次只能导入一个版本的「{}」。	Import one version of “{}” at a time.	「{}」は一度に 1 バージョンのみ読み込めます。	“{}”은 한 번에 한 버전만 가져올 수 있습니다.
+插件不存在。	Plugin not found.	プラグインが見つかりません。	플러그인을 찾을 수 없습니다.
+无法移除系统插件。	Built-in plugins cannot be removed.	標準プラグインは削除できません。	기본 플러그인은 삭제할 수 없습니다.
+不能创建插件配置目录。	Could not create the plugin settings folder.	プラグインの設定フォルダーを作成できません。	플러그인 설정 폴더를 만들 수 없습니다.
+无法写入插件目录。	Could not write to the plugin folder.	プラグインフォルダーに書き込めません。	플러그인 폴더에 쓸 수 없습니다.
+插件配置正在更新，请稍后重试。	Plugins are being updated. Try again shortly.	プラグインを更新中です。しばらくしてから再試行してください。	플러그인을 업데이트 중입니다. 잠시 후 다시 시도하세요.
+插件列表已更新，请重新打开后再试。	The plugin list changed. Reopen it and try again.	一覧が更新されました。開き直して再試行してください。	플러그인 목록이 변경되었습니다. 다시 열고 시도하세요.
+插件配置过大。	Plugin settings exceed the size limit.	設定ファイルのサイズが上限を超えています。	플러그인 설정이 크기 제한을 초과합니다.
+无法创建插件临时文件。	Could not create a temporary plugin file.	一時ファイルを作成できません。	임시 플러그인 파일을 만들 수 없습니다.
+保存失败，原插件配置已保留。	Could not save. Your previous settings are intact.	保存できませんでした。以前の設定は保持されています。	저장하지 못했습니다. 이전 플러그인 설정은 유지됩니다.
+系统文字识别超时，请缩小范围后重试。	System OCR timed out. Try a smaller area.	文字認識がタイムアウトしました。範囲を狭めて再試行してください。	시스템 문자 인식 시간이 초과되었습니다. 영역을 줄여 다시 시도하세요.
+请在「模型设置」选择在线服务商和模型并填写密钥。	Choose a provider and model in Models, then enter an API key.	モデル設定でプロバイダーとモデルを選び、API キーを入力してください。	모델 설정에서 제공업체와 모델을 고르고 API 키를 입력하세요.
+未找到用户目录	Home directory not found.	ホームディレクトリが見つかりません。	홈 디렉터리를 찾을 수 없습니다.
+未找到程序目录	App directory not found.	アプリのフォルダーが見つかりません。	앱 디렉터리를 찾을 수 없습니다.
+缺少当前平台的 Pi 内核，请检查 kernel 目录。	Pi runtime not found. Check the kernel directory for your platform.	Pi が見つかりません。この環境用の kernel フォルダーを確認してください。	Pi를 찾을 수 없습니다. 현재 플랫폼의 kernel 폴더를 확인하세요.
+请选择 kernel/models.json 中的模型。{}	Choose a model from kernel/models.json. {}	kernel/models.json からモデルを選んでください。{}	kernel/models.json의 모델을 선택하세요. {}
+请先将服务密钥保存到系统钥匙串。	Save the API key to the system keychain first.	まず API キーをキーチェーンに保存してください。	먼저 API 키를 시스템 키체인에 저장하세요.
+选择服务商	Choose a provider	プロバイダーを選択	제공업체 선택
+选择模型（使用时会向服务商发送原文）	Choose a model. Translations send text to its provider.	モデルを選択（翻訳時に原文が送信されます）	모델 선택 (번역 시 제공업체에 원문 전송)
+模型设置已保存。	Model settings saved.	モデル設定を保存しました。	모델 설정이 저장되었습니다.
+轻划 · 翻译	Snapling · Translate	Snapling · 翻訳	Snapling · 번역
+输入或粘贴要翻译的文字	Type or paste text to translate	翻訳するテキストを入力または貼り付け	번역할 텍스트를 입력하거나 붙여넣으세요
+请输入有效的 UTF-8 短文本。	Enter a short UTF-8 text.	短い UTF-8 テキストを入力してください。	짧은 UTF-8 텍스트를 입력하세요.
+内容过长，请分段输入。	Text is too long. Split it into smaller parts.	長すぎるため、分割して入力してください。	텍스트가 너무 깁니다. 나누어 입력하세요.
+未知命令，请运行 snapling --help	Unknown command. Run snapling --help.	不明なコマンドです。snapling --help を実行してください。	알 수 없는 명령입니다. snapling --help를 실행하세요.
+未找到系统截图工具。	System capture tool not found.	システムのスクリーンショットツールが見つかりません。	시스템 캡처 도구를 찾을 수 없습니다.
+模型和局域网传文件插件需使用支持对应能力的 Windows 版轻划。	Model and LAN plugins require Snapling for Windows.	モデルと LAN 転送のプラグインには Windows 版が必要です。	모델 및 LAN 플러그인은 Windows 버전이 필요합니다.
+找不到该插件。使用 --list-plugins 查看插件 ID。	Plugin not found. Run --list-plugins for IDs.	見つかりません。--list-plugins で ID を確認してください。	플러그인이 없습니다. --list-plugins로 ID를 확인하세요.
+该插件 ID 已安装。如需更新，请显式添加 --replace。	Already installed. Use --replace to update.	インストール済みです。更新には --replace を指定してください。	설치된 ID입니다. 업데이트하려면 --replace를 지정하세요.
+仅 Windows	Windows only	Windows のみ	Windows 전용
+本地速记	Local note	ローカルメモ	로컬 메모
+查看便笺	View note	メモを表示	메모 보기
+覆盖便笺…	Replace note…	メモを上書き…	메모 덮어쓰기…
+清空便笺…	Clear note…	メモを消去…	메모 지우기…
+暂无便笺。	No note yet.	メモはありません。	아직 메모가 없습니다.
+覆盖本地便笺	Replace local note	ローカルメモを上書き	로컬 메모 덮어쓰기
+输入一行文字，留空不修改	Enter one line or leave blank to keep your note	1 行で入力、空欄なら変更なし	한 줄 입력, 비워 두면 기존 메모 유지
+清空本地便笺？	Clear this local note?	ローカルメモを消去しますか？	로컬 메모를 지울까요?
+清空	Clear	消去	지우기
+自定义 · {}	Imported · {}	追加済み · {}	가져옴 · {}
+导入插件…	Import plugin…	読み込み…	가져오기…
+移除插件…	Remove plugin…	プラグインを削除…	플러그인 삭제…
+替换已安装的 {}？	Replace the installed {}?	インストール済みの {} を置き換えますか？	설치된 {}을(를) 교체할까요?
+替换	Replace	置き換え	교체
+已导入「{}」	Imported “{}”	「{}」を読み込みました	“{}” 가져옴
+立即使用	Open now	今すぐ開く	바로 열기
+选择要移除的插件	Choose a plugin to remove	削除するプラグインを選択	삭제할 플러그인 선택
+移除 {}？	Remove {}?	{} を削除しますか？	{}을(를) 삭제할까요?
+Apple Vision 无法识别选区，请检查系统版本或安装本地 Tesseract。	Vision could not read the selection. Check macOS or install Tesseract.	Vision で認識できません。macOS を確認するか、Tesseract を導入してください。	Vision이 인식하지 못했습니다. macOS를 확인하거나 Tesseract를 설치하세요.
+无效服务	Invalid provider	無効なプロバイダー	잘못된 제공업체
+无法保存到 macOS 钥匙串。	Could not save to macOS Keychain.	macOS キーチェーンに保存できません。	macOS 키체인에 저장할 수 없습니다.
+无效标题	Invalid title	無効なタイトル	잘못된 제목
+无效提示	Invalid hint	無効なヒント	잘못된 도움말
+无效操作	Invalid action	無効な操作	잘못된 작업
+文字格式错误	Invalid text	テキスト形式が不正です	잘못된 텍스트
+请安装 Tesseract 和所选语言的识别数据。	Install Tesseract and the selected language data.	Tesseract と選択した言語のデータを導入してください。	Tesseract 및 선택한 언어 데이터를 설치하세요.
+图形窗口需要 Zenity。也可以使用 snapling --help 查看终端用法。	Dialogs require Zenity. Run snapling --help for terminal options.	画面表示には Zenity が必要です。端末で snapling --help を参照してください。	창을 열려면 Zenity가 필요합니다. 터미널에서 snapling --help를 확인하세요.
+输入 API 密钥，留空沿用已保存的密钥	Enter an API key or leave blank to keep the saved key	API キーを入力、空欄なら保存済みのキーを使用	API 키 입력, 비워 두면 저장된 키 사용
+请安装 libsecret 工具并启用系统密钥环。	Install libsecret tools and enable the system keyring.	libsecret を導入し、システムキーリングを有効にしてください。	libsecret 도구를 설치하고 시스템 키링을 활성화하세요.
+无法保存到系统密钥环。	Could not save to the system keyring.	キーリングに保存できません。	시스템 키링에 저장할 수 없습니다.
+编辑	Edit	編集	편집
+全选	Select all	すべて選択	모두 선택
+复制	Copy	コピー	복사
+粘贴	Paste	貼り付け	붙여넣기
+剪切	Cut	切り取り	잘라내기
+确定	OK	OK	확인
+保存到钥匙串	Save to Keychain	キーチェーンに保存	키체인에 저장
+选择要导入的 .snapling 插件文件	Select a .snapling plugin file to import	読み込む .snapling ファイルを選択	가져올 .snapling 파일 선택
+完成	Done	完了	완료
+截图-{}.png	Capture-{}.png	画面-{}.png	캡처-{}.png

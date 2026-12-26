@@ -95,7 +95,7 @@ pub const WHITE: u32 = 0xffffff;
 pub const MINT: u32 = color(0xe2f6f0);
 
 // The UI thread exclusively owns the cache. 0 is a font, positive IDs are ICON resources.
-struct Resource((u16, i32, bool), HGDIOBJ);
+struct Resource((u16, i32, bool, locale::Language), HGDIOBJ);
 impl Drop for Resource {
     fn drop(&mut self) {
         unsafe {
@@ -111,6 +111,16 @@ thread_local! {
     static CACHE:RefCell<Vec<Resource>>=const{RefCell::new(Vec::new())};
 }
 fn cached(key: (u16, i32, bool), load: impl FnOnce() -> HGDIOBJ) -> HGDIOBJ {
+    let key = (
+        key.0,
+        key.1,
+        key.2,
+        if key.0 == 0 {
+            locale::ui()
+        } else {
+            locale::Language::Zh
+        },
+    );
     CACHE.with_borrow_mut(|cache| {
         if let Some(found) = cache.iter().find(|v| v.0 == key) {
             return found.1;
@@ -311,7 +321,7 @@ impl Surface {
                     0,
                     CLEARTYPE_QUALITY as _,
                     0,
-                    wide("Microsoft YaHei UI").as_ptr(),
+                    wide(locale::ui().font()).as_ptr(),
                 )
             });
             let old = SelectObject(self.dc, font);

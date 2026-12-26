@@ -86,7 +86,7 @@ impl Panel {
     }
     fn heading(&mut self, s: &Surface) {
         s.icon(111, self.z(20), self.z(14), self.z(29));
-        self.label(s, "局域网传文件", [59, 10, 155, 36], 17, DARK, true);
+        self.label(s, t("局域网传文件"), [59, 10, 155, 36], 17, DARK, true);
         self.button(s, Hit::Minimize, [335, 12, 31, 31], "");
         self.button(s, Hit::Exit, [371, 12, 32, 31], "");
         self.line(s, &[(345, 28), (357, 28)], MUTED);
@@ -106,7 +106,7 @@ impl Panel {
         self.line(s, &[(65, 115), (47, 115), (51, 119)], BLUE);
         self.label(
             s,
-            "手机、电脑，轻松互传",
+            t("手机、电脑，轻松互传"),
             [116, 82, 274, 31],
             16,
             DARK,
@@ -114,22 +114,22 @@ impl Panel {
         );
         self.label(
             s,
-            "连上同一个 Wi-Fi，扫码或打开链接",
+            t("连上同一个 Wi-Fi，扫码或打开链接"),
             [116, 112, 276, 27],
             13,
             MUTED,
             false,
         );
         let title = if self.dead {
-            "服务未启动，请检查安装文件".into()
+            t("服务未启动，请检查安装文件").into()
         } else if !self.state.is_object() {
-            "正在获取本机网络…".into()
+            t("正在获取本机网络…").into()
         } else {
             self.interfaces()
                 .iter()
                 .find(|n| n["ip"] == self.ip)
                 .map(network_name)
-                .unwrap_or_else(|| "暂无局域网，点击刷新网络".into())
+                .unwrap_or_else(|| t("暂无局域网，点击刷新网络").into())
         };
         let b = [20, 169, 384, 40];
         self.card(
@@ -151,9 +151,9 @@ impl Panel {
             self.card(s, b, GREY);
             s.label(
                 if self.waiting {
-                    "正在开启…"
+                    t("正在开启…")
                 } else {
-                    "开始共享"
+                    t("开始共享")
                 },
                 self.area(b),
                 self.z(15),
@@ -161,7 +161,7 @@ impl Panel {
                 true,
             );
         } else {
-            self.button(s, Hit::Start, b, "开始共享")
+            self.button(s, Hit::Start, b, t("开始共享"))
         }
     }
 
@@ -207,30 +207,30 @@ impl Panel {
         let clock = time_left(self.state["expiresAt"].as_u64().unwrap_or_default(), now);
         self.card(s, [211, 15, 108, 26], MINT);
         s.label(
-            &format!("共享中  {clock}"),
+            &format!("{}  {clock}", t("共享中")),
             self.area([211, 15, 108, 26]),
             self.z(12),
             TEAL,
             true,
         );
         self.qr(s);
-        self.label(s, "扫码连接", [184, 76, 212, 29], 17, DARK, true);
+        self.label(s, t("扫码连接"), [184, 76, 212, 29], 17, DARK, true);
         self.label(
             s,
-            "请在同一局域网内打开",
+            t("请在同一局域网内打开"),
             [184, 105, 218, 24],
             13,
             MUTED,
             false,
         );
         self.label(s, &self.ip, [184, 127, 218, 22], 13, MUTED, false);
-        self.button(s, Hit::Copy, [184, 160, 105, 35], "复制链接");
-        self.button(s, Hit::Stop, [298, 160, 105, 35], "结束共享");
+        self.button(s, Hit::Copy, [184, 160, 105, 35], t("复制链接"));
+        self.button(s, Hit::Stop, [298, 160, 105, 35], t("结束共享"));
         let used = size(self.state["used"].as_u64().unwrap_or_default());
         let count = self.files().len();
         self.label(
             s,
-            &format!("共享文件  {count}"),
+            &format!("{}  {count}", t("共享文件")),
             [21, 218, 102, 30],
             15,
             DARK,
@@ -245,9 +245,9 @@ impl Panel {
             false,
         );
         if self.sending {
-            self.button(s, Hit::Cancel, [293, 215, 110, 35], "取消传输")
+            self.button(s, Hit::Cancel, [293, 215, 110, 35], t("取消传输"))
         } else {
-            self.button(s, Hit::Choose, [293, 215, 110, 35], "＋ 选择文件")
+            self.button(s, Hit::Choose, [293, 215, 110, 35], t("＋ 选择文件"))
         }
         if count == 0 {
             self.card(s, [20, 263, 384, 146], GREY);
@@ -255,14 +255,14 @@ impl Panel {
             self.line(s, &[(203, 294), (212, 285), (221, 294)], BLUE);
             self.line(s, &[(196, 305), (196, 316), (228, 316), (228, 305)], BLUE);
             s.label(
-                "拖入文件，或点击选择文件",
+                t("拖入文件，或点击选择文件"),
                 self.area([26, 328, 372, 26]),
                 self.z(14),
                 DARK,
                 true,
             );
             s.label(
-                "单个文件最大 512 MiB",
+                t("单个文件最大 512 MiB"),
                 self.area([26, 355, 372, 22]),
                 self.z(12),
                 MUTED,
@@ -290,7 +290,11 @@ impl Panel {
                 );
                 let meta = format!(
                     "{}  ·  {}",
-                    if mine { "本机发送" } else { "收到文件" },
+                    if mine {
+                        t("本机发送")
+                    } else {
+                        t("收到文件")
+                    },
                     size(file["size"].as_u64().unwrap_or_default())
                 );
                 self.label(
@@ -303,9 +307,9 @@ impl Panel {
                 );
                 self.label(s, &meta, [61, y + 25, 210, 20], 12, MUTED, false);
                 if !mine && !self.sending {
-                    self.button(s, Hit::Save(index), [279, y + 10, 58, 30], "另存为")
+                    self.button(s, Hit::Save(index), [279, y + 10, 58, 30], t("另存为"))
                 }
-                self.button(s, Hit::Remove(index), [345, y + 10, 50, 30], "移除");
+                self.button(s, Hit::Remove(index), [340, y + 10, 62, 30], t("移除"));
             }
             if count > ROWS {
                 let len = self.z(150);
@@ -333,12 +337,12 @@ impl Panel {
         }
         let (mut text, mut ink) = if self.active() {
             (
-                "请及时另存收到的文件，结束共享会清除临时文件。".to_string(),
+                t("请及时另存收到的文件，结束共享会清除临时文件。").to_string(),
                 MUTED,
             )
         } else {
             (
-                "仅在可信网络使用  ·  HTTP 明文  ·  30 分钟后结束".to_string(),
+                t("仅在可信网络使用  ·  HTTP 明文  ·  30 分钟后结束").to_string(),
                 MUTED,
             )
         };

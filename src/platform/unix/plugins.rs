@@ -1,6 +1,7 @@
 //! Local-only entry points. No keychain, model or network code is reachable
 //! from these commands. System OCR consumes a PNG on stdin or a GUI selection.
 use super::{Result, config, native, read_image, stdin_image, stdin_text};
+use snapling::locale::{render, t};
 use snapling::{
     plugins::{Catalog, Change, Kind, Plugin, builtins},
     tools::{self, Action, Search},
@@ -43,9 +44,9 @@ fn matches<'a>(catalog: &'a Catalog, text: &str) -> Vec<&'a str> {
     list.results
         .into_iter()
         .filter_map(|hit| match hit {
-            Action::Tool(i) => Some(tools::TOOLS[i].name),
+            Action::Tool(i) => Some(t(tools::TOOLS[i].name)),
             Action::Plugin(i) if available(&catalog.entries[i]) => {
-                Some(catalog.entries[i].name.as_str())
+                Some(catalog.entries[i].display_name())
             }
             _ => None,
         })
@@ -57,7 +58,7 @@ pub fn search(text: &str) {
     let catalog = path()
         .and_then(|p| Catalog::load(&p))
         .unwrap_or_else(|err| {
-            eprintln!("{err}");
+            eprintln!("{}", t(&err));
             Catalog::default()
         });
     for name in matches(&catalog, text) {
@@ -111,9 +112,9 @@ pub fn command(args: &[String]) -> Result<()> {
                 let status = if available(p) {
                     p.permission()
                 } else {
-                    "仅 Windows"
+                    t("仅 Windows")
                 };
-                println!("{}\t{}\t{}\t{}", p.id, p.name, p.version, status);
+                println!("{}\t{}\t{}\t{}", p.id, p.display_name(), p.version, status);
             }
         }
         ["--run-plugin", "system.notes", "--clear"] => {
@@ -135,25 +136,27 @@ fn open(plugin: &Plugin, note: &Path) -> Result<()> {
                 native::show(&read_image(&image)?)?;
             }
         }
-        Kind::Notes => match native::choose("本地速记", &["查看便笺", "覆盖便笺…", "清空便笺…"])?
-        {
+        Kind::Notes => match native::choose(
+            t("本地速记"),
+            &[t("查看便笺"), t("覆盖便笺…"), t("清空便笺…")],
+        )? {
             Some(0) => {
                 let value = builtins::read_note(note)?;
                 native::show(if value.is_empty() {
-                    "暂无便笺。"
+                    t("暂无便笺。")
                 } else {
                     &value
                 })?;
             }
             Some(1) => {
                 if let Some(value) =
-                    native::prompt("覆盖本地便笺", "输入一行文字，留空不修改", "保存")?
+                    native::prompt(t("覆盖本地便笺"), t("输入一行文字，留空不修改"), t("保存"))?
                     && !value.trim().is_empty()
                 {
                     builtins::note(note, &value)?;
                 }
             }
-            Some(2) if native::choose("清空本地便笺？", &["取消", "清空"])? == Some(1) =>
+            Some(2) if native::choose(t("清空本地便笺？"), &[t("取消"), t("清空")])? == Some(1) =>
             {
                 builtins::note(note, "")?;
             }
@@ -162,7 +165,8 @@ fn open(plugin: &Plugin, note: &Path) -> Result<()> {
         Kind::Model(_) | Kind::LanTransfer => return Err(WINDOWS_ONLY.into()),
         Kind::Picker => return Err(MISSING.into()),
         _ => {
-            if let Some(text) = native::prompt(&plugin.name, &plugin.description, "运行")? {
+            if let Some(text) = native::prompt(plugin.display_name(), plugin.summary(), t("运行"))?
+            {
                 native::show(&plugin.transform(&text)?)?;
             }
         }
@@ -184,17 +188,17 @@ pub fn menu() -> Result<()> {
         .iter()
         .map(|p| {
             if p.system() {
-                p.name.clone()
+                p.display_name().to_owned()
             } else {
-                format!("自定义 · {}", p.name)
+                render("自定义 · {}", &[p.display_name()])
             }
         })
         .collect();
-    names.push("导入插件…".into());
+    names.push(t("导入插件…").into());
     if catalog.entries.iter().any(|p| !p.system()) {
-        names.push("移除插件…".into())
+        names.push(t("移除插件…").into())
     }
-    let Some(i) = choose("插件", &names)? else {
+    let Some(i) = choose(t("插件"), &names)? else {
         return Ok(());
     };
     if let Some(p) = items.get(i) {
@@ -207,8 +211,10 @@ pub fn menu() -> Result<()> {
         let plugin = local(&file)?;
         let replace = catalog.find(&plugin.id).is_some();
         if replace
-            && native::choose(&format!("替换已安装的 {}？", plugin.id), &["取消", "替换"])?
-                != Some(1)
+            && native::choose(
+                &render("替换已安装的 {}？", &[&plugin.id]),
+                &[t("取消"), t("替换")],
+            )? != Some(1)
         {
             return Ok(());
         }
@@ -216,8 +222,8 @@ pub fn menu() -> Result<()> {
         install(&mut catalog, &path, plugin, replace)?;
         let installed = &catalog.entries[catalog.find(&id).ok_or(MISSING)?];
         if native::choose(
-            &format!("已导入「{}」", installed.name),
-            &["立即使用", "完成"],
+            &render("已导入「{}」", &[installed.display_name()]),
+            &[t("立即使用"), t("完成")],
         )? == Some(0)
         {
             open(installed, &path.with_file_name("note.txt"))?;
@@ -232,11 +238,12 @@ pub fn menu() -> Result<()> {
             .collect();
         let names = custom
             .iter()
-            .map(|(_, p)| format!("{} · {}", p.id, p.name))
+            .map(|(_, p)| format!("{} · {}", p.id, p.display_name()))
             .collect::<Vec<_>>();
-        if let Some(index) = choose("选择要移除的插件", &names)? {
+        if let Some(index) = choose(t("选择要移除的插件"), &names)? {
             let (index, p) = custom[index];
-            if native::choose(&format!("移除 {}？", p.id), &["取消", "移除"])? == Some(1) {
+            if native::choose(&render("移除 {}？", &[&p.id]), &[t("取消"), t("移除")])? == Some(1)
+            {
                 catalog.change(&path, Change::Remove(index))?;
             }
         }

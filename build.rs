@@ -1,5 +1,51 @@
 use std::{env, fs, path::PathBuf, process::Command};
+fn messages() {
+    println!("cargo:rerun-if-changed=locales/ui.tsv");
+    let mut table = std::collections::BTreeMap::new();
+    for (i, line) in include_str!("locales/ui.tsv").lines().enumerate() {
+        if line.starts_with('#') || line.trim().is_empty() {
+            continue;
+        }
+        let cells: Vec<_> = line
+            .split('\t')
+            .map(|c| c.replace("\\n", "\n").replace("\\t", "\t"))
+            .collect();
+        assert_eq!(cells.len(), 4, "Expected four locales on line {}", i + 1);
+        for cell in &cells {
+            assert!(
+                !cell.trim().is_empty() && !cell.contains('\0'),
+                "Missing or invalid string on line {}",
+                i + 1
+            );
+            assert_eq!(
+                cell.matches("{}").count(),
+                cells[0].matches("{}").count(),
+                "Placeholder mismatch on line {}",
+                i + 1
+            );
+        }
+        assert!(
+            table
+                .insert(cells[0].clone(), format!("{:?}", &cells[1..]))
+                .is_none(),
+            "Duplicate on line {}",
+            i + 1
+        );
+    }
+    let mut output = String::from("static MESSAGES:&[(&str,[&str;3])]=&[\n");
+    for (k, v) in table {
+        output.push_str(&format!("({k:?},{v}),\n"));
+    }
+    output.push_str("];\n");
+    fs::write(
+        PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("messages.rs"),
+        output,
+    )
+    .unwrap();
+}
+
 fn main() {
+    messages();
     println!("cargo:rerun-if-changed=build.rs");
     let target = env::var("CARGO_CFG_TARGET_OS").unwrap();
     if target == "macos" {

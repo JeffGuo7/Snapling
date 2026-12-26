@@ -3,6 +3,7 @@
 pub mod builtins;
 mod manifest;
 mod pipeline;
+use crate::locale::render;
 use crate::tools::{self, Action, Filter, Icon, Search};
 use serde_json::{Value, json};
 use std::{
@@ -14,7 +15,7 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 const LIMIT: u64 = 32 * 1024;
 const MAX_CUSTOM: usize = 64;
-const ICONS: [&str; 11] = [
+const ICONS: [&str; 17] = [
     "calculator",
     "units",
     "notes",
@@ -26,6 +27,12 @@ const ICONS: [&str; 11] = [
     "spark",
     "link",
     "transfer",
+    "counter",
+    "encode",
+    "decode",
+    "minify",
+    "summary",
+    "proof",
 ];
 const RESERVED: &[&str] = &[
     "插件",
@@ -53,7 +60,71 @@ const RESERVED: &[&str] = &[
     "退出轻划",
     "翻译这段文字",
     "开机自启",
+    // The schema 1 keyword set before UI localization. Keep these fixed so
+    // a new builtin translation cannot disable existing user catalogs.
+    "翻译",
+    "fy",
+    "fanyi",
+    "translate",
+    "translation",
+    "英汉",
+    "中英互译",
+    "截图",
+    "jt",
+    "jietu",
+    "screenshot",
+    "capture",
+    "snip",
+    "截屏",
+    "截图翻译",
+    "截屏翻译",
+    "ocr",
 ];
+fn reserved(key: &str, multilingual: bool) -> bool {
+    RESERVED.contains(&key)
+        || multilingual
+            && (tools::TOOLS
+                .iter()
+                .any(|t| t.rank(key).is_some_and(|r| r <= 1))
+                || matches!(
+                    key,
+                    "manage plugins"
+                        | "拡張"
+                        | "プラグイン"
+                        | "プラグイン管理"
+                        | "플러그인"
+                        | "플러그인 관리"
+                        | "読み込む"
+                        | "가져오기"
+                        | "语言"
+                        | "界面语言"
+                        | "language"
+                        | "languages"
+                        | "言語"
+                        | "언어"
+                        | "字号"
+                        | "font"
+                        | "插件库"
+                        | "插件市场"
+                        | "library"
+                        | "ストア"
+                        | "資料室"
+                        | "자료실"
+                        | "設定"
+                        | "설정"
+                        | "shortcuts"
+                        | "キー"
+                        | "起動とキー設定"
+                        | "단축키"
+                        | "호출 및 단축키"
+                        | "models"
+                        | "モデル"
+                        | "モデル設定"
+                        | "모델"
+                        | "모델 설정"
+                ))
+}
+
 #[derive(Debug, Clone)]
 pub enum Kind {
     Calculator,
@@ -81,16 +152,34 @@ pub struct Plugin {
     detail: String,
 }
 impl Plugin {
+    pub fn display_name(&self) -> &str {
+        if self.system() {
+            return crate::locale::t(&self.name);
+        }
+        self.raw
+            .as_ref()
+            .and_then(|v| v["locales"][crate::locale::ui().tag()]["name"].as_str())
+            .unwrap_or(&self.name)
+    }
+    pub fn summary(&self) -> &str {
+        if self.system() {
+            return crate::locale::t(&self.description);
+        }
+        self.raw
+            .as_ref()
+            .and_then(|v| v["locales"][crate::locale::ui().tag()]["description"].as_str())
+            .unwrap_or(&self.description)
+    }
     pub fn system(&self) -> bool {
         self.raw.is_none()
     }
     pub fn permission(&self) -> &'static str {
-        match self.kind {
+        crate::locale::t(match self.kind {
             Kind::Model(_) => "在线模型 · 每次确认",
             Kind::LanTransfer => "局域网传文件 · 手动开启共享",
             Kind::Local(_) => "本地文本处理",
             _ => "系统插件",
-        }
+        })
     }
     pub fn transform(&self, text: &str) -> Result<String> {
         match &self.kind {
@@ -133,7 +222,7 @@ impl Plugin {
             .enumerate()
             .filter_map(|(n, w)| {
                 if w == q {
-                    Some(u8::from(n > 0))
+                    Some(u8::from(n > 0 && self.system()))
                 } else if w.starts_with(q) {
                     Some(2)
                 } else if w.contains(q) {
@@ -143,6 +232,10 @@ impl Plugin {
                 }
             })
             .min()
+    }
+    pub fn exact_match(&self, query: &str) -> bool {
+        self.rank(&query.trim().to_lowercase())
+            .is_some_and(|n| n <= 1)
     }
     pub fn open(file: &Path) -> Result<Self> {
         if !file
@@ -158,7 +251,7 @@ impl Plugin {
             return Err("插件文件不能超过 32 KiB。".into());
         }
         let raw: Value = manifest::decode(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes))
-            .map_err(|e| format!("插件 JSON 格式有误，第 {} 行。", e.line()))?;
+            .map_err(|e| render("插件 JSON 格式有误，第 {} 行。", &[&e.line().to_string()]))?;
         Self::from_value(raw, true)
     }
     fn from_value(raw: Value, check_example: bool) -> Result<Self> {
@@ -176,6 +269,7 @@ impl Plugin {
                 "steps",
                 "capability",
                 "example",
+                "locales",
             ],
         )?;
         if raw["schema"].as_u64() != Some(1) {
@@ -260,13 +354,30 @@ impl Plugin {
         };
         entry.index();
         for (n, k) in entry.keys.iter().enumerate() {
-            if entry.keys[..n].contains(k)
-                || RESERVED.contains(&k.as_str())
-                || tools::TOOLS
-                    .iter()
-                    .any(|t| t.rank(k).is_some_and(|r| r <= 1))
-            {
-                return Err(format!("名称或别名「{k}」重复或已由轻划使用。"));
+            if entry.keys[..n].contains(k) || reserved(k, raw.get("locales").is_some()) {
+                return Err(render("名称或别名「{}」重复或已由轻划使用。", &[k]));
+            }
+        }
+        if let Some(locales) = raw.get("locales") {
+            let map = locales
+                .as_object()
+                .filter(|x| !x.is_empty())
+                .ok_or("locales 需要至少一种语言。")?;
+            for (lang, copy) in map {
+                if !crate::locale::LANGUAGES.iter().any(|l| l.tag() == lang) {
+                    return Err("语言代码仅支持 zh-CN、en-US、ja-JP 和 ko-KR。".into());
+                }
+                fields(copy, &["name", "description"])?;
+                let name = label(&copy["name"], 32)?.to_lowercase();
+                let desc = label(&copy["description"], 96)?;
+                if !entry.keys.contains(&name) {
+                    if reserved(&name, true) {
+                        return Err(render("名称或别名「{}」重复或已由轻划使用。", &[&name]));
+                    }
+                    entry.keys.push(name);
+                }
+                entry.detail.push(' ');
+                entry.detail.push_str(&desc.to_lowercase());
             }
         }
         if let Some(test) = raw.get("example") {
@@ -295,14 +406,24 @@ fn label(value: &Value, max: usize) -> Result<String> {
             !v.is_empty() && v.trim() == *v && clean(v, max) && !v.chars().any(char::is_control)
         })
         .map(str::to_owned)
-        .ok_or_else(|| format!("名称、描述和别名需要 1 至 {max} 字的单行文字，首尾不留空格。"))
+        .ok_or_else(|| {
+            render(
+                "名称、描述和别名需要 1 至 {} 字的单行文字，首尾不留空格。",
+                &[&max.to_string()],
+            )
+        })
 }
 fn string(value: &Value, key: &str, minimum: usize, max: usize) -> Result<String> {
     value[key]
         .as_str()
         .filter(|v| v.chars().count() >= minimum && clean(v, max))
         .map(str::to_owned)
-        .ok_or_else(|| format!("{key} 字段需要 {minimum} 至 {max} 字的有效文字。"))
+        .ok_or_else(|| {
+            render(
+                "{} 字段需要 {} 至 {} 字的有效文字。",
+                &[key, &minimum.to_string(), &max.to_string()],
+            )
+        })
 }
 fn fields(v: &Value, allowed: &[&str]) -> Result<()> {
     let map = v.as_object().ok_or("插件需要 JSON 对象。")?;
@@ -381,6 +502,16 @@ impl Default for Catalog {
                 detail: String::new(),
             };
             plugin.index();
+            for lang in crate::locale::LANGUAGES {
+                let name = crate::locale::message(lang, &plugin.name).to_lowercase();
+                if !plugin.keys.contains(&name) {
+                    plugin.keys.push(name);
+                }
+                plugin.detail.push(' ');
+                plugin
+                    .detail
+                    .push_str(&crate::locale::message(lang, &plugin.description).to_lowercase());
+            }
             entries.push(plugin);
         }
         Self { entries }
@@ -414,10 +545,19 @@ impl Catalog {
             return Err("系统插件由轻划提供。".into());
         }
         for other in self.entries.iter().filter(|other| other.id != p.id) {
-            if let Some(key) = p.keys.iter().find(|k| other.keys.contains(k)) {
-                return Err(format!(
-                    "「{key}」已被「{}」使用，请修改名称或别名。",
-                    other.name
+            let legacy = p
+                .raw
+                .as_ref()
+                .is_some_and(|raw| raw.get("locales").is_none());
+            let keys = if legacy && other.system() {
+                &other.keys[..1 + other.aliases.len()]
+            } else {
+                &other.keys[..]
+            };
+            if let Some(key) = p.keys.iter().find(|k| keys.contains(k)) {
+                return Err(render(
+                    "「{}」已被「{}」使用，请修改名称或别名。",
+                    &[key, other.display_name()],
                 ));
             }
         }
@@ -476,13 +616,16 @@ impl Catalog {
     }
     pub fn prepare_import(&self, plugins: Vec<Plugin>) -> Result<Self> {
         if plugins.is_empty() || plugins.len() > MAX_CUSTOM {
-            return Err(format!("一次可导入 1 至 {MAX_CUSTOM} 个插件。"));
+            return Err(render(
+                "一次可导入 1 至 {} 个插件。",
+                &[&MAX_CUSTOM.to_string()],
+            ));
         }
         let mut next = self.clone();
         let mut seen = std::collections::HashSet::new();
         for p in plugins {
             if !seen.insert(p.id.clone()) {
-                return Err(format!("一次只能导入一个版本的「{}」。", p.id));
+                return Err(render("一次只能导入一个版本的「{}」。", &[&p.id]));
             }
             next.add(p)?;
         }

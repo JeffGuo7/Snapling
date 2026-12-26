@@ -1,5 +1,6 @@
 //! Platform-independent translation and tool selection.
 pub mod engine;
+pub mod locale;
 pub mod ocr;
 pub mod plugins;
 pub mod provider;

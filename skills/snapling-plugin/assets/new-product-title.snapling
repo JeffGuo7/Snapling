@@ -1,1 +1,40 @@
-{"schema":1,"id":"shopdesk.new-product-title","version":"1.0.0","name":"新品商品名","description":"合并多余空白，将英文转为大写，再加上【新品】和一个空格","aliases":["新品","新品标题","xinpin","new-product"],"icon":"package","steps":["squeeze","upper",{"op":"template","value":"【新品】 {input}"}],"example":{"input":"new  hat","output":"【新品】 NEW HAT"}}
+{
+  "schema": 1,
+  "id": "shopdesk.new-product-title",
+  "version": "1.1.0",
+  "name": "新品商品名",
+  "description": "合并多余空白，将英文转为大写，再加上【新品】和一个空格",
+  "aliases": [
+    "新品",
+    "新品标题",
+    "xinpin",
+    "new-product"
+  ],
+  "icon": "package",
+  "steps": [
+    "squeeze",
+    "upper",
+    {
+      "op": "template",
+      "value": "【新品】 {input}"
+    }
+  ],
+  "example": {
+    "input": "new  hat",
+    "output": "【新品】 NEW HAT"
+  },
+  "locales": {
+    "en-US": {
+      "name": "New product label",
+      "description": "Trim spaces, uppercase Latin text and add the prefix 【新品】."
+    },
+    "ja-JP": {
+      "name": "新商品ラベル",
+      "description": "空白を整え、英字を大文字にして先頭に【新品】を付けます。"
+    },
+    "ko-KR": {
+      "name": "신상품 라벨",
+      "description": "공백을 정리하고 영문을 대문자로 바꾼 뒤 【新品】을 붙입니다."
+    }
+  }
+}

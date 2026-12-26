@@ -3,6 +3,8 @@
 *.ico binary
 *.ps1 text eol=crlf
 *.nsi text eol=crlf
+*.nsh text eol=crlf
+*.snapling -text
 portable/CC-BY-4.0.txt whitespace=-blank-at-eof
 # Preserve upstream bytes checked by kernel/build.mjs.
 kernel/licenses/*.txt -text -whitespace

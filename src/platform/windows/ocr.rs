@@ -47,8 +47,7 @@ pub fn recognize_with(
         OcrMode::Vision => Err("请先确认本次截图发送。"),
     }
 }
-const UNAVAILABLE: &str =
-    "无法使用系统文字识别。请在 Windows 语言设置中安装中文或英文的文字识别组件。";
+const UNAVAILABLE: &str = "无法使用系统文字识别。请检查识别语言或安装对应的 Windows 文字识别组件。";
 struct Apartment;
 impl Drop for Apartment {
     fn drop(&mut self) {
@@ -60,8 +59,7 @@ impl Drop for Apartment {
 
 fn engine() -> Option<OcrEngine> {
     let languages = OcrEngine::AvailableRecognizerLanguages().ok()?;
-    // The Chinese recognizer can also read Latin text.
-    for prefix in ["zh-hans", "zh", "en"] {
+    for &prefix in snapling::locale::prefs().ocr_priority() {
         for i in 0..languages.Size().ok()? {
             let lang = languages.GetAt(i).ok()?;
             if lang

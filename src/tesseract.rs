@@ -30,7 +30,12 @@ impl Tesseract {
         let languages = if data.is_dir() {
             language_pair(&data)?
         } else {
-            "chi_sim+eng"
+            match crate::locale::prefs().ocr.unwrap_or_else(crate::locale::ui) {
+                crate::locale::Language::Ja => "jpn+eng",
+                crate::locale::Language::Ko => "kor+eng",
+                crate::locale::Language::En => "eng",
+                crate::locale::Language::Zh => "chi_sim+eng",
+            }
         };
         Some(Self {
             executable,
@@ -47,15 +52,19 @@ impl Tesseract {
     }
 }
 fn language_pair(data: &Path) -> Option<&'static str> {
-    match (
-        data.join("chi_sim.traineddata").is_file(),
-        data.join("eng.traineddata").is_file(),
-    ) {
-        (true, true) => Some("chi_sim+eng"),
-        (false, true) => Some("eng"),
-        (true, false) => Some("chi_sim"),
-        _ => None,
+    let english = data.join("eng.traineddata").is_file();
+    for &prefix in crate::locale::prefs().ocr_priority() {
+        let (name, pair) = match prefix {
+            "zh" | "zh-hans" => ("chi_sim", "chi_sim+eng"),
+            "ko" => ("kor", "kor+eng"),
+            "ja" => ("jpn", "jpn+eng"),
+            _ => ("eng", "eng"),
+        };
+        if data.join(format!("{name}.traineddata")).is_file() {
+            return Some(if english { pair } else { name });
+        }
     }
+    None
 }
 impl<F: Fn() -> bool> Tesseract<F> {
     fn run(&self, image: &GrayImage, positions: bool) -> Result<String, &'static str> {

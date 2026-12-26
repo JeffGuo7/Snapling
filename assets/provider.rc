@@ -14,9 +14,15 @@
 109 ICON "plugins/spark.ico"
 110 ICON "plugins/link.ico"
 111 ICON "plugins/transfer.ico"
+112 ICON "plugins/counter.ico"
+113 ICON "plugins/encode.ico"
+114 ICON "plugins/decode.ico"
+115 ICON "plugins/minify.ico"
+116 ICON "plugins/summary.ico"
+117 ICON "plugins/proof.ico"
 1 VERSIONINFO
-FILEVERSION 0,8,0,0
-PRODUCTVERSION 0,8,0,0
+FILEVERSION 0,9,0,0
+PRODUCTVERSION 0,9,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -25,9 +31,9 @@ BEGIN
         BLOCK "080404B0"
         BEGIN
             VALUE "FileDescription", "轻划 · 翻译与截图"
-            VALUE "FileVersion", "0.8.0"
+            VALUE "FileVersion", "0.9.0"
             VALUE "ProductName", "轻划 Snapling"
-            VALUE "ProductVersion", "0.8.0"
+            VALUE "ProductVersion", "0.9.0"
             VALUE "OriginalFilename", "snapling.exe"
         END
     END

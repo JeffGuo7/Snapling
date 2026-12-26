@@ -24,8 +24,8 @@ unsafe fn confirm(title: &str, message: &str) -> bool {
 }
 unsafe fn choose() -> Result<Vec<String>, String> {
     let mut path = vec![0u16; 65536];
-    let filter = wide("轻划插件 (*.snapling)\0*.snapling\0");
-    let title = wide("导入轻划插件（可多选）");
+    let filter = wide(&format!("{} (*.snapling)\0*.snapling\0", t("轻划插件")));
+    let title = wide(t("导入轻划插件（可多选）"));
     let mut dlg = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as _,
         lpstrFile: path.as_mut_ptr(),
@@ -44,8 +44,8 @@ unsafe fn choose() -> Result<Vec<String>, String> {
     if GetOpenFileNameW(&mut dlg) == 0 {
         return match CommDlgExtendedError() {
             0 => Ok(Vec::new()),
-            FNERR_BUFFERTOOSMALL => Err("路径过长，请分批选择。".into()),
-            _ => Err("无法打开插件文件，请重试。".into()),
+            FNERR_BUFFERTOOSMALL => Err(t("路径过长，请分批选择。").into()),
+            _ => Err(t("无法打开插件文件，请重试。").into()),
         };
     }
     files::selection(&path)
@@ -57,9 +57,9 @@ unsafe fn export(plugin: &Plugin) -> Result<(), String> {
     let suggested = wide(&format!("{}.snapling", plugin.id));
     let mut buf = vec![0u16; 32768];
     buf[..suggested.len()].copy_from_slice(&suggested);
-    let filter = wide("轻划插件 (*.snapling)\0*.snapling\0");
+    let filter = wide(&format!("{} (*.snapling)\0*.snapling\0", t("轻划插件")));
     let ext = wide("snapling");
-    let title = wide("导出插件为新文件");
+    let title = wide(t("导出插件为新文件"));
     let mut dlg = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as _,
         lpstrFile: buf.as_mut_ptr(),
@@ -79,7 +79,7 @@ unsafe fn export(plugin: &Plugin) -> Result<(), String> {
         return if CommDlgExtendedError() == 0 {
             Ok(())
         } else {
-            Err("无法打开保存窗口。".into())
+            Err(t("无法打开保存窗口。").into())
         };
     }
     let file = files::path_text(&buf[..buf.iter().position(|v| *v == 0).ok_or(files::BAD_PATH)?])?;
@@ -91,14 +91,14 @@ unsafe fn export(plugin: &Plugin) -> Result<(), String> {
             .file_name()
             .is_none_or(|x| x.to_string_lossy().contains(':'))
     {
-        return Err("请以 .snapling 为后缀保存。".into());
+        return Err(t("请以 .snapling 为后缀保存。").into());
     }
     let mut out =
-        std::fs::File::create_new(path).map_err(|_| "文件已存在或无法写入，请另选文件名。")?;
+        std::fs::File::create_new(path).map_err(|_| t("文件已存在或无法写入，请另选文件名。"))?;
     if out.write_all(&data).and_then(|_| out.sync_all()).is_err() {
         drop(out);
         let _ = std::fs::remove_file(path);
-        return Err("导出失败，请检查磁盘空间。".into());
+        return Err(t("导出失败，请检查磁盘空间。").into());
     }
     Ok(())
 }
@@ -106,11 +106,11 @@ unsafe fn export(plugin: &Plugin) -> Result<(), String> {
 fn permissions(p: &Plugin) -> &'static str {
     match p.kind {
         Kind::LanTransfer => {
-            "手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。"
+            t("手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。")
         }
-        Kind::Model(_) => "每次确认后将指令和输入发给所选在线模型，可能计费。",
-        Kind::Local(_) => "仅在本机处理你主动输入的文本。",
-        _ => "轻划内置工具。",
+        Kind::Model(_) => t("每次确认后将指令和输入发给所选在线模型，可能计费。"),
+        Kind::Local(_) => t("仅在本机处理你主动输入的文本。"),
+        _ => t("轻划内置工具。"),
     }
 }
 
@@ -118,26 +118,26 @@ fn describe(p: &Plugin, previous: Option<&Plugin>) -> String {
     use snapling::plugins::Difference;
     let change = if let Some(old) = previous {
         let action = match p.compare(old) {
-            Difference::Older => "降级",
-            Difference::Modified => "同版本不同内容",
-            Difference::Newer => "更新",
-            Difference::Same => "已安装",
+            Difference::Older => t("降级"),
+            Difference::Modified => t("同版本不同内容"),
+            Difference::Newer => t("更新"),
+            Difference::Same => t("已安装"),
         };
         format!(
-            "{action}「{}」v{}（{}） → ",
-            old.name,
+            "{action} “{}” v{} ({}) → ",
+            old.display_name(),
             old.version,
             old.permission()
         )
     } else {
-        "新增 ".to_owned()
+        format!("{} ", t("新增"))
     };
     format!(
         "{change}{}  v{}  ·  {}\n{}\n{}",
-        p.name,
+        p.display_name(),
         p.version,
         p.id,
-        p.description,
+        p.summary(),
         permissions(p)
     )
 }
@@ -151,8 +151,9 @@ unsafe fn install(paths: &[PathBuf]) -> Result<Vec<String>, String> {
         .map(|path| {
             Plugin::open(path).map_err(|e| {
                 format!(
-                    "{}\n{e}",
-                    path.file_name().unwrap_or_default().to_string_lossy()
+                    "{}\n{}",
+                    path.file_name().unwrap_or_default().to_string_lossy(),
+                    t(&e)
                 )
             })
         })
@@ -171,21 +172,21 @@ unsafe fn install(paths: &[PathBuf]) -> Result<Vec<String>, String> {
         ids.push(p.id.clone());
     }
     if changes.is_empty() {
-        notice("所选插件已安装，内容相同，无需重复导入。");
+        notice(t("所选插件已安装，内容相同，无需重复导入。"));
         return Ok(vec![]);
     }
     let groups = changes.chunks(4);
     let total = groups.len();
     for (page, group) in groups.enumerate() {
         let title = if total == 1 {
-            "轻划 · 导入插件".into()
+            t("轻划 · 导入插件").into()
         } else {
-            format!("轻划 · 导入插件  {}/{}", page + 1, total)
+            format!("{}  {}/{}", t("轻划 · 导入插件"), page + 1, total)
         };
         let tail = if page + 1 < total {
-            "继续查看下一组？取消将放弃整个批次。"
+            t("继续查看下一组？取消将放弃整个批次。")
         } else {
-            "确认导入？仅导入你信任的插件。"
+            t("确认导入？仅导入你信任的插件。")
         };
         if !confirm(&title, &format!("{}\n\n{tail}", group.join("\n\n"))) {
             return Ok(vec![]);
@@ -230,13 +231,13 @@ impl Bar {
                     .active_plugin()
                     .is_some_and(|p| matches!(p.kind, Kind::Notes))
                 {
-                    "本地便笺已清空。".into()
+                    t("本地便笺已清空。").into()
                 } else {
-                    "处理完成，结果为空。".into()
+                    t("处理完成，结果为空。").into()
                 }
             }
             Ok(v) => v,
-            Err(e) => e,
+            Err(e) => t(&e).to_owned(),
         };
         unsafe { self.paint() }
     }
@@ -297,10 +298,13 @@ impl App {
             let Some(p) = self.bar.catalog.entries.get(i).filter(|p| !p.system()) else {
                 return;
             };
-            let message = format!("从轻划移除「{}」？\n\n保留原来的 .snapling 文件。", p.name);
+            let message = locale::render(
+                "从轻划移除「{}」？\n\n保留原来的 .snapling 文件。",
+                &[p.display_name()],
+            );
             let saved = self.bar.snapshot();
             self.hide();
-            if confirm("轻划 · 移除插件", &message)
+            if confirm(t("轻划 · 移除插件"), &message)
                 && let Err(e) = self.bar.catalog.change(&config(), Change::Remove(i))
             {
                 invalidate_catalog();
@@ -341,7 +345,7 @@ impl App {
         let ids = match result {
             Ok(ids) => ids,
             Err(e) => {
-                notice(&format!("未修改插件列表。\n\n{e}"));
+                notice(&format!("{}\n\n{}", t("未修改插件列表。"), t(&e)));
                 vec![]
             }
         };
@@ -354,7 +358,7 @@ impl App {
             self.bar
                 .catalog
                 .find(&ids[0])
-                .map(|i| self.bar.catalog.entries[i].name.clone())
+                .map(|i| self.bar.catalog.entries[i].display_name().to_owned())
                 .unwrap_or_default()
         } else {
             String::new()
@@ -383,7 +387,10 @@ impl App {
     }
 
     pub(super) unsafe fn open_library(&mut self) {
-        let site = wide("https://jeffguo7.github.io/Snapling-Plugins/");
+        let site = wide(&format!(
+            "https://jeffguo7.github.io/Snapling-Plugins/?lang={}",
+            locale::ui().tag()
+        ));
         self.hide();
         if ShellExecuteW(
             null_mut(),
@@ -395,7 +402,9 @@ impl App {
         ) as isize
             <= 32
         {
-            notice("无法打开浏览器。请访问 github.com/JeffGuo7/Snapling-Plugins");
+            notice(t(
+                "无法打开浏览器。请访问 github.com/JeffGuo7/Snapling-Plugins",
+            ));
         }
     }
     pub(super) unsafe fn inspect_plugin(&mut self, index: usize, save: bool) {
@@ -414,23 +423,24 @@ impl App {
             }
         } else {
             let version = if p.system() {
-                "内置".to_string()
+                t("内置").to_string()
             } else {
                 format!("v{}", p.version)
             };
             let mut summary = format!(
-                "{}  ·  {version}\n{}\n\n{}\n\n搜索词  {}\n{}",
-                p.name,
+                "{}  ·  {version}\n{}\n\n{}\n\n{}  {}\n{}",
+                p.display_name(),
                 p.id,
-                p.description,
+                p.summary(),
+                t("搜索词"),
                 p.aliases.join(" / "),
                 permissions(&p)
             );
             if let Kind::Model(prompt) = &p.kind {
                 let sample = prompt.chars().take(260).collect::<String>();
-                summary.push_str(&format!("\n\n模型指令\n{sample}"));
+                summary.push_str(&format!("\n\n{}\n{sample}", t("模型指令")));
                 if sample.len() < prompt.len() {
-                    summary.push_str("…（导出可查看全文）");
+                    summary.push_str(t("…（导出可查看全文）"));
                 }
             }
             notice(&summary);
@@ -448,17 +458,22 @@ impl App {
         if menu.is_null() {
             return;
         }
-        AppendMenuW(menu, MF_STRING, 1, wide("查看详情\tF1").as_ptr());
+        AppendMenuW(menu, MF_STRING, 1, wide(t("查看详情\tF1")).as_ptr());
         let pin = if p.pinned {
-            "移出首页\tCtrl+D"
+            t("移出首页\tCtrl+D")
         } else {
-            "加到首页\tCtrl+D"
+            t("加到首页\tCtrl+D")
         };
         AppendMenuW(menu, MF_STRING, 2, wide(pin).as_ptr());
         if !p.system() {
-            AppendMenuW(menu, MF_STRING, 3, wide("导出插件…\tCtrl+S").as_ptr());
+            AppendMenuW(menu, MF_STRING, 3, wide(t("导出插件…\tCtrl+S")).as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
-            AppendMenuW(menu, MF_STRING, 4, wide("移除插件…\tCtrl+Delete").as_ptr());
+            AppendMenuW(
+                menu,
+                MF_STRING,
+                4,
+                wide(t("移除插件…\tCtrl+Delete")).as_ptr(),
+            );
         }
         self.bar.search.select(Action::Plugin(index), self.bar.page);
         self.bar.align_page();
@@ -532,28 +547,30 @@ impl App {
             return;
         }
         if src.chars().count() > 4096 {
-            b.plugin_result(Err("输入超过 4096 字，请缩短后重试。".into()));
+            b.plugin_result(Err(t("输入超过 4096 字，请缩短后重试。").into()));
             return;
         }
         let result = match &p.kind {
             Kind::Notes => builtins::note(&note(), &src),
             Kind::Model(prompt) => {
                 let Some(choice) = snapling::provider::Choice::read(&provider::config()) else {
-                    b.plugin_result(Err(provider::SETUP_TIP.into()));
+                    b.plugin_result(Err(t(provider::SETUP_TIP).into()));
                     return;
                 };
-                let message = format!(
+                let message = locale::render(
                     "将插件「{}」的指令和输入的 {} 字发送给 {} / {}？可能产生费用。\n\n插件指令\n{}",
-                    p.name,
-                    src.chars().count(),
-                    choice.provider,
-                    choice.model,
-                    prompt
+                    &[
+                        p.display_name(),
+                        &src.chars().count().to_string(),
+                        &choice.provider,
+                        &choice.model,
+                        prompt,
+                    ],
                 );
                 let prompt = prompt.clone();
                 let Some(state) = b.snapshot() else { return };
                 self.hide();
-                let yes = confirm("轻划 · 本次在线处理", &message);
+                let yes = confirm(t("轻划 · 本次在线处理"), &message);
                 self.bar.open_with(state.anchor, Some(state));
                 if !yes {
                     return;

@@ -82,10 +82,10 @@ impl Bar {
         let z = |v: i32| (v * self.dpi + 48) / 96;
         let mut x = z(12);
         for (f, label, width) in [
-            (Filter::All, "全部", 54),
-            (Filter::Home, "首页", 54),
-            (Filter::BuiltIn, "内置", 54),
-            (Filter::Imported, "已导入", 64),
+            (Filter::All, t("全部"), 54),
+            (Filter::Home, t("首页"), 54),
+            (Filter::BuiltIn, t("内置"), 54),
+            (Filter::Imported, t("已导入"), 72),
         ] {
             let zone = rect(x, top + z(6), z(width), z(28));
             let action = Action::Filter(f);
@@ -99,7 +99,7 @@ impl Bar {
         }
         if s.w >= z(330) {
             s.label(
-                &format!("共 {} 项", self.search.results.len()),
+                &locale::render("共 {} 项", &[&self.search.results.len().to_string()]),
                 rect(s.w - z(93), top + z(6), z(84), z(28)),
                 z(12),
                 MUTED,
@@ -121,7 +121,11 @@ impl Bar {
             s,
             btn(z(8), back_width),
             Action::Back,
-            if compact { "返回" } else { "返回工具" },
+            if compact {
+                t("返回")
+            } else {
+                t("返回工具")
+            },
             z(13),
         );
         let right = w - z(import_width + 11);
@@ -129,7 +133,11 @@ impl Bar {
             s,
             btn(right, import_width),
             Action::Install,
-            if compact { "导入" } else { "导入插件" },
+            if compact {
+                t("导入")
+            } else {
+                t("导入插件")
+            },
             z(13),
         );
         let lib = right - z(lib_width + 5);
@@ -145,7 +153,7 @@ impl Bar {
             if !compact {
                 label.right -= z(14);
             }
-            s.label("插件库", label, z(13), ink, false);
+            s.label(t("插件库"), label, z(13), ink, false);
             if !compact {
                 let x = zone.right - z(22);
                 let y = zone.top + z(11);
@@ -212,7 +220,7 @@ impl Bar {
             }
         } else if lib - z(back_width + 8) >= z(147) {
             s.label(
-                "回车打开   Ctrl + I 导入",
+                t("回车打开   Ctrl + I 导入"),
                 btn(z(back_width + 11), 145),
                 z(12),
                 MUTED,

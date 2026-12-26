@@ -63,8 +63,12 @@ pub static TOOLS: &[Tool] = &[
             "translation",
             "英汉",
             "中英互译",
+            "翻訳",
+            "翻譯",
+            "번역",
+            "translate text",
         ],
-        description: "中英互译，输入或粘贴文字",
+        description: "输入或粘贴文字，自动识别语言",
         hints: &[],
         icon: TRANSLATE_ICON,
         command: Command::Translate,
@@ -72,11 +76,29 @@ pub static TOOLS: &[Tool] = &[
     Tool {
         id: "capture",
         name: "截图",
-        aliases: &["jt", "jietu", "screenshot", "capture", "snip", "截屏"],
+        aliases: &[
+            "jt",
+            "jietu",
+            "screenshot",
+            "capture",
+            "snip",
+            "截屏",
+            "画面切取",
+            "スクリーンショット",
+            "キャプチャ",
+            "화면 캡처",
+            "캡처",
+        ],
         description: "框选后按 T 翻译，回车复制，S 保存",
         hints: &[Hint {
             name: "截图翻译",
-            aliases: &["截屏翻译", "ocr"],
+            aliases: &[
+                "截屏翻译",
+                "ocr",
+                "translate screenshot",
+                "画面翻訳",
+                "화면 번역",
+            ],
             description: "框选文字后按 T，在图上查看译文",
         }],
         icon: Icon::Capture,
@@ -140,6 +162,9 @@ pub enum Action {
     Manage,
     Install,
     Library,
+    Languages,
+    Zoom(i8),
+    Original,
     Filter(Filter),
     Page(bool),
     More(usize),
@@ -188,6 +213,7 @@ impl Action {
             | Action::Plugin(_)
             | Action::Manage
             | Action::Library
+            | Action::Languages
             | Action::Install => Some(Target::Preference(self)),
             _ => None,
         }

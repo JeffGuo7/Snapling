@@ -88,9 +88,9 @@ impl Preview {
                 compare,
                 Action::Compare,
                 if self.compare {
-                    "看译图"
+                    t("看译图")
                 } else {
-                    "看原图"
+                    t("看原图")
                 },
                 z(13),
             );
@@ -99,9 +99,9 @@ impl Preview {
                 btn(z(84), 76),
                 Action::CopySource,
                 if source_copied {
-                    "已复制"
+                    t("已复制")
                 } else {
-                    "复制原文"
+                    t("复制原文")
                 },
                 z(13),
             );
@@ -110,7 +110,11 @@ impl Preview {
                 s.rounded(text_btn, z(7), SOFT);
             }
             s.label(
-                if copied { "已复制" } else { "复制译文" },
+                if copied {
+                    t("已复制")
+                } else {
+                    t("复制译文")
+                },
                 text_btn,
                 z(13),
                 MUTED,
@@ -121,7 +125,7 @@ impl Preview {
                 s,
                 btn(width - z(194), 60),
                 Action::SaveImage,
-                "存译图",
+                t("存译图"),
                 z(13),
             );
             let copy = btn(width - z(130), 84);
@@ -134,12 +138,12 @@ impl Preview {
                     TEAL
                 },
             );
-            s.label("复制译图", copy, z(13), WHITE, true);
+            s.label(t("复制译图"), copy, z(13), WHITE, true);
             controls.add(copy, Action::CopyImage);
         } else {
             tools::TRANSLATE_ICON.paint(s, z(16), bar + z(14), z(22));
             s.text(
-                "正在识别并翻译选区文字…",
+                t("正在识别并翻译选区文字…"),
                 btn(z(48), 320),
                 z(13),
                 false,
@@ -349,11 +353,11 @@ pub enum Fallback {
 impl Fallback {
     pub fn title(self) -> &'static str {
         match self {
-            Self::Position => "文字区域不可靠，已显示文字译文",
-            Self::Alignment => "原文与译文未逐行对应，已显示文字",
-            Self::Space => "原位置放不下译文，已显示文字",
-            Self::Drawing => "无法生成译图，已显示文字",
-            Self::Cancelled => "已取消截图翻译",
+            Self::Position => t("文字区域不可靠，已显示文字译文"),
+            Self::Alignment => t("原文与译文未逐行对应，已显示文字"),
+            Self::Space => t("原位置放不下译文，已显示文字"),
+            Self::Drawing => t("无法生成译图，已显示文字"),
+            Self::Cancelled => t("已取消截图翻译"),
         }
     }
 }

@@ -25,14 +25,14 @@ button,a{background:#fff;border:1px solid #d9e1f1;padding:10px 15px;justify-cont
 button:hover,a:hover{background:#f1f5ff;border-color:#bfcced}
 button:focus-visible,a:focus-visible{outline:3px solid #94adff;outline-offset:3px}
 button:disabled{opacity:.55;cursor:default}
-.primary{background:var(--blue);border-color:transparent;color:white;box-shadow:0 3px 9px #1539b51b}
+.primary{background:var(--blue);border-color:transparent;color:white;box-shadow:0 1px 3px #00000014}
 .primary:hover{background:#244bd0;border-color:transparent}
 .after{margin-left:auto}
 .pill{gap:7px;font-size:13px;font-weight:500;color:#63708a}
 .pill:before{content:"";background:#8e9ab0;width:7px;height:7px;border-radius:50%}
 .pill.on{color:#097765}
 .pill.on:before{background:#0aa98a;box-shadow:0 0 0 4px #10b99319}
-.card{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 36px -10px #30447812,0 2px 5px #28358604}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 2px 5px #00000008}
 #room{padding:26px;min-width:0}
 #drop{display:flex;align-items:center;flex-direction:column;gap:13px;padding:28px 18px;margin:20px 0 16px;background:#f6f9ff;border:1.5px dashed #b0c3f5;border-radius:16px;text-align:center}
 #drop.over{background:#e7efff;border-color:var(--blue)}
@@ -51,7 +51,7 @@ button:disabled{opacity:.55;cursor:default}
 .notice{text-align:center;color:var(--muted);font-size:13px;margin-top:21px}
 #closed{text-align:center;padding:65px 18px}
 #closed p{margin:10px 0 0}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 18px;color:white;background:#172846;border-radius:12px;width:max-content;max-width:90vw;box-shadow:0 5px 15px #19367921;font-size:14px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 18px;color:white;background:#172846;border-radius:12px;width:max-content;max-width:90vw;box-shadow:0 5px 15px #00000018;font-size:14px}
 @media(max-width:720px){
  body{padding:24px 16px}
  #room{padding:21px}
@@ -65,8 +65,20 @@ button:disabled{opacity:.55;cursor:default}
  #drop{padding:22px 14px}
  #drop small{font-size:12px}
 }
+select{font:inherit;font-size:13px;padding:5px 3px;background:#fff;color:#233664;border:1px solid #c6d1e3;border-radius:8px;cursor:pointer}
+header{flex-wrap:wrap}
+.pill{white-space:nowrap}
+h1{min-width:0}
+#reconnect{margin:18px auto 0}
+:focus-visible{outline:3px solid #385add;outline-offset:3px}
+:root{--muted:#566785}
+::selection{background:#d2defe}
+#files{scrollbar-color:#adbad7 transparent;scrollbar-width:thin}
+@media(max-width:450px){h1{font-size:16px}#room{padding:16px}h2{font-size:17px}.pill{font-size:12px}header{gap:7px}.row{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){button,a{transition:none}}
 </style>
-<header><!--brand--><h1><span>轻划</span>局域网传文件</h1><div id="state" class="pill after">连接中</div></header>
+<header><!--brand--><h1><span>轻划</span>局域网传文件</h1><div id="state" class="pill after">连接中</div>
+<select id="locale" aria-label="Language"><option value="zh">中文</option><option value="en">EN</option><option value="ja">日本語</option><option value="ko">한국어</option></select></header>
 <main>
 <section id="active" hidden>
  <div id="room" class="card">
@@ -75,24 +87,47 @@ button:disabled{opacity:.55;cursor:default}
    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" aria-hidden="true"><path d="M24 31V6m-9 9 9-9 9 9M7 28v9a5 5 0 0 0 5 5h24a5 5 0 0 0 5-5v-9"/></svg>
    <input type="file" id="pick" hidden multiple>
    <button id="choose" class="primary">选择文件</button>
-   <small><span id="tip">也可以拖到这里 · </span>单个文件最大 512 MiB</small>
+   <small><span id="tip">也可以拖到这里</span><span id="tipDot"> · </span>单个文件最大 512 MiB</small>
   </div>
-  <div id="loading" hidden><small id="current"></small><progress id="progress" max="100"></progress><button id="cancel">取消发送</button></div>
+  <div id="loading" hidden><small id="current"></small><progress aria-labelledby="current" id="progress" max="100"></progress><button id="cancel">取消发送</button></div>
   <div id="files"></div>
   <p id="empty">双方发来的文件都会出现在这里</p>
   <small>请在共享结束前下载需要保留的文件。不要打开来源不明的文件。</small>
  </div>
 </section>
-<section class="card" hidden id="closed"><h2>连接已断开</h2><p class="muted" id="reason"></p></section>
+<section class="card" hidden id="closed"><h2>连接已断开</h2><p class="muted" id="reason" role="alert">请检查 Wi-Fi，或让电脑重新开始共享并扫码。</p><button id="reconnect">重新连接</button></section>
 </main>
-<p class="notice">同网段持有链接的人都能下载共享文件。HTTP 明文传输，请勿发送敏感内容。</p>
+<p class="notice">同网段持有链接的人都能上传和下载文件。HTTP 明文传输，请勿发送敏感内容。</p>
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict'
 const $ = id => document.getElementById(id)
+const copy=/*guest-copy*/{}
+const supported=['zh','en','ja','ko']
+const choice=$('locale')
+let lang=supported.includes(navigator.language.split('-')[0])?navigator.language.split('-')[0]:'en'
+const t=key=>Object.hasOwn(copy,key)?copy[key][supported.indexOf(lang)-1]??key:key
+const strings=[]
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
+while(walker.nextNode()){
+  const node=walker.currentNode
+  if(Object.hasOwn(copy,node.nodeValue)) strings.push([node,node.nodeValue])
+}
+function language(){
+  clearTimeout(toastTimer)
+  $('toast').hidden=true
+  choice.value=lang
+  document.documentElement.lang=lang
+  document.title=t('局域网传文件')+' · '+t('轻划')
+  for (const [node,key] of strings) node.nodeValue=t(key)
+  previousList=''
+  if(current)render(current)
+  else if(!$('closed').hidden)$('state').textContent=t('已断开')
+}
+choice.onchange=()=>{lang=choice.value;language()}
 let current, uploading, version=0, disconnected=0, toastTimer, previousList=''
 function notify(text) {
-  $('toast').textContent=text
+  $('toast').textContent=t(text)
   $('toast').hidden=false
   clearTimeout(toastTimer)
   toastTimer=setTimeout(()=>$('toast').hidden=true,4200)
@@ -106,7 +141,7 @@ function bytes(n) {
 function tick(){
   if(!current?.active) return
   const s=Math.max(0,Math.ceil((current.expiresAt-Date.now())/1000))
-  $('state').textContent='共享中 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+  $('state').textContent=t('共享中')+' '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 }
 function elem(tag,cls,text){
   const el=document.createElement(tag)
@@ -119,12 +154,12 @@ function fileRow(f) {
   const head=elem('div','filename')
   const ext=f.name.match(/\.([a-z0-9]{1,4})$/i)?.[1].toUpperCase()
   const info=elem('div')
-  info.append(elem('b','',f.name),elem('small','',(f.mine?'访客发送':'电脑发送')+' · '+bytes(f.size)))
+  info.append(elem('b','',f.name),elem('small','',t(f.mine?'访客发送':'电脑发送')+' · '+bytes(f.size)))
   head.append(elem('span','ext',ext||'FILE'),info)
-  const a=elem('a','','下载')
+  const a=elem('a','',t('下载'))
   a.href='file/'+encodeURIComponent(f.id)
   a.download=f.name
-  a.setAttribute('aria-label','下载 '+f.name)
+  a.setAttribute('aria-label',t('下载')+' '+f.name)
   row.append(head,a)
   return row
 }
@@ -133,7 +168,7 @@ function render(d){
   $('active').hidden=!d.active
   $('state').classList.toggle('on',d.active)
   tick()
-  $('tip').hidden=!matchMedia('(pointer:fine)').matches
+  $('tipDot').hidden=$('tip').hidden=!matchMedia('(pointer:fine)').matches
   $('capacity').textContent=bytes(d.used)+' / '+bytes(d.totalLimit)
   const key=JSON.stringify(d.files)
   if(key!==previousList) {
@@ -145,7 +180,9 @@ function render(d){
 async function refresh(){
   const mine=++version
   try{
-    const response=await fetch('state',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+    const controller=new AbortController()
+    const timer=setTimeout(()=>controller.abort(),8000)
+    const response=await fetch('state',{cache:'no-store',signal:controller.signal}).finally(()=>clearTimeout(timer))
     if(!response.ok) throw Error()
     const data=await response.json()
     if(mine!==version) return
@@ -157,8 +194,7 @@ async function refresh(){
     $('closed').hidden=false
     $('active').hidden=true
     $('state').classList.remove('on')
-    $('state').textContent='已断开'
-    $('reason').textContent='请检查 Wi-Fi，或让电脑重新开始共享并扫码。'
+    $('state').textContent=t('已断开')
     current=null
   }
 }
@@ -196,7 +232,7 @@ async function share(items){
       await put(f)
       await refresh()
     }
-    notify('已发送 '+files.length+' 个文件')
+    notify(t('已发送')+' · '+files.length)
   }catch(e){notify(e.message)}
   finally{uploading=null;$('loading').hidden=true;$('choose').disabled=false;refresh()}
 }
@@ -209,12 +245,17 @@ document.addEventListener('drop',e=>e.preventDefault())
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
 drop.ondragleave=()=>drop.classList.remove('over')
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');share(e.dataTransfer.files)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) poll()})
 setInterval(tick,1000)
+let nextCheck,cycle=0
 async function poll(){
+  clearTimeout(nextCheck)
+  const generation=++cycle
   await refresh()
-  if(disconnected<5) setTimeout(poll,document.hidden?10000:current?.active?1800:4000)
+  if(generation===cycle && disconnected<5)nextCheck=setTimeout(poll,document.hidden?10000:current?.active?1800:4000)
 }
+$('reconnect').onclick=poll
+language()
 poll()
 </script>
 </html>

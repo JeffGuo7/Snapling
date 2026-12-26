@@ -6,7 +6,7 @@ use snapling::{
 use std::{io::Write, process::Stdio};
 
 pub(super) fn recognize(image: &GrayImage) -> Result<String> {
-    let local = Tesseract::find().ok_or("请安装 Tesseract 和中文或英文识别数据。")?;
+    let local = Tesseract::find().ok_or("请安装 Tesseract 和所选语言的识别数据。")?;
     let text = local.read(image)?;
     if text.is_empty() {
         return Err(ocr::EMPTY.into());
@@ -28,7 +28,7 @@ const ZENITY: &str = "/usr/bin/zenity";
 const NO_UI: &str = "图形窗口需要 Zenity。也可以使用 snapling --help 查看终端用法。";
 fn dialog(args: &[&str]) -> Result<Option<String>> {
     let output = Command::new(ZENITY)
-        .args(["--title=轻划", "--width=420"])
+        .args([&format!("--title={}", t("轻划")), "--width=420"])
         .args(args)
         .output()
         .map_err(|_| NO_UI)?;
@@ -53,7 +53,7 @@ pub(super) fn store_key(provider: &str) -> Result<bool> {
     let Some(key) = dialog(&[
         "--entry",
         "--hide-text",
-        "--text=输入 API 密钥，留空沿用已保存的密钥",
+        &format!("--text={}", t("输入 API 密钥，留空沿用已保存的密钥")),
     ])?
     else {
         return Ok(false);
@@ -64,7 +64,7 @@ pub(super) fn store_key(provider: &str) -> Result<bool> {
     let mut process = Command::new("/usr/bin/secret-tool")
         .args([
             "store",
-            "--label=轻划",
+            &format!("--label={}", t("轻划")),
             "application",
             "Snapling",
             "provider",
@@ -95,14 +95,19 @@ pub(super) fn prompt(title: &str, hint: &str, action: &str) -> Result<Option<Str
 pub(super) fn plugin_file() -> Result<Option<PathBuf>> {
     Ok(dialog(&[
         "--file-selection",
-        "--file-filter=轻划插件 | *.snapling",
-        "--file-filter=所有文件 | *",
+        &format!("--file-filter={} | *.snapling", t("轻划插件")),
+        &format!("--file-filter={} | *", t("所有文件")),
     ])?
     .map(PathBuf::from))
 }
 pub(super) fn show(text: &str) -> Result<()> {
     let mut child = Command::new(ZENITY)
-        .args(["--text-info", "--title=轻划", "--width=490", "--height=240"])
+        .args([
+            "--text-info",
+            &format!("--title={}", t("轻划")),
+            "--width=490",
+            "--height=240",
+        ])
         .stdin(Stdio::piped())
         .spawn()
         .map_err(|_| NO_UI)?;

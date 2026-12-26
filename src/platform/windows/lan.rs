@@ -20,9 +20,19 @@ const CHANGED: u32 = WM_APP + 61;
 const CLOSE: u32 = WM_APP + 62;
 const RESCALE: u32 = WM_APP + 63;
 const RESTORED: u32 = WM_APP + 64;
+const RELABEL: u32 = WM_APP + 65;
 const NAME: &str = "Snapling.Transfer.1";
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static WINDOW: AtomicUsize = AtomicUsize::new(0);
+
+pub fn relabel() {
+    let h = WINDOW.load(Ordering::Acquire) as HWND;
+    if !h.is_null() {
+        unsafe {
+            PostMessageW(h, RELABEL, 0, 0);
+        }
+    }
+}
 
 struct Helper {
     child: Child,
@@ -144,7 +154,7 @@ impl Panel {
     }
     fn tip(&mut self, s: &str, error: bool) {
         self.status = Some((
-            s.to_owned(),
+            t(s).to_owned(),
             error,
             Instant::now() + Duration::from_secs(if error { 6 } else { 3 }),
         ));
@@ -165,7 +175,7 @@ impl Panel {
                 false
             }
             Err(_) => {
-                self.tip("正在处理上一项，请稍后重试。", true);
+                self.tip(t("正在处理上一项，请稍后重试。"), true);
                 false
             }
         }
@@ -182,9 +192,11 @@ impl Panel {
         match input {
             Err(e) => self.tip(&e, true),
             Ok(items) if items.is_empty() => {}
-            Ok(_) if !self.active() || self.waiting => self.tip("请先开始共享，再拖入文件。", true),
+            Ok(_) if !self.active() || self.waiting => {
+                self.tip(t("请先开始共享，再拖入文件。"), true)
+            }
             Ok(items) if items.len() + self.queue.len() + self.files().len() > 64 => {
-                self.tip("最多共享 64 个文件，请先移除部分文件。", true)
+                self.tip(t("最多共享 64 个文件，请先移除部分文件。"), true)
             }
             Ok(items) => {
                 self.queue.extend(items);
@@ -212,7 +224,7 @@ impl Panel {
                     self.progress = None;
                     self.sending = false;
                     if changed {
-                        self.tip("共享已结束，旧链接已失效。", false);
+                        self.tip(t("共享已结束，旧链接已失效。"), false);
                     }
                 }
                 if !self.interfaces().iter().any(|n| n["ip"] == self.ip) {
@@ -295,7 +307,7 @@ impl Panel {
         MessageBoxW(
             h,
             wide(text).as_ptr(),
-            wide("轻划 · 局域网传文件").as_ptr(),
+            wide(t("轻划 · 局域网传文件")).as_ptr(),
             MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION,
         ) == IDYES
     }
@@ -306,7 +318,7 @@ impl Panel {
                     && (!self.files().is_empty()
                         || self.sending
                         || self.state["used"].as_u64().unwrap_or(0) > 0)
-                    && !self.ask(h, "结束共享并清除临时文件？\n\n未另存的文件将无法恢复。")
+                    && !self.ask(h, t("结束共享并清除临时文件？\n\n未另存的文件将无法恢复。"))
                 {
                     return false;
                 }
@@ -333,7 +345,7 @@ impl Panel {
                     AppendMenuW(menu, flags, i + 1, wide(&name).as_ptr());
                 }
                 AppendMenuW(menu, MF_SEPARATOR, 0, null());
-                AppendMenuW(menu, 0, 900, wide("刷新网络").as_ptr());
+                AppendMenuW(menu, 0, 900, wide(t("刷新网络")).as_ptr());
                 let mut p = POINT {
                     x: self.z(21),
                     y: self.z(189),
@@ -353,9 +365,9 @@ impl Panel {
                 let ok = copy_text(h, self.state["url"].as_str().unwrap_or_default());
                 self.tip(
                     if ok {
-                        "共享链接已复制"
+                        t("共享链接已复制")
                     } else {
-                        "剪贴板正忙，请重试。"
+                        t("剪贴板正忙，请重试。")
                     },
                     !ok,
                 );
@@ -376,7 +388,7 @@ impl Panel {
                 if k == Hit::Remove(i) {
                     if self.ask(
                         h,
-                        &format!("从共享列表移除「{name}」？\n已保存的副本会保留。"),
+                        &locale::render("从共享列表移除「{}」？\n已保存的副本会保留。", &[name]),
                     ) {
                         self.command(helper, json!({"op":"remove","id":id}));
                     }
@@ -506,6 +518,7 @@ unsafe fn repaint(h: HWND, panel: &mut Panel) {
 }
 
 unsafe fn run() {
+    let _drawing = smooth::Session::start();
     let class = wide(NAME);
     let instance = GetModuleHandleW(null());
     let wc = WNDCLASSW {
@@ -520,7 +533,7 @@ unsafe fn run() {
     let h = CreateWindowExW(
         WS_EX_APPWINDOW | WS_EX_ACCEPTFILES,
         class.as_ptr(),
-        wide("轻划 · 局域网传文件").as_ptr(),
+        wide(t("轻划 · 局域网传文件")).as_ptr(),
         WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
         0,
         0,
@@ -532,7 +545,7 @@ unsafe fn run() {
         null(),
     );
     if h.is_null() {
-        notice("无法创建传文件窗口。");
+        notice(t("无法创建传文件窗口。"));
         return;
     }
     WINDOW.store(h as usize, Ordering::Release);
@@ -551,7 +564,7 @@ unsafe fn run() {
     SetFocus(h);
     let Ok(helper) = Helper::start(h) else {
         DestroyWindow(h);
-        notice("无法打开传文件服务，请检查轻划的 kernel 目录。");
+        notice(t("无法打开传文件服务，请检查轻划的 kernel 目录。"));
         return;
     };
     SetTimer(h, 1, 1000, None);
@@ -565,6 +578,12 @@ unsafe fn run() {
         }
         let mut action = None;
         match msg.message {
+            RELABEL => {
+                SetWindowTextW(h, wide(t("轻划 · 局域网传文件")).as_ptr());
+                pressed = None;
+                ui.hover = None;
+                ui.status = None;
+            }
             CHANGED | WM_TIMER => {
                 let was = ui.active();
                 let mut changed = false;
@@ -691,6 +710,8 @@ pub fn show() {
     if thread::Builder::new()
         .name("lan-transfer".into())
         .spawn(|| {
+            #[cfg(test)]
+            super::desktop_test::attach();
             unsafe { run() }
             WINDOW.store(0, Ordering::Release);
             RUNNING.store(false, Ordering::Release);
@@ -698,6 +719,6 @@ pub fn show() {
         .is_err()
     {
         RUNNING.store(false, Ordering::Release);
-        notice("暂时无法打开传文件窗口。")
+        notice(t("暂时无法打开传文件窗口。"))
     }
 }

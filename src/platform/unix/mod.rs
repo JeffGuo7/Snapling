@@ -8,6 +8,7 @@ mod native;
 mod native;
 mod plugins;
 
+use snapling::locale::{render, t};
 use snapling::{
     ocr::GrayImage,
     provider::{self, Choice},
@@ -68,7 +69,12 @@ fn configure(args: &[String]) -> Result<()> {
     let model = args
         .get(1)
         .filter(|m| models.contains(m))
-        .ok_or_else(|| format!("请选择 kernel/models.json 中的模型。{}", models.join("、")))?
+        .ok_or_else(|| {
+            render(
+                "请选择 kernel/models.json 中的模型。{}",
+                &[&models.join(", ")],
+            )
+        })?
         .clone();
     if native::key(name).is_none() {
         return Err("请先将服务密钥保存到系统钥匙串。".into());
@@ -85,22 +91,19 @@ fn configure(args: &[String]) -> Result<()> {
 }
 
 fn settings() -> Result<()> {
-    let services: Vec<_> = provider::PROVIDERS
-        .iter()
-        .map(|p| p.name.as_str())
-        .collect();
-    let Some(index) = native::choose("选择服务商", &services)? else {
+    let services: Vec<_> = provider::PROVIDERS.iter().map(|p| t(&p.name)).collect();
+    let Some(index) = native::choose(t("选择服务商"), &services)? else {
         return Ok(());
     };
     let provider = provider::PROVIDERS[index].id.as_str();
     let mut models = provider::models(&base()?, provider);
     if models.is_empty() {
-        return Err("缺少当前平台的 Pi 内核，请检查 kernel 目录。".into());
+        return Err(t("缺少当前平台的 Pi 内核，请检查 kernel 目录。").into());
     }
     let preferred = Choice::preferred(&config()?, provider, &models);
     models[..=preferred].rotate_right(1);
     let labels: Vec<_> = models.iter().map(String::as_str).collect();
-    let Some(model) = native::choose("选择模型（使用时会向服务商发送原文）", &labels)?
+    let Some(model) = native::choose(t("选择模型（使用时会向服务商发送原文）"), &labels)?
     else {
         return Ok(());
     };
@@ -108,19 +111,19 @@ fn settings() -> Result<()> {
         return Ok(());
     }
     configure(&[provider.to_string(), models[model].clone()])?;
-    native::show("模型设置已保存。")
+    native::show(t("模型设置已保存。"))
 }
 
 fn menu() -> Result<()> {
     let mut names = tools::TOOLS
         .iter()
         .map(|tool| match tool.command {
-            tools::Command::Capture => "截图翻译",
-            _ => tool.name,
+            tools::Command::Capture => t("截图翻译"),
+            _ => t(tool.name),
         })
         .collect::<Vec<_>>();
-    names.extend(["模型设置", "插件"]);
-    let Some(index) = native::choose("轻划", &names)? else {
+    names.extend([t("模型设置"), t("插件")]);
+    let Some(index) = native::choose(t("轻划"), &names)? else {
         return Ok(());
     };
     match tools::TOOLS.get(index).map(|t| t.command) {
@@ -150,7 +153,7 @@ fn prompt(capture: bool) -> Result<()> {
         let text = read_image(&bytes)?;
         native::show(&translate(text)?)?;
     } else {
-        let Some(text) = native::prompt("轻划 · 中英互译", "输入或粘贴要翻译的文字", "翻译")?
+        let Some(text) = native::prompt(t("轻划 · 翻译"), t("输入或粘贴要翻译的文字"), t("翻译"))?
         else {
             return Ok(());
         };
@@ -224,15 +227,37 @@ fn run(args: &[String]) -> Result<()> {
 }
 
 pub fn main() {
+    use snapling::locale::{Language, Preferences};
+    if let Ok(path) = config() {
+        let system = ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .into_iter()
+            .filter_map(|k| std::env::var(k).ok())
+            .find_map(|s| Language::from_tag(&s))
+            .unwrap_or(Language::En);
+        let mut prefs = Preferences::load(&path.with_file_name("preferences.json"), system);
+        for (name, entry) in [
+            ("SNAPLING_LANG", &mut prefs.ui),
+            ("SNAPLING_TARGET", &mut prefs.target),
+            ("SNAPLING_OCR_LANG", &mut prefs.ocr),
+        ] {
+            if let Ok(s) = std::env::var(name) {
+                *entry = Language::from_tag(&s);
+            }
+        }
+        prefs.apply();
+    }
+    #[cfg(target_os = "macos")]
+    native::language();
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     if let Err(error) = run(&args) {
+        let error = t(&error);
         if args.is_empty()
             || matches!(
                 args[0].as_str(),
                 "--prompt" | "--capture" | "--settings" | "--plugins"
             )
         {
-            let _ = native::show(&error);
+            let _ = native::show(error);
         }
         eprintln!("{error}");
         std::process::exit(1);

@@ -120,7 +120,7 @@ impl Preferences {
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, self.json().to_string())
             .and_then(|_| std::fs::rename(tmp, path))
-            .map_err(|_| "保存失败，请检查轻划目录的写入权限")
+            .map_err(|_| t("保存失败，请检查轻划目录的写入权限"))
     }
 }
 fn config() -> std::path::PathBuf {
@@ -169,12 +169,12 @@ impl Bindings {
     }
     fn change_mouse(&mut self, panel: bool) -> Result<(), &'static str> {
         if !self.hook {
-            return Err("中键监听未启动，请重启轻划后重试");
+            return Err(t("中键监听未启动，请重启轻划后重试"));
         }
         let mut next = self.prefs.clone();
         if panel {
             if !next.middle {
-                return Err("请先开启鼠标中键");
+                return Err(t("请先开启鼠标中键"));
             }
             next.panel = !next.panel;
         } else {
@@ -199,11 +199,11 @@ impl Bindings {
     pub fn label(&self, i: usize) -> String {
         format!(
             "{}{}\t{}",
-            SHORTCUTS[i].title,
+            t(SHORTCUTS[i].title),
             if self.registered[i].is_some() {
                 ""
             } else {
-                "（未注册）"
+                t("（未注册）")
             },
             self.key(i)
         )
@@ -227,7 +227,7 @@ impl Bindings {
             .enumerate()
             .any(|(j, k)| j != i && *k == key)
         {
-            return Err("这个组合已分配给其他操作");
+            return Err(t("这个组合已分配给其他操作"));
         }
         // Keep the old hotkey until both registration and persistence succeed.
         let first = 10 + i as i32;
@@ -261,7 +261,7 @@ fn exchange(
     release: impl FnOnce(i32),
 ) -> Result<(), &'static str> {
     if !reserve(candidate) {
-        return Err("快捷键被占用或不可用，原设置已保留");
+        return Err(t("快捷键被占用或不可用，原设置已保留"));
     }
     if let Err(msg) = save() {
         release(candidate);
@@ -311,13 +311,13 @@ impl Page {
                 DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
             );
         };
-        line("唤醒与快捷键", 24, 10, 350, 36, 19, DARK, true);
+        line(t("唤醒与快捷键"), 24, 10, 350, 36, 19, DARK, true);
         if self.hover == Some(5) {
             s.rounded(r(440, 12, 30, 30), z(8), SOFT);
         }
         s.label("×", r(440, 12, 30, 30), z(22), MUTED, false);
-        line("鼠标中键", 24, 43, 350, 23, 12, TEAL, true);
-        line("全局快捷键", 24, 194, 350, 23, 12, TEAL, true);
+        line(t("鼠标中键"), 24, 43, 350, 23, 12, TEAL, true);
+        line(t("全局快捷键"), 24, 194, 350, 23, 12, TEAL, true);
         let bad = color(0xa04324);
         for (i, top) in ROWS.into_iter().enumerate() {
             let active = self.current == i;
@@ -326,20 +326,20 @@ impl Page {
                 s.rounded(r(12, top, 460, 54), z(9), if active { MINT } else { SOFT });
             }
             let title = match i {
-                0 => "启用中键唤醒",
-                1 => "无选区时打开搜索",
-                _ => SHORTCUTS[i - 2].title,
+                0 => t("启用中键唤醒"),
+                1 => t("无选区时打开搜索"),
+                _ => t(SHORTCUTS[i - 2].title),
             };
             let tip = match i {
-                0 if !b.hook => "监听未启动，请重启轻划",
-                0 => "划词后直接翻译，按住 Alt 可临时跳过",
-                1 if disabled => "先开启鼠标中键",
-                1 => "在指针附近展开，再按一次收起",
-                _ if active && self.recording => "按下新组合键，Esc 取消",
-                _ if b.registered[i - 2].is_none() => "未注册，点击更换或重试",
-                2 => "搜索工具，或输入要翻译的文字",
-                3 => "保留当前应用的输入焦点",
-                _ => "框选后 T 翻译，回车复制，S 保存",
+                0 if !b.hook => t("监听未启动，请重启轻划"),
+                0 => t("划词后直接翻译，按住 Alt 可临时跳过"),
+                1 if disabled => t("先开启鼠标中键"),
+                1 => t("在指针附近展开，再按一次收起"),
+                _ if active && self.recording => t("按下新组合键，Esc 取消"),
+                _ if b.registered[i - 2].is_none() => t("未注册，点击更换或重试"),
+                2 => t("搜索工具，或输入要翻译的文字"),
+                3 => t("保留当前应用的输入焦点"),
+                _ => t("框选后 T 翻译，回车复制，S 保存"),
             };
             line(
                 title,
@@ -393,7 +393,7 @@ impl Page {
                     },
                 );
                 let text = if listening {
-                    "按下组合键…".into()
+                    t("按下组合键…").into()
                 } else {
                     b.key(i - 2)
                 };
@@ -408,9 +408,9 @@ impl Page {
         }
         s.fill(r(0, 402, WIDTH, 66), SOFT);
         let note = if self.recording {
-            "Ctrl 或 Alt + 字母 / 数字，也可使用 F1–F11"
+            t("Ctrl 或 Alt + 字母 / 数字，也可使用 F1–F11")
         } else {
-            "点击一行即可修改，按 Delete 恢复该行默认快捷键"
+            t("点击一行即可修改，按 Delete 恢复该行默认快捷键")
         };
         line(
             self.error.unwrap_or(note),
@@ -423,7 +423,7 @@ impl Page {
             false,
         );
         line(
-            "修改自动保存。若其他工具也响应中键，请关闭其中一个。",
+            t("修改自动保存。若其他工具也响应中键，请关闭其中一个。"),
             24,
             433,
             442,
@@ -445,7 +445,7 @@ impl Page {
     }
     unsafe fn bind(&mut self, b: &mut Bindings, key: Option<Key>) {
         let Some(k) = key else {
-            self.error = Some("组合不可用，常用编辑键已保留。请换一组快捷键");
+            self.error = Some(t("组合不可用，常用编辑键已保留。请换一组快捷键"));
             return;
         };
         self.error = b.rebind(self.current - 2, k).err();
@@ -474,7 +474,7 @@ impl App {
         let h = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             wide("Snapling.Light.1").as_ptr(),
-            wide("轻划 · 唤醒与快捷键").as_ptr(),
+            wide(t("轻划 · 唤醒与快捷键")).as_ptr(),
             WS_POPUP,
             0,
             0,
@@ -486,7 +486,7 @@ impl App {
             null(),
         );
         if h.is_null() {
-            notice("无法打开唤醒设置。");
+            notice(t("无法打开唤醒设置。"));
             return;
         }
         let corner = 2i32;

@@ -1,1 +1,35 @@
-{"schema":1,"id":"studio.lan-transfer","version":"1.0.0","name":"局域网传文件","description":"同一局域网扫码或打开链接，手机和电脑互传文件","aliases":["lan","传文件","局域网","局域网快传","文件传输","文件互传","快传","chuanwenjian","jyw","transfer"],"icon":"transfer","capability":"lan-transfer"}
+{
+  "schema": 1,
+  "id": "studio.lan-transfer",
+  "version": "1.1.0",
+  "name": "局域网传文件",
+  "description": "同一局域网扫码或打开链接，手机和电脑互传文件",
+  "aliases": [
+    "lan",
+    "传文件",
+    "局域网",
+    "局域网快传",
+    "文件传输",
+    "文件互传",
+    "快传",
+    "chuanwenjian",
+    "jyw",
+    "transfer"
+  ],
+  "icon": "transfer",
+  "capability": "lan-transfer",
+  "locales": {
+    "en-US": {
+      "name": "LAN transfer",
+      "description": "Share files with a phone or computer on the same local network."
+    },
+    "ja-JP": {
+      "name": "LAN ファイル転送",
+      "description": "同じネットワークのスマホやパソコンとファイルを送受信します。"
+    },
+    "ko-KR": {
+      "name": "LAN 파일 전송",
+      "description": "같은 네트워크의 휴대폰이나 컴퓨터와 파일을 주고받습니다."
+    }
+  }
+}

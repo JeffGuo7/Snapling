@@ -18,6 +18,8 @@ Desktop.ini
 /kernel/node_modules/
 /assets/node_modules/
 /portable/provider.json
+/portable/preferences.json
+/portable/preferences.*.tmp
 /portable/plugins.json
 /portable/plugins.lock
 /portable/plugins.*.tmp

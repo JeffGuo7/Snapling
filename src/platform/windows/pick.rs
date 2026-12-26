@@ -132,7 +132,7 @@ impl Lens {
             flags,
         );
         screen.text(
-            "单击复制  ·  Esc 取消",
+            t("单击复制  ·  Esc 取消"),
             area(104, 67, 149, 23),
             z(12),
             false,
@@ -148,7 +148,7 @@ impl App {
         self.hide();
         DwmFlush();
         let Some(shot) = Shot::capture() else {
-            notice("无法截取当前桌面。");
+            notice(t("无法截取当前桌面。"));
             return;
         };
         let (origin, w, h) = (shot.origin, shot.original.w, shot.original.h);
@@ -164,8 +164,8 @@ impl App {
         ShowWindow(self.overlay, SW_HIDE);
         FRAME.set(None);
         match result {
-            Err(()) => notice("无法读取屏幕颜色，请重试。"),
-            Ok(Some(value)) if !copy_text(self.host, &value) => notice("剪贴板被占用，请重试。"),
+            Err(()) => notice(t("无法读取屏幕颜色，请重试。")),
+            Ok(Some(value)) if !copy_text(self.host, &value) => notice(t("剪贴板被占用，请重试。")),
             _ => {}
         }
     }

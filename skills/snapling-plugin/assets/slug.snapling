@@ -1,11 +1,40 @@
 {
   "schema": 1,
   "id": "example.slug",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "标题转短链名",
   "description": "把空白合成短横线，英文字母转小写",
-  "aliases": ["slug", "短链名", "标题转换"],
+  "aliases": [
+    "slug",
+    "短链名",
+    "标题转换"
+  ],
   "icon": "link",
-  "steps": ["squeeze", "lower", {"op":"replace","from":" ","to":"-"}],
-  "example": {"input":"Hello   Snapling 2026","output":"hello-snapling-2026"}
+  "steps": [
+    "squeeze",
+    "lower",
+    {
+      "op": "replace",
+      "from": " ",
+      "to": "-"
+    }
+  ],
+  "example": {
+    "input": "Hello   Snapling 2026",
+    "output": "hello-snapling-2026"
+  },
+  "locales": {
+    "en-US": {
+      "name": "Title to slug",
+      "description": "Lowercase a title and join words with hyphens."
+    },
+    "ja-JP": {
+      "name": "スラッグ作成",
+      "description": "英字を小文字にして、単語をハイフンでつなぎます。"
+    },
+    "ko-KR": {
+      "name": "슬러그 만들기",
+      "description": "영문을 소문자로 바꾸고 단어를 하이픈으로 잇습니다."
+    }
+  }
 }
