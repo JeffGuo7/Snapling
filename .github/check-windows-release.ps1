@@ -72,6 +72,24 @@ if ($upgrade) {
     $note = Join-Path $dir 'note.txt'
     Set-Content -LiteralPath $note -Value 'Snapling upgrade fixture' -Encoding utf8
     $hash = (Get-FileHash -LiteralPath $note).Hash
+    if ($env:FROM_VERSION -eq '0.9.1') {
+        # A persistently locked main executable must stop /S before writing
+        # any new version metadata. A subsequent normal upgrade must work.
+        $oldExe = Join-Path $dir 'snapling.exe'
+        $before = (Get-FileHash -LiteralPath $oldExe).Hash
+        $guard = [IO.File]::Open($oldExe, 'Open', 'Read', 'Read')
+        try {
+            $locked = Start-Process -FilePath (Resolve-Path 'dist\Snapling-Setup-x64.exe').Path -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
+        } finally {
+            $guard.Dispose()
+        }
+        if ($locked.ExitCode -ne 5 -or (Get-FileHash -LiteralPath $oldExe).Hash -ne $before -or
+            (Get-ItemProperty -LiteralPath $uninstall).DisplayVersion -ne $env:FROM_VERSION -or
+            (Get-ChildItem -LiteralPath $dir -Filter '*.tmp')) {
+            throw 'Setup did not stop safely for the locked executable.'
+        }
+        Write-Host "Locked executable preserved, upgrade correctly refused."
+    }
     $app = Start-Process -FilePath "$dir\snapling.exe" -ArgumentList '--background' -WorkingDirectory $dir -WindowStyle Hidden -PassThru
     if ($app.WaitForExit(2500)) { throw 'Unexpected exit before upgrade.' }
 }

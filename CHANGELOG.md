@@ -4,22 +4,26 @@
 
 [Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.2/Snapling-Setup-x64.exe) · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.2/Snapling-Setup-x64.exe.sha256)
 
+- Windows 升级改为先校验新程序，再替换旧文件。文件被占用时自动重试，替换失败会停止安装，保留原有版本登记。
 - 新增「关于轻划」。点工具搜索左上角的飞燕、搜索「关于」，或从托盘菜单打开。可查看版本、打开官网、插件库和 GitHub，也可给作者写信或复制邮箱。
 - 官网和插件库链接跟随轻划的界面语言。按 Esc 关闭窗口可回到之前的搜索。Windows 版沿用原生绘制，无需额外运行时。
 - macOS 与 Linux 实验版新增「关于轻划」菜单和 `--about` 命令。
 
 ### English
 
+- Windows setup now verifies the new app, retries replacement of a busy executable and stops before updating the registered version if replacement fails.
 - Open About Snapling from the tray, click the swift in the launcher or search for “about”. Check your version, visit the website, plugin library or GitHub, and email the author or copy the address.
 - Links follow your display language. Press Esc to return to the previous search. The experimental macOS and Linux builds also offer `--about`.
 
 ### 日本語
 
+- Windows 版の更新時に実行ファイルを検証します。使用中の場合は再試行し、置き換えられない場合は登録バージョンを変更せずに停止します。
 - 「Snapling について」を追加しました。検索パネル左上のツバメをクリックするか、「Snapling について」と検索するか、トレイメニューから開けます。バージョンの確認、公式サイトやプラグイン一覧、GitHub への移動、メールの作成やアドレスのコピーができます。
 - リンク先は表示言語に合わせて開きます。Esc で元の検索に戻れます。macOS と Linux の実験版では `--about` も使えます。
 
 ### 한국어
 
+- Windows 설치 프로그램이 새 실행 파일을 확인하고 사용 중인 파일의 교체를 재시도합니다. 교체에 실패하면 등록된 버전을 변경하지 않고 중단합니다.
 - 도구 검색창 왼쪽 위의 새 아이콘을 누르거나 “Snapling 정보”를 검색하세요. 트레이 메뉴에서도 열 수 있습니다. 버전을 확인하고 공식 사이트, 플러그인 목록, GitHub를 열거나 개발자에게 이메일을 보내고 주소를 복사할 수 있습니다.
 - 화면 언어에 맞는 페이지가 열립니다. Esc를 누르면 이전 검색으로 돌아갑니다. macOS와 Linux 실험 버전에는 `--about` 명령도 추가했습니다.
 

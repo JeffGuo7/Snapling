@@ -46,9 +46,12 @@ $install=foreach ($path in $manifest.Keys) {
     $size=(Get-Item -LiteralPath $file).Length
     if (!$size) {throw "Missing data in $file"}
     $bytes+=$size
+    # The main executable is staged and atomically replaced by setup.nsi.
+    if ($path -eq 'snapling.exe') {continue}
     $parent=Split-Path $path
     'SetOutPath "$INSTDIR\'+$parent+'"'
     'File "..\'+$file+'"'
+    'IfErrors unwritable'
 }
 $credentials=foreach ($service in (Get-Content kernel\providers.json -Raw | ConvertFrom-Json)) {
     if ($service.id -notmatch '^[a-z0-9-]+$') { throw 'Invalid provider id' }

@@ -84,6 +84,7 @@ FunctionEnd
     ${LoopUntil} $1 == 0
     ${If} $0 != 0
       MessageBox MB_OK|MB_ICONSTOP "$(ExitFirst)" /SD IDOK
+      SetErrorLevel 5
       Abort
     ${EndIf}
   ${EndIf}
@@ -106,6 +107,35 @@ Section "Snapling"
   !insertmacro CheckDestination "$INSTDIR\kernel"
   !insertmacro CloseApp
   SetOverwrite on
+  ; The old process can outlive its window. Never let a silent skip leave
+  ; the previous executable behind with the new version in Apps & Features.
+  SetOutPath "$INSTDIR"
+  ClearErrors
+  GetTempFileName $R8 "$INSTDIR"
+  IfErrors unwritable
+  StrCmp $R8 "" unwritable
+  File /oname=$R8 "..\portable\snapling.exe"
+  IfErrors stagefailed
+  !getdllversion /Packed "..\portable\snapling.exe" APP_FILE_
+  GetDLLVersion "$R8" $R0 $R1
+  IfErrors stagefailed
+  IntCmp $R0 ${APP_FILE_HIGH} 0 stagefailed stagefailed
+  IntCmp $R1 ${APP_FILE_LOW} 0 stagefailed stagefailed
+  StrCpy $R9 50
+  ${Do}
+    System::Call 'kernel32::MoveFileExW(w "$R8", w "$INSTDIR\snapling.exe", i 1) i.r2'
+    ${If} $2 != 0
+      ${ExitDo}
+    ${EndIf}
+    Sleep 100
+    IntOp $R9 $R9 - 1
+  ${LoopUntil} $R9 == 0
+  StrCmp $2 0 stagefailed
+  ClearErrors
+  GetDLLVersion "$INSTDIR\snapling.exe" $R0 $R1
+  IfErrors unwritable
+  IntCmp $R0 ${APP_FILE_HIGH} 0 unwritable unwritable
+  IntCmp $R1 ${APP_FILE_LOW} 0 unwritable unwritable
   !include "..\target\installer-files.nsh"
   SetOutPath "$INSTDIR"
   Delete "$INSTDIR\snapling-03.ico"
@@ -151,6 +181,8 @@ Section "Snapling"
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
   Goto done
+stagefailed:
+  Delete "$R8"
 unwritable:
   MessageBox MB_OK|MB_ICONSTOP "$(NoWrite)" /SD IDOK
   SetErrorLevel 5
