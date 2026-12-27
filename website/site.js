@@ -301,7 +301,11 @@ function film() {
   const status = id("film-status");
   const retry = id("film-retry");
   const caption = status.textContent;
-  let pending;
+  let pending, jumpTimer, target = 0;
+  function cancelJump() {
+    clearTimeout(jumpTimer);
+    target = 0;
+  }
   function ready() {
     clearTimeout(pending);
     if (status.textContent !== caption) status.textContent = caption;
@@ -314,14 +318,23 @@ function film() {
     }, 1200);
   }
   video.addEventListener("waiting", buffering);
-  video.addEventListener("seeking", buffering);
-  video.addEventListener("stalled", () => {
-    if (dialog.open && !video.paused && video.readyState < 3) retry.hidden = false;
+  video.addEventListener("play", cancelJump);
+  video.addEventListener("seeking", () => {
+    cancelJump();
+    buffering();
   });
+  video.addEventListener("stalled", () => {
+    if (target) return jump(target);
+    if (dialog.open && (!video.readyState || (!video.paused && video.readyState < 3))) {
+      retry.hidden = false;
+    }
+  });
+  video.addEventListener("loadedmetadata", () => { if (video.paused && !target) ready(); });
   video.addEventListener("playing", ready);
-  video.addEventListener("pause", () => { if (!video.error) ready(); });
+  video.addEventListener("pause", () => { if (!video.error && !target) ready(); });
   video.addEventListener("error", () => {
     if (!dialog.open || !video.error) return;
+    cancelJump();
     clearTimeout(pending);
     status.textContent = status.dataset.error;
     retry.hidden = false;
@@ -337,7 +350,9 @@ function film() {
     if (play) video.play().catch(() => { /* The native play button remains available. */ });
   }
   function reload(play) {
-    const at = video.currentTime;
+    const at = target || video.currentTime;
+    play = play || !!target;
+    cancelJump();
     ready();
     video.src = source();
     if (at > 0) video.currentTime = at;
@@ -375,6 +390,7 @@ function film() {
     if (e.target === dialog) close();
   });
   dialog.addEventListener("close", () => {
+    cancelJump();
     ready();
     video.pause();
     video.removeAttribute("src");
@@ -384,7 +400,7 @@ function film() {
   id("stop").onclick = close;
   const chapters = [...dialog.querySelectorAll("[data-time]")];
   function highlight() {
-    const active = chapters.filter(button => Number(button.dataset.time) <= video.currentTime).pop();
+    const active = chapters.filter(button => Number(button.dataset.time) <= (target || video.currentTime)).pop();
     if (!active || active.hasAttribute("aria-current")) return;
     for (const button of chapters) button.removeAttribute("aria-current");
     active.setAttribute("aria-current", "true");
@@ -394,13 +410,33 @@ function film() {
     highlight();
     if (!video.error && video.readyState >= 3) ready();
   });
-  highlight();
-  chapters.forEach(button => {
-    button.addEventListener("click", () => {
-      video.currentTime = Number(button.dataset.time);
-      display(true);
-    });
+  function jump(at) {
+    cancelJump();
+    if (!dialog.open) return;
+    video.currentTime = at;
+    display(true);
+  }
+  video.addEventListener("progress", () => {
+    if (target && video.buffered.length && video.buffered.end(0) >= target + .3) jump(target);
   });
+  highlight();
+  for (const button of chapters) {
+    button.onclick = () => {
+      const at = Number(button.dataset.time);
+      const ranges = video.buffered;
+      // Keep a running download if the next chapter is just beyond its end.
+      // Canceling it to request an overlapping range can stall on slow links.
+      const ahead = ranges.length === 1 ? at - ranges.end(0) : 0;
+      if ((video.paused && !target) || video.seeking || ahead <= 0 || ahead > 7) return jump(at);
+      cancelJump();
+      target = at;
+      video.pause();
+      video.preload = "auto";
+      status.textContent = status.dataset.progress;
+      highlight();
+      jumpTimer = setTimeout(() => jump(at), 6000);
+    };
+  }
   addEventListener("hashchange", sync);
   sync();
 }

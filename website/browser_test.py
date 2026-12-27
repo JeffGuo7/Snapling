@@ -88,6 +88,25 @@ def movie_retry(browser, base):
     expect(status).not_to_have_text(status.get_attribute("data-error"))
     video = page.locator("video")
     expect(video).to_have_js_property("videoWidth", 960)
+    if base != ORIGIN:
+        # Emulate a partially buffered file after the real retry. A nearby
+        # chapter should keep the active download, then seek on progress.
+        video.evaluate("""v => {
+            Object.defineProperty(v, "buffered", {
+                configurable: true, value: {length: 1, start: () => 0, end: () => 3}
+            });
+        }""")
+        page.locator('button[data-time="6"]').click()
+        expect(status).to_have_text(status.get_attribute("data-progress"))
+        expect(video).to_have_js_property("paused", True)
+        assert video.evaluate("v => v.currentTime < 6")
+        video.evaluate("""v => {
+            delete v.buffered;
+            v.dispatchEvent(new Event("progress"));
+        }""")
+        expect(video).to_have_js_property("paused", False, timeout=8000)
+        expect(video).to_have_js_property("seeking", False)
+        assert video.evaluate("v => v.currentTime >= 6")
     at = video.evaluate("v => { v.pause(); return v.currentTime; }")
     page.locator("#film-quality").select_option("hd")
     expect(video).to_have_js_property("videoWidth", 1920, timeout=20000)
