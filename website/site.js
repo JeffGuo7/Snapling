@@ -324,6 +324,24 @@ function film() {
   const retry = id("film-retry");
   const caption = status.textContent;
   let pending, slow, jumpTimer, target = 0;
+  // Some range requests hang without an error when a viewer skips ahead.
+  // Retry that chapter once after a gap in progress. A manual seek, pause,
+  // close or quality change cancels recovery. Never retry the retry itself.
+  let watchedChapter, seekTimer;
+  function stopWatching() {
+    clearTimeout(seekTimer);
+    watchedChapter = undefined;
+  }
+  function watchChapter(at) {
+    stopWatching();
+    watchedChapter = at;
+    seekTimer = setTimeout(() => {
+      stopWatching();
+      if (!dialog.open || returning || document.hidden || video.paused || video.error ||
+          !video.seeking || Math.abs(video.currentTime - at) > .3) return;
+      reload(true);
+    }, 5000);
+  }
   function cancelJump() {
     clearTimeout(jumpTimer);
     target = 0;
@@ -381,6 +399,7 @@ function film() {
     if (play) video.play().catch(() => { /* The native play button remains available. */ });
   }
   function reload(play) {
+    stopWatching();
     const at = target || video.currentTime;
     play = play || !!target;
     cancelJump();
@@ -405,6 +424,7 @@ function film() {
   }
   function close() {
     if (!dialog.open || returning) return;
+    stopWatching();
     if (history.state?.snaplingFilm) {
       // Let hashchange close the dialog after the browser restores the old
       // fragment. Otherwise that fragment can steal focus back from the trigger.
@@ -430,6 +450,7 @@ function film() {
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
+    stopWatching();
     cancelJump();
     ready();
     video.pause();
@@ -446,6 +467,9 @@ function film() {
     active.setAttribute("aria-current", "true");
   }
   video.addEventListener("timeupdate", highlight);
+  for (const name of ["playing", "seeked", "pause", "error"]) {
+    video.addEventListener(name, stopWatching);
+  }
   video.addEventListener("seeked", () => {
     highlight();
     if (!video.error && (video.paused || video.readyState >= 3)) ready();
@@ -455,13 +479,16 @@ function film() {
     if (!dialog.open) return;
     video.currentTime = at;
     display(true);
+    if (at > 0) watchChapter(at);
   }
   video.addEventListener("progress", () => {
+    if (watchedChapter !== undefined && video.seeking) watchChapter(watchedChapter);
     if (target && video.buffered.length && video.buffered.end(0) >= target + .3) jump(target);
   });
   highlight();
   for (const button of chapters) {
     button.onclick = () => {
+      stopWatching();
       const at = Number(button.dataset.time);
       const ranges = video.buffered;
       // Keep a running download if the next chapter is just beyond its end.

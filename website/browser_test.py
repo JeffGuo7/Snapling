@@ -78,8 +78,76 @@ def movie_slow(browser, base):
     expect(page.locator(".film-end a")).to_be_visible()
     assert len(held) == 1
     page.locator("#stop").click()
-    page.wait_for_function("!document.querySelector('video').hasAttribute('src')")
+    expect(page.locator("video")).to_have_js_property("src", "")
+    for route in held:
+        route.abort()
     page.close()
+
+
+def chapter_recovery(browser, base):
+    # Serve the real header and first frames, then hold further ranges open.
+    # A chapter seek can hang in this state with neither progress nor errors.
+    data = (Path(__file__).parent / "media/en-lite.mp4").read_bytes()
+    size = 130000
+    for action in ("recover", "pause", "close", "offline"):
+        page = browser.new_page(viewport={"width": 390, "height": 790})
+        page.clock.install()
+        page.goto(base + "en/")
+        held = []
+        calls = []
+        restored = False
+
+        def serve_range(route):
+            calls.append(route.request.headers.get("range", ""))
+            if restored and action == "recover":
+                route.continue_()
+            elif len(calls) == 1:
+                route.fulfill(status=206, body=data[:size], headers={
+                    "Content-Type": "video/mp4", "Accept-Ranges": "bytes",
+                    "Content-Range": f"bytes 0-{size - 1}/{len(data)}", "Content-Length": str(size),
+                })
+            else:
+                held.append(route)
+
+        page.route("**/media/en-lite.mp4", serve_range)
+        page.locator("#film").click()
+        video = page.locator("video")
+        expect(video).to_have_js_property("videoWidth", 960)
+        page.locator('button[data-time="13"]').click()
+        expect(video).to_have_js_property("seeking", True)
+        expect(video).to_have_js_property("paused", False)
+        # Media events come from the browser, separately from the JS clock.
+        page.wait_for_timeout(400)
+        assert held, "expected the chapter to request unbuffered data"
+        if action == "pause":
+            video.evaluate("v => v.pause()")
+        elif action == "close":
+            page.locator("#stop").click()
+            expect(page.locator("#player")).to_be_hidden()
+            expect(video).to_have_js_property("src", "")
+            expect(video).to_have_js_property("paused", True)
+        initial = len(calls)
+        restored = True
+        page.clock.fast_forward(7000)
+        if action == "recover":
+            # Replacing the source also clears 'seeking' briefly. Wait for
+            # decoded media at the requested chapter before checking the flags.
+            expect(video).to_have_js_property("readyState", 4)
+            expect(video).to_have_js_property("seeking", False)
+            expect(video).to_have_js_property("paused", False)
+            expect(page.locator('.chapters [aria-current]')).to_have_attribute("data-time", "13")
+            assert video.evaluate("v => v.currentTime >= 13 && v.readyState >= 3")
+        elif action == "offline":
+            page.wait_for_timeout(400)
+            page.clock.fast_forward(12000)
+            expect(page.locator("#film-retry")).to_be_visible()
+            assert len(calls) == initial + 1, calls
+        else:
+            page.wait_for_timeout(250)
+            assert len(calls) == initial, calls
+        for route in held:
+            route.abort()
+        page.close()
 
 
 def movie_retry(browser, base):
@@ -308,6 +376,7 @@ def main():
             check(browser, base, code, tag)
         if not args.live:
             movie_slow(browser, base)
+            chapter_recovery(browser, base)
         movie_retry(browser, base)
         plain = browser.new_page(java_script_enabled=False)
         plain.goto(base + "en/")
