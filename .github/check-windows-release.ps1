@@ -35,7 +35,7 @@ function Install-SnaplingRelease([string]$Folder, [string]$Version, [string]$Dig
         $occupied = Join-Path $dir 'kernel'
         Set-Content -LiteralPath $occupied -Value 'preserve' -NoNewline
         $attempt = Start-Process -FilePath $file.FullName -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait @options
-        if ($attempt.ExitCode -eq 0 -or (Get-Content -LiteralPath $occupied -Raw) -cne 'preserve' -or
+        if ($attempt.ExitCode -ne 5 -or (Get-Content -LiteralPath $occupied -Raw) -cne 'preserve' -or
             (Test-Path -LiteralPath $uninstall) -or (Test-Path -LiteralPath "$dir\snapling.exe")) {
             throw 'A blocked destination was not handled safely.'
         }
@@ -97,3 +97,57 @@ if ($env:GITHUB_REF_TYPE -eq 'branch') {
 node kernel/check-bundle.cjs "$dir\kernel"
 if ($LASTEXITCODE) { throw 'Installed kernel smoke test failed.' }
 Write-Host "Verified setup from $env:FROM_VERSION with deliberately unusable TEMP and TMP."
+
+# Cover the interactive path as well as /S. The outer EXE must receive the
+# Finish request, clean up and launch exactly the installed desktop app.
+if (!$upgrade) {
+    if (Get-Process -Name snapling -ErrorAction SilentlyContinue) { throw 'Silent setup started the app.' }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class SnaplingWizard {
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr parent, int id);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr child);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetDlgItemText(IntPtr parent, int id, StringBuilder text, int capacity);
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr parent, uint message, IntPtr wparam, IntPtr lparam);
+}
+'@
+    $setup = Start-Process -FilePath 'dist\Snapling-Setup-x64.exe' -WindowStyle Hidden -PassThru
+    foreach ($label in 'Install', 'Finish') {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $caption = [Text.StringBuilder]::new(128)
+        while ($true) {
+            if ($setup.HasExited -or $timer.Elapsed.TotalSeconds -gt 45) {
+                throw "Expected $label in the setup wizard. Last button text was '$caption'."
+            }
+            Start-Sleep -Milliseconds 200
+            $child = Get-Process -Name Snapling-Install -ErrorAction SilentlyContinue
+            if (!$child -or !$child.MainWindowHandle) { continue }
+            $hwnd = $child.MainWindowHandle
+            $button = [SnaplingWizard]::GetDlgItem($hwnd, 1)
+            if (!$button -or ![SnaplingWizard]::IsWindowEnabled($button)) { continue }
+            $null = [SnaplingWizard]::GetDlgItemText($hwnd, 1, $caption, $caption.Capacity)
+            if ($caption.ToString().Replace('&', '').Trim() -ne $label) { continue }
+            $owner = Get-CimInstance Win32_Process -Filter "ProcessId = $($child.Id)"
+            if ($owner.ParentProcessId -ne $setup.Id -or
+                $child.Path -notlike "$env:LOCALAPPDATA\SnaplingSetup-*\Snapling-Install.exe") {
+                throw 'Unexpected wizard process.'
+            }
+            # WM_COMMAND for the enabled default button in our child dialog.
+            if (![SnaplingWizard]::PostMessage($hwnd, 0x111, [IntPtr]1, $button)) { throw "Failed to click $label." }
+            Write-Host "Clicked $label in the Windows wizard."
+            break
+        }
+    }
+    if (!$setup.WaitForExit(15000) -or $setup.ExitCode -ne 0) { throw 'Wizard failed to finish.' }
+    Start-Sleep -Seconds 2
+    $launched = @(Get-Process -Name snapling -ErrorAction SilentlyContinue)
+    if ($launched.Count -ne 1 -or $launched[0].Path -ne "$dir\snapling.exe" -or
+        (Get-ChildItem -LiteralPath $env:LOCALAPPDATA -Directory -Filter 'SnaplingSetup-*')) {
+        throw 'Finish did not start Snapling or staging was not cleaned.'
+    }
+    Write-Host 'Verified interactive setup, cleanup and desktop launch.'
+}
