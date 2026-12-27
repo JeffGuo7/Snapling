@@ -22,8 +22,8 @@
   <link rel="icon" href="${base}assets/swift.svg">
   <link rel="preload" as="image" href="${base}assets/railway.webp">
   <link rel="preload" as="font" href="${base}assets/$lang.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="${base}site.css">
-  <script type="module" src="${base}site.js"></script>
+  <link rel="stylesheet" href="${base}site.css?v=2">
+  <script type="module" src="${base}site.js?v=2"></script>
 </head>
 <body id="top">
   $icons
@@ -199,7 +199,10 @@
     <div class="chapters">$chapters</div>
     <p class="sr" id="transcript">$filmAlt</p>
     <div class="film-end">
-      <span>$filmInfo</span>
+      <div class="film-state">
+        <span id="film-status" role="status" data-progress="$filmBuffer" data-error="$filmError">$filmInfo</span>
+        <button id="film-retry" hidden>$filmRetry</button>
+      </div>
       <a href="${base}media/$lang.mp4" download="Snapling-$lang.mp4">$saveFilm$downloadIcon</a>
     </div>
   </dialog>

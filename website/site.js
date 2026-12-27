@@ -287,6 +287,30 @@ function film() {
   const video = dialog.querySelector("video");
   const trigger = id("film");
   const url = trigger.href;
+  const status = id("film-status");
+  const retry = id("film-retry");
+  const caption = status.textContent;
+  let pending;
+  function ready() {
+    clearTimeout(pending);
+    if (status.textContent !== caption) status.textContent = caption;
+    retry.hidden = true;
+  }
+  function buffering() {
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      if (dialog.open && !video.error && !video.paused) status.textContent = status.dataset.progress;
+    }, 1200);
+  }
+  video.addEventListener("waiting", buffering);
+  video.addEventListener("playing", ready);
+  video.addEventListener("pause", () => { if (!video.error) ready(); });
+  video.addEventListener("error", () => {
+    if (!dialog.open || !video.error) return;
+    clearTimeout(pending);
+    status.textContent = status.dataset.error;
+    retry.hidden = false;
+  });
   function display(play) {
     if (!dialog.open) {
       video.poster = video.dataset.poster;
@@ -296,6 +320,14 @@ function film() {
     }
     if (play) video.play().catch(() => { /* The native play button remains available. */ });
   }
+  retry.onclick = () => {
+    const at = video.currentTime;
+    ready();
+    video.load();
+    video.currentTime = at;
+    video.focus();
+    display(true);
+  };
   function sync() {
     if (location.hash === "#film") display(false);
     else if (dialog.open) dialog.close();
@@ -320,6 +352,7 @@ function film() {
     if (e.target === dialog) close();
   });
   dialog.addEventListener("close", () => {
+    ready();
     video.pause();
     video.removeAttribute("src");
     video.load();

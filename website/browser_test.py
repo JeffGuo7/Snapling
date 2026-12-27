@@ -54,6 +54,39 @@ def movie(page, direct):
         expect(player).to_be_hidden()
 
 
+def movie_retry(browser, base):
+    # Simulate a failed media request in this isolated tab, then let the retry
+    # use the actual file. The download option should stay usable throughout.
+    page = browser.new_page(viewport={"width": 320, "height": 700})
+    page.goto(base + "en/")
+    page.route("**/media/en.mp4", lambda route: route.abort())
+    page.locator("#film").click()
+    retry = page.locator("#film-retry")
+    status = page.locator("#film-status")
+    expect(retry).to_be_visible()
+    expect(status).to_have_text(status.get_attribute("data-error"))
+    expect(page.locator(".film-end a")).to_be_visible()
+    page.unroute("**/media/en.mp4")
+    retry.click()
+    expect(retry).to_be_hidden()
+    expect(page.locator("video")).to_have_js_property("paused", False, timeout=15000)
+    expect(page.locator("video")).to_have_js_property("seeking", False, timeout=15000)
+    assert page.locator("video").evaluate("""v => new Promise(resolve => {
+        const playing = () => {
+            if (v.currentTime > 0 && !v.paused) resolve(true);
+        };
+        playing();
+        v.ontimeupdate = playing;
+        v.onerror = () => resolve(false);
+        setTimeout(() => resolve(false), 20000);
+    })""")
+    expect(status).not_to_have_text(status.get_attribute("data-error"))
+    expect(retry).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(page.locator("#player")).to_be_hidden()
+    page.close()
+
+
 def gestures(page):
     phrase = page.locator("#phrase")
     answer = page.locator("#answer")
@@ -193,6 +226,7 @@ def main():
         browser = pw.chromium.launch(channel=args.channel, headless=True)
         for code, tag in LANGS.items():
             check(browser, base, code, tag)
+        movie_retry(browser, base)
         plain = browser.new_page(java_script_enabled=False)
         plain.goto(base + "en/")
         expect(plain.locator(".primary").first).to_be_visible()

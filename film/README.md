@@ -13,7 +13,7 @@
 
 ## 本地制作
 
-需要 Node.js 24、npm 和支持 `libwebp_anim` 的 FFmpeg。发布文件在 Windows 上使用 Segoe UI、Microsoft YaHei、Yu Gothic UI、Malgun Gothic 和 Georgia 渲染。其他系统渲染前请检查中文、日文和韩文字形。首次运行 Remotion 可能需要下载渲染浏览器。
+需要 Node.js 24、npm 和支持 `libx264`、`libwebp_anim` 的 FFmpeg。发布文件在 Windows 上使用 Segoe UI、Microsoft YaHei、Yu Gothic UI、Malgun Gothic 和 Georgia 渲染。其他系统渲染前请检查中文、日文和韩文字形。首次运行 Remotion 可能需要下载渲染浏览器。
 
 在本目录运行以下命令。
 
@@ -25,7 +25,7 @@ npm run studio
 
 退出预览后，运行 `npm run export -- zh` 单独制作中文，或 `npm run export` 制作四种语言。代码从 [src/Film.tsx](src/Film.tsx) 编排镜头，文案在 [src/copy.ts](src/copy.ts)。节目长度为 660 帧，每秒 30 帧。`out/` 和 `public/` 只用于本地制作。`npm run export -- --reuse zh` 可用已有的中文母版重新编码。
 
-- 官网使用 `../website/media/<lang>.mp4`，1920 × 1080，H.264 和 AAC，支持边下载边播放。
+- 官网使用 `../website/media/<lang>.mp4`，1920 × 1080，H.264 和 AAC，支持边下载边播放。网页文件使用母版原声，在 0、6 和 13 秒各有关键帧。改动章节时，同步更新 `export.mjs` 和官网的构建、测试脚本。
 - README 使用 `../previews/film-<lang>.webp`，864 × 486。启用减弱动效时，支持媒体条件的阅读器可显示 `poster-<lang>.webp`。
 - 新增或替换素材时，更新对应的来源记录，检查四种语言的字形、光标、声音和章节时间。按[官网说明](../website/README.md)复测。不要提交私人桌面、真实地址、密钥、会话数据或音频制作状态文件。
 
@@ -35,4 +35,4 @@ npm run studio
 
 ## English
 
-The 22-second edited demo shows the 0.9.0 source build with staged examples and native captures. Run `npm ci`, `npm run check` and `npm run studio` here with Node 24. Use `npm run export -- en` for English or omit the language flag for all four editions. FFmpeg needs animated WebP support. Review font coverage, audio, timing and all four READMEs before publishing. The movie project is separate from the desktop app and the static website.
+The 22-second edited demo shows the 0.9.0 source build with staged examples and native captures. Run `npm ci`, `npm run check` and `npm run studio` here with Node 24. Use `npm run export -- en` for English or omit the language flag for all four editions. FFmpeg needs libx264 and animated WebP support. Keep the forced keyframes in sync with the website chapter buttons. Review font coverage, audio, timing and all four READMEs before publishing. The movie project is separate from the desktop app and the static website.

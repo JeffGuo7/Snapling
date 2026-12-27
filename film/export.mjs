@@ -34,7 +34,10 @@ for (const locale of selected.length ? selected : languages) {
   const transcode = (...params) => run("ffmpeg", [
     "-v", "error", "-nostdin", "-y", "-i", master, "-map_metadata", "-1", ...params,
   ]);
-  transcode("-c", "copy", "-movflags", "+faststart", `../website/media/${locale}.mp4`);
+  // Start each clickable chapter at a sync frame, including the 6 s transition.
+  transcode("-c:v", "libx264", "-preset", "slow", "-threads", "6", "-crf", "23",
+    "-pix_fmt", "yuv420p", "-force_key_frames", "0,6,13", "-c:a", "copy",
+    "-movflags", "+faststart", `../website/media/${locale}.mp4`);
   transcode("-an", "-ss", "3.5", "-vf", "scale=1280:720:flags=lanczos",
     "-frames:v", "1", "-c:v", "libwebp", "-quality", "90", `../previews/poster-${locale}.webp`);
   transcode("-an", "-vf", "fps=15,scale=864:486:flags=lanczos", "-c:v", "libwebp_anim",

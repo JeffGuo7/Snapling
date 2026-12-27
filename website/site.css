@@ -456,6 +456,8 @@ html:has(dialog[open]) { overflow: hidden }
 .chapters button[aria-current] { color: var(--pine); text-decoration: underline; text-underline-offset: .32em; text-decoration-thickness: 2px }
 .chapters b { color: var(--pine); font-size: .93em; margin-right: .2rem }
 .film-end { font-size: .86rem; color: var(--muted) }
+.film-state { display: flex; align-items: center; flex-wrap: wrap; column-gap: .8rem }
+#film-retry { color: var(--pine); font-weight: 700; text-decoration: underline; text-underline-offset: .22em; min-height: 36px }
 .film-end a { color: var(--pine); font-weight: 700; flex-shrink: 0; min-height: 35px }
 @media (hover: hover) {
   nav a:hover, nav summary:hover, .watch:hover, .footlinks a:hover, summary:hover, #again:hover, .chapters button:hover { color: var(--pine) }

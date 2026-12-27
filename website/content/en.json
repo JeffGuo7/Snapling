@@ -81,6 +81,9 @@
   "top": "Back to top",
   "filmTitle": "Snapling in action",
   "filmInfo": "0.9.0 source build · Edited demonstration",
+  "filmBuffer": "Buffering video…",
+  "filmError": "Video could not load.",
+  "filmRetry": "Retry",
   "saveFilm": "Download video",
   "chapters": ["Middle-click a selection", "Capture a ticket and press T", "Launch the LAN transfer plugin"],
   "filmAlt": "Select Chinese text and middle-click to read it in English. Capture a ticket with Ctrl + Alt + S and press T to see the labels in English. Press Alt + Q, open Plugins and launch LAN transfer from Added."
