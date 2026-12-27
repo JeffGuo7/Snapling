@@ -7,10 +7,7 @@
   <a href="https://github.com/JeffGuo7/Snapling/releases/latest"><img src="https://img.shields.io/github/v/release/JeffGuo7/Snapling?label=Windows%20x64&amp;color=087c71" alt="最新版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-42546A" alt="MIT License"></a>
 </p>
-<p align="center">
-  <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">下载 Windows x64 安装程序</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases">发布记录</a> · <a href="https://plugins.snapling.net/?lang=zh-CN">插件库</a>
-</p>
+<p align="center"><strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">下载 Windows x64 版</a></strong> · <a href="https://snapling.net/zh/">轻划官网</a> · <a href="https://plugins.snapling.net/?lang=zh-CN">插件库</a> · <a href="https://github.com/JeffGuo7/Snapling/releases">发布记录</a> · <a href="https://snapling.net/zh/#contact">联系作者</a></p>
 
 <p align="center">
   <a href="https://snapling.net/zh/#film">
@@ -20,7 +17,7 @@
     </picture>
   </a>
 </p>
-<p align="center"><a href="https://snapling.net/zh/">官网</a> · <strong><a href="https://snapling.net/zh/#film">▶ 观看 22 秒使用短片</a></strong> · <a href="https://snapling.net/media/zh.mp4">下载 1080p MP4</a></p>
+<p align="center"><strong><a href="https://snapling.net/zh/#film">▶ 观看 22 秒使用短片</a></strong> · <a href="https://snapling.net/media/zh.mp4">下载 1080p MP4</a></p>
 
 轻划是一个用 Rust 编写的桌面工具。首页只放翻译和截图，常用插件可以自己固定。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
 
@@ -84,10 +81,17 @@
 - **安装和卸载**　默认安装在 `%LOCALAPPDATA%\Programs\Snapling`。升级前请保存文件并结束共享。0.9.0 不再加载旧版离线翻译模型。卸载会保留 `plugins.json` 与 `note.txt`，速记是明文。
 - **校验下载**　安装包暂未数字签名。用 `Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256` 与[发布页](https://github.com/JeffGuo7/Snapling/releases/latest)的校验值对照。
 
-## 开发与反馈
+## 开发与许可
 
-[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.9.1 变更](CHANGELOG.md) · [反馈问题](https://github.com/JeffGuo7/Snapling/issues/new/choose)
+[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.9.1 变更](CHANGELOG.md)
 
-Windows x64 是主要桌面版本。macOS、Linux 提供实验性窗口和命令行入口。请在反馈中注明平台、版本、缩放和复现步骤，移除密钥及私人信息。
+Windows x64 是主要桌面版本。macOS、Linux 提供实验性窗口和命令行入口。
 
 轻划自有代码采用 [MIT 许可证](LICENSE)。第三方软件、图标及商标各有归属，见[来源与许可](portable/来源与许可.txt)、[Pi](kernel/licenses/pi.txt) 和 [Node.js](kernel/licenses/node.txt)。
+
+## 联系与反馈
+
+- **<a href="mailto:guojeff7@gmail.com">guojeff7@gmail.com</a>**　有使用疑问、合作想法或需要私下沟通的内容，欢迎写信给我。
+- **[反馈轻划问题](https://github.com/JeffGuo7/Snapling/issues/new/choose)**　请附上轻划版本、操作系统、显示缩放比例和复现步骤。
+
+GitHub 上的反馈会公开。请先移除 API 密钥、个人信息和截图中的敏感内容。

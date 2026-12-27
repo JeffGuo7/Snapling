@@ -7,10 +7,7 @@
   <a href="https://github.com/JeffGuo7/Snapling/releases/latest"><img src="https://img.shields.io/github/v/release/JeffGuo7/Snapling?label=Windows%20x64&amp;color=087c71" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-42546A" alt="MIT License"></a>
 </p>
-<p align="center">
-  <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">Download for Windows x64</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases">Releases</a> · <a href="https://plugins.snapling.net/?lang=en-US">Plugins</a>
-</p>
+<p align="center"><strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">Download for Windows x64</a></strong> · <a href="https://snapling.net/en/">Website</a> · <a href="https://plugins.snapling.net/?lang=en-US">Plugins</a> · <a href="https://github.com/JeffGuo7/Snapling/releases">Releases</a> · <a href="https://snapling.net/en/#contact">Contact</a></p>
 
 <p align="center">
   <a href="https://snapling.net/en/#film">
@@ -20,7 +17,7 @@
     </picture>
   </a>
 </p>
-<p align="center"><a href="https://snapling.net/en/">Website</a> · <strong><a href="https://snapling.net/en/#film">▶ Watch the 22-second demo</a></strong> · <a href="https://snapling.net/media/en.mp4">Download 1080p MP4</a></p>
+<p align="center"><strong><a href="https://snapling.net/en/#film">▶ Watch the 22-second demo</a></strong> · <a href="https://snapling.net/media/en.mp4">Download 1080p MP4</a></p>
 
 Snapling is a small Rust desktop app. Start with translation and screen capture, then pin your favorite tools. Capture, local OCR and local text tools work without a key. For translation, connect your own provider through the bundled Pi client. Windows users do not need to install Pi, Node.js or Python separately.
 
@@ -82,10 +79,17 @@ Calculator, unit converter, quick note, text extraction and color picker are bui
 - Installation is per user in `%LOCALAPPDATA%\Programs\Snapling`. Save incoming files before updating. Version 0.9.0 no longer loads legacy offline translation models. Uninstall keeps `plugins.json` and the plain-text `note.txt`.
 - The installer is unsigned. Compare `Get-FileHash .\Snapling-Setup-x64.exe -Algorithm SHA256` with the checksum on the [release page](https://github.com/JeffGuo7/Snapling/releases/latest).
 
-## Development
+## Development and licensing
 
-[Build and test](CONTRIBUTING.md#english) · [Platform support](docs/跨平台架构.md) · [Language design](docs/国际化.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/JeffGuo7/Snapling/issues/new/choose)
+[Build and test](CONTRIBUTING.md#english) · [Platform support](docs/跨平台架构.md) · [Language design](docs/国际化.md) · [Changelog](CHANGELOG.md)
 
-Windows x64 is the main desktop platform. macOS and Linux have experimental dialogs and CLI entry points. Include the OS, version, scale and reproduction steps when reporting issues. Remove keys and personal information first.
+Windows x64 is the main desktop platform. macOS and Linux have experimental dialogs and CLI entry points.
 
 Snapling code is licensed under [MIT](LICENSE). Third-party packages and icons retain their own terms. See [credits](portable/来源与许可.txt), [Pi](kernel/licenses/pi.txt) and [Node.js](kernel/licenses/node.txt).
+
+## Contact and feedback
+
+- **<a href="mailto:guojeff7@gmail.com">guojeff7@gmail.com</a>**  For questions, collaboration or private feedback, email me directly.
+- **[Report an app issue](https://github.com/JeffGuo7/Snapling/issues/new/choose)**  Include your Snapling version, operating system, display scale and steps to reproduce the issue.
+
+GitHub issues are public. Remove API keys and personal details from text and screenshots before posting.

@@ -1,11 +1,13 @@
 <p align="center"><img src="assets/swift.png" width="80" alt="Snapling"></p>
 <h1 align="center">Snapling · 轻划</h1>
-
 <p align="center"><a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <strong>한국어</strong></p>
-
-텍스트를 선택하고 마우스 가운데 버튼을 누르면 바로 번역됩니다. 화면 영역을 선택한 뒤 T를 누르면 원문 자리에 번역문이 표시됩니다.
-
-[Windows x64 다운로드](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [플러그인 목록](https://plugins.snapling.net/?lang=ko-KR) · [릴리스](https://github.com/JeffGuo7/Snapling/releases)
+<p align="center">텍스트를 선택하고 마우스 가운데 버튼을 누르면 바로 번역됩니다. 화면 영역을 선택한 뒤 T를 누르면 원문 자리에 번역문이 표시됩니다.</p>
+<p align="center">
+  <a href="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml"><img src="https://github.com/JeffGuo7/Snapling/actions/workflows/platform-check.yml/badge.svg?branch=main" alt="빌드 및 테스트"></a>
+  <a href="https://github.com/JeffGuo7/Snapling/releases/latest"><img src="https://img.shields.io/github/v/release/JeffGuo7/Snapling?label=Windows%20x64&amp;color=087c71" alt="최신 릴리스"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-42546A" alt="MIT License"></a>
+</p>
+<p align="center"><strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">Windows x64 다운로드</a></strong> · <a href="https://snapling.net/ko/">공식 사이트</a> · <a href="https://plugins.snapling.net/?lang=ko-KR">플러그인 목록</a> · <a href="https://github.com/JeffGuo7/Snapling/releases">릴리스</a> · <a href="https://snapling.net/ko/#contact">개발자 문의</a></p>
 
 <p align="center">
   <a href="https://snapling.net/ko/#film">
@@ -15,7 +17,7 @@
     </picture>
   </a>
 </p>
-<p align="center"><a href="https://snapling.net/ko/">공식 사이트</a> · <strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
+<p align="center"><strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
 
 > **[Snapling 0.9.1 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.1)** · Windows x64 · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.1/Snapling-Setup-x64.exe.sha256)
 >
@@ -28,6 +30,8 @@
 3. **모델**에서 서비스와 모델을 선택하고 API 키를 저장하세요. 번역은 내장 Pi를 사용합니다. 캡처, 기기 내 문자 추출, 로컬 텍스트 도구는 API 키 없이 사용할 수 있습니다.
 
 <p align="center"><img src="previews/home-ko.png" width="516" alt="한국어 도구 검색창"></p>
+
+## 주요 단축키
 
 | 작업 | 사용 방법 |
 | --- | --- |
@@ -52,4 +56,13 @@
 - API 키는 Windows 자격 증명 관리자에 저장합니다. 일부 브라우저에서 텍스트를 읽을 때 Ctrl + C를 사용하므로 클립보드 기록에 남을 수 있습니다.
 - Windows x64가 기본 지원 환경입니다. macOS 및 Linux는 [실험 단계](docs/跨平台架构.md)입니다. 설치 파일에는 디지털 서명이 없습니다.
 
-[제작 스킬](skills/snapling-plugin/) · [문제 신고](https://github.com/JeffGuo7/Snapling/issues/new/choose) · [MIT 라이선스](LICENSE) · [제삼자 라이선스](portable/来源与许可.txt)
+## 개발 및 라이선스
+
+[빌드 및 테스트](CONTRIBUTING.md#english) · [제작 스킬](skills/snapling-plugin/) · [변경 내역](CHANGELOG.md) · [MIT 라이선스](LICENSE) · [제삼자 라이선스](portable/来源与许可.txt)
+
+## 문의 및 피드백
+
+- **<a href="mailto:guojeff7@gmail.com">guojeff7@gmail.com</a>**  사용 문의나 협업 제안, 비공개로 나누고 싶은 의견은 이메일로 보내 주세요.
+- **[앱 문제 신고](https://github.com/JeffGuo7/Snapling/issues/new/choose)**  Snapling 버전과 운영 체제, 화면 배율, 재현 방법을 알려 주세요.
+
+GitHub에 등록한 내용은 공개됩니다. 본문과 스크린샷에서 API 키와 개인 정보를 지워 주세요.
