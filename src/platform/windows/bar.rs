@@ -37,6 +37,19 @@ fn search_entries(
         return;
     }
     let command = match q.to_ascii_lowercase().as_str() {
+        "关于"
+        | "关于轻划"
+        | "轻划官网"
+        | "联系作者"
+        | "about"
+        | "contact"
+        | "about snapling"
+        | "snapling"
+        | "snapling について"
+        | "snaplingについて"
+        | "お問い合わせ"
+        | "snapling 정보"
+        | "개발자 문의" => Some(Action::About),
         "插件"
         | "插件管理"
         | "插件中心"
@@ -624,6 +637,11 @@ impl Bar {
             } else if self.managing {
                 s.icon(106, z(16), z(15), z(30));
             } else {
+                let logo = rect(z(10), z(9), z(42), z(42));
+                self.controls.add(logo, Action::About);
+                if self.controls.hover == Action::About {
+                    s.rounded(logo, z(10), MINT);
+                }
                 s.icon(1, z(16), z(15), z(30));
             }
             languages::globe(&s, &mut self.controls, w - z(76), z(15), dpi);
@@ -692,6 +710,11 @@ impl Bar {
                         };
                         (p.display_name(), info, p.icon)
                     }
+                    Action::About => (
+                        t("关于轻划"),
+                        t("官网、插件库、源代码与联系方式"),
+                        tools::Icon::Plugin(1),
+                    ),
                     Action::Languages => (
                         t("语言与阅读"),
                         t("界面语言、翻译目标、识别语言和字号"),
@@ -1113,7 +1136,13 @@ impl App {
             if let Some(worker) = self.translator.get() {
                 worker.reset_selection();
             }
-            provider::settings(self.host);
+            if action == Action::About {
+                if about::show(self.host) {
+                    return; // Leave the browser or mail client in the foreground.
+                }
+            } else {
+                provider::settings(self.host);
+            }
         }
         if !input::exit_pending()
             && let Some(saved) = state
@@ -1163,6 +1192,7 @@ impl App {
                 | Action::TranslateText
                 | Action::Settings
                 | Action::Wake
+                | Action::About
         ) {
             // A mouse hit can differ from the keyboard highlight. Restore the
             // invoked row, including a literal result below an exact match.
@@ -1208,7 +1238,7 @@ impl App {
                 SendMessageW(self.bar.edit, EM_SETSEL, 0, -1);
             }
             Action::Dismiss => self.dismiss_bar(),
-            Action::Settings | Action::Wake => self.open_settings(action),
+            Action::Settings | Action::Wake | Action::About => self.open_settings(action),
             Action::Startup => match startup::toggle() {
                 Ok(on) => {
                     self.bar.startup = on;
@@ -1531,6 +1561,34 @@ fn back_restores_literal_even_after_editing_and_reopening_settings() {
     );
     assert!(b.update_query("截图".into()));
     assert_eq!((b.search.current(), b.search.first), (Action::Tool(1), 0));
+}
+
+#[test]
+fn about_is_discoverable_without_adding_a_home_row() {
+    let mut bar = Bar {
+        page: 6,
+        width: 516,
+        dpi: 96,
+        ..Default::default()
+    };
+    bar.prepare_mode(false, "", tools::Position::default());
+    bar.draw(tools::TOOLS).unwrap();
+    assert_eq!(bar.controls.hit(POINT { x: 30, y: 30 }), Action::About);
+    assert!(!bar.search.results.contains(&Action::About));
+    for alias in [
+        "关于轻划",
+        "About Snapling",
+        "Snapling について",
+        "Snapling 정보",
+        "关于",
+        "about",
+    ] {
+        bar.update_query(alias.into());
+        assert_eq!(bar.search.current(), Action::About);
+        assert_eq!(bar.search.results.last(), Some(&Action::TranslateText));
+    }
+    bar.update_query("a question about Snapling".into());
+    assert_eq!(bar.search.current(), Action::TranslateText);
 }
 
 #[test]

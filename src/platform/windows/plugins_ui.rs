@@ -387,25 +387,8 @@ impl App {
     }
 
     pub(super) unsafe fn open_library(&mut self) {
-        let site = wide(&format!(
-            "https://plugins.snapling.net/?lang={}",
-            locale::ui().tag()
-        ));
         self.hide();
-        if ShellExecuteW(
-            null_mut(),
-            wide("open").as_ptr(),
-            site.as_ptr(),
-            null(),
-            null(),
-            SW_SHOWNORMAL,
-        ) as isize
-            <= 32
-        {
-            notice(t(
-                "无法打开浏览器。请访问 github.com/JeffGuo7/Snapling-Plugins",
-            ));
-        }
+        about::open(self.host, snapling::about::Link::Plugins);
     }
     pub(super) unsafe fn inspect_plugin(&mut self, index: usize, save: bool) {
         let Some(p) = self.bar.catalog.entries.get(index).cloned() else {

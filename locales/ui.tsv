@@ -533,3 +533,13 @@ Apple Vision 无法识别选区，请检查系统版本或安装本地 Tesseract
 识别截图需要对应的语言组件。划词和输入翻译不受影响。	Screenshots need OCR data for the original language. You can still translate selected or typed text.	画像の文字認識には原文の言語データが必要です。選択した文字や入力した文章はそのまま翻訳できます。	캡처한 글자를 인식하려면 원문 언어의 인식 데이터가 필요합니다. 선택하거나 입력한 텍스트는 그대로 번역할 수 있습니다.
 要打开 Windows 语言设置吗？	Open Windows language settings?	Windows の言語設定を開きますか？	Windows 언어 설정을 여시겠습니까?
 请在 Windows 设置中打开“时间和语言”。	Open Time & language in Windows Settings.	Windows の設定から「時刻と言語」を開いてください。	Windows 설정에서 ‘시간 및 언어’를 여세요.
+# About
+轻划插件库	Plugin library	プラグイン一覧	플러그인 목록
+关于轻划	About Snapling	Snapling について	Snapling 정보
+官方网站	Website	公式サイト	공식 사이트
+联系作者	Contact	お問い合わせ	개발자 문의
+复制邮箱	Copy email	アドレスをコピー	주소 복사
+官网、插件库、源代码与联系方式	Website, plugins, source code and contact	公式サイト、プラグイン、ソースコード、連絡先	공식 사이트, 플러그인, 소스 코드 및 연락처
+无法打开链接。请访问 {}	Could not open the link. Visit {}	リンクを開けません。{} にアクセスしてください。	링크를 열 수 없습니다. {}에 접속하세요.
+无法打开邮件应用，请复制邮箱地址。	Could not open a mail app. Copy the email address instead.	メールアプリを開けません。アドレスをコピーしてください。	메일 앱을 열 수 없습니다. 이메일 주소를 복사해 주세요.
+无法打开关于窗口。	Could not open About Snapling.	情報ウィンドウを開けません。	Snapling 정보 창을 열 수 없습니다.

@@ -163,6 +163,7 @@ pub enum Action {
     Install,
     Library,
     Languages,
+    About,
     Zoom(i8),
     Original,
     Filter(Filter),
@@ -213,6 +214,7 @@ impl Action {
             | Action::Plugin(_)
             | Action::Manage
             | Action::Library
+            | Action::About
             | Action::Languages
             | Action::Install => Some(Target::Preference(self)),
             _ => None,

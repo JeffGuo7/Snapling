@@ -1,4 +1,5 @@
 #![allow(unsafe_op_in_unsafe_fn)]
+mod about;
 mod bar;
 mod compat;
 #[cfg(test)]
@@ -17,6 +18,7 @@ mod provider;
 mod reading;
 mod region;
 mod selection;
+mod sheet;
 mod smooth;
 mod startup;
 mod wake;
@@ -227,6 +229,7 @@ unsafe fn menu(h: HWND, bindings: &wake::Bindings) -> i32 {
     AppendMenuW(m, MF_STRING, 4, wide(&bindings.label(2)).as_ptr());
     AppendMenuW(m, MF_SEPARATOR, 0, null());
     AppendMenuW(m, MF_STRING, 5, wide(t("使用说明")).as_ptr());
+    AppendMenuW(m, MF_STRING, 14, wide(t("关于轻划")).as_ptr());
     AppendMenuW(m, MF_STRING, 6, wide(t("退出轻划")).as_ptr());
     let p = cursor();
     SetForegroundWindow(h);
@@ -1099,6 +1102,9 @@ unsafe fn run() {
                     8 => app.open_bar(),
                     10 => app.settings(),
                     12 => app.wake_settings(),
+                    14 => {
+                        about::show(host);
+                    }
                     13 => {
                         app.open_bar();
                         app.manage_plugins();

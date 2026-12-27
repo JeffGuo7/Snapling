@@ -191,6 +191,24 @@ process.stdin.on('data', chunk => {
         home()
         shutil.copyfile(folder / 'reading.png', OUT / f'{language}-reading.png')
         shot(bar, 'home')
+        title = ['关于轻划', 'About Snapling', 'Snapling について', 'Snapling 정보'][LOCALES.index(language)]
+        enter(title)
+        about = wait(lambda: locate('Snapling.Light.1', title))
+        initial = shot(about, 'about')
+        post(about, 0x100, 9)  # Tab selects the website without launching it.
+        assert shot(about, 'about-focus').tobytes() != initial.tobytes()
+        post(about, 0x100, 27)
+        wait(lambda: not g.IsWindow(about) and g.IsWindowVisible(bar))
+        restored = ct.create_unicode_buffer(128)
+        assert u.SendMessageW(edit, 13, len(restored), restored) and restored.value == title
+        home()
+        # The logo stays within the first 45 logical pixels on every display.
+        offset = round(30 * u.GetDpiForWindow(bar) / 96)
+        post(bar, 0x201, 1, offset | (offset << 16))
+        about = wait(lambda: locate('Snapling.Light.1', title))
+        post(about, 0x100, 38)  # From no focus, Up selects Close.
+        post(about, 0x100, 13)
+        wait(lambda: not g.IsWindow(about) and g.IsWindowVisible(bar))
         enter('plugins')
         first = shot(bar, 'plugins')
         post(edit, 0x100, 0x22)

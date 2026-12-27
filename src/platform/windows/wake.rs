@@ -456,84 +456,23 @@ impl Page {
 impl App {
     pub unsafe fn wake_settings(&mut self) {
         self.hide();
-        let mut work = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as _,
-            ..Default::default()
-        };
-        let mon = MonitorFromPoint(cursor(), MONITOR_DEFAULTTONEAREST);
-        if GetMonitorInfoW(mon, &mut work) == 0 {
-            return;
-        }
-        let r = work.rcWork;
-        let (mut x, mut y) = (96, 96);
-        GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut x, &mut y);
-        let dpi = (x as i32)
-            .min((r.right - r.left) * 96 / WIDTH)
-            .min((r.bottom - r.top) * 96 / HEIGHT)
-            .max(1);
-        let h = CreateWindowExW(
-            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-            wide("Snapling.Light.1").as_ptr(),
-            wide(t("轻划 · 唤醒与快捷键")).as_ptr(),
-            WS_POPUP,
-            0,
-            0,
-            1,
-            1,
-            self.host,
-            null_mut(),
-            GetModuleHandleW(null()),
-            null(),
-        );
-        if h.is_null() {
+        let Some(sheet) = sheet::Sheet::new(self.host, t("轻划 · 唤醒与快捷键"), WIDTH, HEIGHT)
+        else {
             notice(t("无法打开唤醒设置。"));
             return;
-        }
-        let corner = 2i32;
-        DwmSetWindowAttribute(
-            h,
-            DWMWA_WINDOW_CORNER_PREFERENCE as _,
-            (&corner as *const i32).cast(),
-            4,
-        );
+        };
+        let (h, dpi) = (sheet.hwnd, sheet.dpi);
         let mut ui = Page::default();
+        let b = &mut self.bindings;
         let redraw = |ui: &Page, b: &Bindings| {
             if let Some(s) = ui.paint(b, dpi) {
-                let (w, height) = (s.w, s.h);
-                FRAME.set(Some(s));
-                if IsWindowVisible(h) == 0 {
-                    place(
-                        h,
-                        POINT {
-                            x: (r.left + r.right - w) / 2,
-                            y: (r.top + r.bottom - height) / 2,
-                        },
-                        w,
-                        height,
-                        0,
-                    );
-                    SetForegroundWindow(h);
-                    SetFocus(h);
-                }
-                InvalidateRect(h, null(), 0);
-                UpdateWindow(h);
+                sheet.present(s);
             }
         };
-        let _modal = input::Modal::begin();
-        let b = &mut self.bindings;
         redraw(&ui, b);
-        let mut msg = MSG::default();
-        while IsWindowVisible(h) != 0 && GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+        while let Some(msg) = sheet.next() {
             let key = msg.wParam as u16;
             match msg.message {
-                QUIT | TRAY | RESTORE | bar::OPEN if msg.hwnd == self.host => {
-                    input::modal_message(self.host, msg.message, msg.lParam);
-                    if input::exit_pending() {
-                        break;
-                    }
-                    continue;
-                }
-                HIDE | WM_CLOSE => break,
                 LOST if msg.hwnd == h => {
                     ui.recording = false;
                     ui.error = None;
@@ -542,7 +481,7 @@ impl App {
                     let code = msg.lParam as u32;
                     ui.bind(b, Key::parse(code & 0xffff, code >> 16));
                 }
-                WM_HOTKEY | SHOW_PANEL | TRANSLATE => continue,
+                WM_HOTKEY => continue,
                 WM_MOUSEMOVE | WM_LBUTTONDOWN if msg.hwnd == h => {
                     let p = POINT {
                         x: msg.lParam as i16 as i32,
@@ -622,8 +561,6 @@ impl App {
             }
             redraw(&ui, b);
         }
-        DestroyWindow(h);
-        FRAME.set(None);
     }
 }
 

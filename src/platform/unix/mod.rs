@@ -115,6 +115,38 @@ fn settings() -> Result<()> {
     native::show(t("模型设置已保存。"))
 }
 
+fn about() -> Result<()> {
+    use snapling::about::{Link, VERSION};
+    let lang = snapling::locale::ui();
+    let labels = Link::ALL.map(|link| format!("{}   ·   {}", link.label(lang), link.address()));
+    let title = format!("{}   {VERSION}", t("关于轻划"));
+    let Some(index) = native::choose(&title, &labels.each_ref().map(String::as_str))? else {
+        return Ok(());
+    };
+    let link = Link::ALL[index];
+    let url = link.url(lang);
+    #[cfg(target_os = "macos")]
+    let opener = "/usr/bin/open";
+    #[cfg(target_os = "linux")]
+    let opener = "xdg-open";
+    if !Command::new(opener)
+        .arg(&url)
+        .status()
+        .is_ok_and(|s| s.success())
+    {
+        return native::show(&format!(
+            "{}\n{}",
+            link.label(lang),
+            if link == Link::Email {
+                link.address()
+            } else {
+                &url
+            }
+        ));
+    }
+    Ok(())
+}
+
 fn menu() -> Result<()> {
     let mut names = tools::TOOLS
         .iter()
@@ -123,7 +155,7 @@ fn menu() -> Result<()> {
             _ => t(tool.name),
         })
         .collect::<Vec<_>>();
-    names.extend([t("模型设置"), t("插件"), t("语言与阅读")]);
+    names.extend([t("模型设置"), t("插件"), t("语言与阅读"), t("关于轻划")]);
     let Some(index) = native::choose(t("轻划"), &names)? else {
         return Ok(());
     };
@@ -132,6 +164,7 @@ fn menu() -> Result<()> {
         Some(tools::Command::Capture) => prompt(true),
         None if index == tools::TOOLS.len() + 1 => plugins::menu(),
         None if index == tools::TOOLS.len() + 2 => languages::menu(),
+        None if index == tools::TOOLS.len() + 3 => about(),
         None => settings(),
     }
 }
@@ -195,6 +228,7 @@ fn run(args: &[String]) -> Result<()> {
         "--capture" => return prompt(true),
         "--prompt" => return prompt(false),
         "" => return menu(),
+        "--about" => return about(),
         "--settings" => return settings(),
         "--languages" => return languages::menu(),
         "--plugins" => return plugins::menu(),
@@ -221,7 +255,7 @@ fn run(args: &[String]) -> Result<()> {
             }
         }
         "--help" => println!(
-            "snapling [--prompt | --capture | --settings | --languages | --configure PROVIDER MODEL]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
+            "snapling [--prompt | --capture | --settings | --languages | --about | --configure PROVIDER MODEL]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
             plugins::HELP
         ),
         _ => return Err("未知命令，请运行 snapling --help".into()),
@@ -237,7 +271,7 @@ pub fn main() {
         if args.is_empty()
             || matches!(
                 args[0].as_str(),
-                "--prompt" | "--capture" | "--settings" | "--languages" | "--plugins"
+                "--prompt" | "--capture" | "--settings" | "--languages" | "--plugins" | "--about"
             )
         {
             let _ = native::show(error);
