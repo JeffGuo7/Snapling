@@ -2,7 +2,7 @@
 
 [简体中文](https://snapling.net/zh/#film) · [English](https://snapling.net/en/#film) · [日本語](https://snapling.net/ja/#film) · [한국어](https://snapling.net/ko/#film)
 
-这支 22 秒短片演示 0.9.0 源码版。示例采用预先准备的文字、票面和窗口截图，动作和节奏经过编排。实际翻译速度与服务商和网络有关。公开安装包的版本见[发布记录](https://github.com/JeffGuo7/Snapling/releases)。
+这支 22 秒短片演示轻划 0.9.0。示例采用预先准备的文字、票面和窗口截图，动作和节奏经过编排。实际翻译速度与服务商和网络有关。公开安装包的版本见[发布记录](https://github.com/JeffGuo7/Snapling/releases)。
 
 | 时间 | 操作 | 素材 |
 | --- | --- | --- |
@@ -35,4 +35,4 @@ npm run studio
 
 ## English
 
-The 22-second edited demo shows the 0.9.0 source build with staged examples and native captures. Run `npm ci`, `npm run check` and `npm run studio` here with Node 24. Use `npm run export -- en` for English or omit the language flag for all four editions. FFmpeg needs libx264 and animated WebP support. Keep the forced keyframes in sync with the website chapter buttons. Review font coverage, audio, timing and all four READMEs before publishing. The movie project is separate from the desktop app and the static website.
+The 22-second edited demo shows Snapling 0.9.0 with staged examples and native captures. Run `npm ci`, `npm run check` and `npm run studio` here with Node 24. Use `npm run export -- en` for English or omit the language flag for all four editions. FFmpeg needs libx264 and animated WebP support. Keep the forced keyframes in sync with the website chapter buttons. Review font coverage, audio, timing and all four READMEs before publishing. The movie project is separate from the desktop app and the static website.

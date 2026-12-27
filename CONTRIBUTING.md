@@ -45,7 +45,7 @@ Copy-Item target\pi\* target\release\kernel
 
 ### 修改与提交
 
-- 改动产品介绍时，按[官网构建与预览](website/README.md)和[短片制作](film/README.md)同步四语说明。演示请使用示例文本和窗口，标明源码版与公开安装版的区别。
+- 改动产品介绍时，按[官网构建与预览](website/README.md)和[短片制作](film/README.md)同步四语说明。演示请使用示例文本和窗口，注明演示版本。如有未发布功能，请明确标注。
 
 - 可组合的本地文字处理或在线模型指令优先用[插件协议和制作 Skill](docs/轻划插件.md)。内置插件见 [Catalog](src/plugins.rs)。
 - 新工具在[注册表](src/tools.rs)中声明，再接入各平台的执行入口。请先看[入口、任务取消和扩展测试](docs/utools/06-重构与工具接入.md)。新增服务商和图标请读[模型接入](docs/模型接入.md)。修改图标源文件后运行 `./assets/package-icon.ps1`。
@@ -55,7 +55,7 @@ Copy-Item target\pi\* target\release\kernel
 <details>
 <summary>Windows 安装包和截图测试</summary>
 
-在安装了 NSIS 3 Unicode 的环境中运行 `./installer/build.ps1`。可用 `-MakeNSIS` 指定 makensis.exe。主程序、Pi 和局域网传输模块随同一个安装包装入 `dist/`。
+在安装了 NSIS 3 Unicode 的环境中运行 `./installer/build.ps1`。可用 `-MakeNSIS` 指定 makensis.exe。主程序、Pi 和局域网传输模块随同一个安装包装入 `dist/`。同目录会生成 SHA-256 校验文件。发布后从对应版本标签手动运行 CI，可在临时 Windows 环境验证从 0.8.0 运行中升级、笔记保留和已安装的 Pi 模块。
 
 在有 Windows 中英文 OCR 的机器上运行 `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`。使用固定中英文本校验识别和排版，不会调用实际服务商。运行 `cargo test --release --locked render_bench -- --ignored --nocapture --test-threads=1` 测面板与模拟 4K 框选绘制。
 
@@ -108,7 +108,7 @@ target/release/snapling --capture
 
 ### Submitting changes
 
-- To update the product tour, see the [static site](website/README.md) and [demo project](film/README.md). Use sample content and distinguish the source build from the published installer in every language.
+- To update the product tour, see the [static site](website/README.md) and [demo project](film/README.md). Use sample content, note the version shown and label any unreleased features in every language.
 
 - For a local text pipeline or an online instruction, see the [plugin skill](skills/snapling-plugin/SKILL.md). System plugins are registered in [Catalog](src/plugins.rs).
 - Register new tools in [src/tools.rs](src/tools.rs) and implement each platform action. See the [extension guide (Chinese)](docs/utools/06-重构与工具接入.md) for lifecycle and testing details. Update [provider metadata](kernel/providers.json) and the [icon map](assets/brands.txt) together. Use `./assets/package-icon.ps1` to regenerate icons.
@@ -118,7 +118,7 @@ target/release/snapling --capture
 <details>
 <summary>Windows installer and screenshot checks</summary>
 
-Run `./installer/build.ps1` with NSIS 3 Unicode. Use `-MakeNSIS` for a custom makensis.exe path. The installer in `dist/` contains Snapling, Pi and the local transfer helper.
+Run `./installer/build.ps1` with NSIS 3 Unicode. Use `-MakeNSIS` for a custom makensis.exe path. The installer in `dist/` contains Snapling, Pi and the local transfer helper. A SHA-256 file is written alongside it. After publication, dispatch CI on the matching version tag to check an upgrade from a running 0.8.0 installation, note preservation and the installed Pi runtime on a fresh Windows runner.
 
 With Windows OCR installed for English and Chinese, run `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`. These checks use fixed text for rendering and never invoke an online provider.
 

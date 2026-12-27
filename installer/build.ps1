@@ -63,4 +63,7 @@ $manifest | ConvertTo-Json | Set-Content "target\installer-manifest.json" -Encod
 $kb=[math]::Ceiling($bytes/1024)
 & $MakeNSIS /V3 /INPUTCHARSET UTF8 "/DAPP_KB=$kb" installer\setup.nsi
 if ($LASTEXITCODE) {throw 'Installer build failed'}
-Get-FileHash dist\Snapling-Setup-x64.exe | Format-List
+$installer=Get-Item -LiteralPath dist\Snapling-Setup-x64.exe
+$sha256=(Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$($installer.FullName).sha256", "$sha256  $($installer.Name)`n", [Text.Encoding]::ASCII)
+Write-Output "$($installer.Name)  $($installer.Length) bytes  SHA-256 $sha256"

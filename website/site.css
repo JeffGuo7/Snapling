@@ -400,7 +400,8 @@ kbd {
 #share-status { color: var(--pine); font-size: .92rem; margin: .5rem 0 }
 #share-status:empty { display: none }
 #manual-url { display: block; width: 100%; background: #fff; border-radius: 6px; padding: .5em }
-#copy-hash { font-size: .86rem }
+.digest .share { font-size: .86rem; margin-right: 1rem; gap: .35em }
+.digest > span { display: block; margin: .4rem 0 .6rem }
 #versions { padding-top: 1.8rem; border-top: 1px solid #bacfca; margin-top: 1.75rem }
 #versions:target h3 { text-decoration: underline; text-decoration-color: #63cebb; text-underline-offset: .36em }
 #versions p { margin: .82rem 0 1.1rem; font-size: 1rem }

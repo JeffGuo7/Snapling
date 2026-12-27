@@ -1,4 +1,6 @@
 """Check all published pages and the README media without a JS dependency tree."""
+import argparse
+import hashlib
 import json
 import re
 from html.parser import HTMLParser
@@ -9,6 +11,12 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "target" / "website"
 ORIGIN = "https://snapling.net/"
+RELEASE = json.loads((SITE / "release.json").read_text(encoding="utf8"))
+VERSION = RELEASE["version"]
+ASSET = "Snapling-Setup-x64.exe"
+RELEASES = "https://github.com/JeffGuo7/Snapling/releases"
+DOWNLOAD = f"{RELEASES}/download/v{VERSION}/{ASSET}"
+NOTES = f"{RELEASES}/tag/v{VERSION}"
 
 
 class Page(HTMLParser):
@@ -57,9 +65,12 @@ def check(lang):
     page = Page(folder / "index.html")
     assert page.canonical == [f"{ORIGIN}{lang}/"]
     assert {"film", "player", "versions", "plugins", "capture", "card", "film-quality", "film-retry"} <= page.ids
-    assert len(page.installer) == 2 and len(set(page.installer)) == 1
-    assert re.fullmatch(r"https://github.com/JeffGuo7/Snapling/releases/download/v[\d.]+/Snapling-Setup-x64.exe",
-                        page.installer[0])
+    assert page.installer == [DOWNLOAD, DOWNLOAD]
+    assert {NOTES, DOWNLOAD + ".sha256"} <= page.urls
+    html = (folder / "index.html").read_text(encoding="utf8")
+    assert f'<code id="checksum">{RELEASE["sha256"]}</code>' in html
+    assert f'Windows x64 · v{VERSION} · {RELEASE["bytes"] / 2**20:.1f} MiB' in html
+    assert re.search(r'<p class="version">[^<]*' + re.escape(VERSION), html)
     for href in page.urls:
         if href.startswith("#"):
             assert href[1:] in page.ids, href
@@ -80,6 +91,7 @@ def check(lang):
         limit = len(mp4)  # The low-bandwidth stream must be smaller.
     filename = "README.md" if lang == "zh" else f"README.{lang}.md"
     readme = (ROOT / filename).read_text(encoding="utf8")
+    assert NOTES in readme and DOWNLOAD + ".sha256" in readme, filename
     assert f'{ORIGIN}{lang}/#film' in readme and f'{ORIGIN}media/{lang}.mp4' in readme
     assert f'src="previews/film-{lang}.webp"' in readme
     assert f'srcset="previews/poster-{lang}.webp"' in readme
@@ -89,6 +101,17 @@ def check(lang):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--installer", type=Path, help="Verify the exact EXE and its sibling .sha256 file")
+    exe = parser.parse_args().installer
+    assert (SITE / "release.json").read_bytes() == (ROOT / "website/release.json").read_bytes()
+    if exe is not None:
+        assert exe.name == ASSET and exe.stat().st_size == RELEASE["bytes"]
+        with exe.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        assert digest == RELEASE["sha256"]
+        assert exe.with_suffix(".exe.sha256").read_bytes() == f"{digest}  {ASSET}\n".encode()
+        print(f"Verified {ASSET} v{VERSION} and SHA-256 {digest}")
     codes = ("zh", "en", "ja", "ko")
     assert f"Sitemap: {ORIGIN}sitemap.xml" in (SITE / "robots.txt").read_text(encoding="utf8").splitlines()
     urls = ElementTree.parse(SITE / "sitemap.xml").findall("{*}url/{*}loc")

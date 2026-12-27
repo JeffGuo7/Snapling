@@ -132,7 +132,6 @@
         <p><kbd>Alt</kbd> + <kbd>Q</kbd> $toolIntro</p>
         <div class="links">
           <a href="$plugins">$openCatalog$external</a>
-          <a href="$legacyURL">$legacy$external</a>
           <a href="$github/tree/main/skills/snapling-plugin">$make$external</a>
         </div>
       </div>
@@ -158,8 +157,10 @@
           </div>
           <details class="digest">
             <summary>$hash$down</summary>
+            <span>$signature</span>
             <code id="checksum">$checksum</code>
             <button type="button" class="share js-only" id="copy-hash" data-success="$copiedHash">$copyIcon$copyHash</button>
+            <a class="share" href="$installer.sha256">$hashFile$external</a>
           </details>
           <p role="status" id="share-status" data-fallback="$manual"></p>
           <input type="text" id="manual-url" aria-label="$copyPage" readonly hidden>
@@ -167,7 +168,7 @@
             <h3>$release</h3>
             <p>$releaseDetail</p>
             <div class="links">
-              <a href="$buildURL">$build$external</a>
+              <a href="$releaseURL">$notes$external</a>
               <a href="$legacyURL">$legacy$external</a>
             </div>
           </div>

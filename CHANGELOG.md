@@ -1,8 +1,10 @@
 # 轻划更新记录 · Snapling changelog
 
-## 0.9.0 · 源码版 / Source tree
+## [0.9.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.0) · 2026-12-27
 
-此处列出相对 [0.8.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.8.0) 的变化。请按[开发指南](CONTRIBUTING.md)从源码运行，公开安装包版本以[下载页](https://github.com/JeffGuo7/Snapling/releases/latest)为准。
+[Windows x64 EXE](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe) · 24.5 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe.sha256) · [插件库](https://plugins.snapling.net/?lang=zh-CN)
+
+安装包尚未签名。更新前请保存接收的文件并退出轻划，随后运行安装程序即可升级。The installer is unsigned. Save received files, exit Snapling and run the installer to upgrade.
 
 ### 主要变化
 

@@ -24,7 +24,9 @@
 
 Snapling is a small Rust desktop app. Start with translation and screen capture, then pin your favorite tools. Capture, local OCR and local text tools work without a key. For translation, connect your own provider through the bundled Pi client. Windows users do not need to install Pi, Node.js or Python separately.
 
-> This guide covers **0.9.0 source builds**. The current **0.8.0 installer** predates the four-language interface, plugin pages and LAN transfer. Use [compatible text plugins](https://plugins.snapling.net/?lang=en-US#v=0.8) with 0.8.0, or [build the current source](CONTRIBUTING.md#english).
+> **[Snapling 0.9.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.0)** · Windows x64 · 24.5 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe.sha256)
+>
+> This unsigned installer includes four interface languages, plugin pages and support for LAN transfer. Still on 0.8? Use the [legacy plugins](https://plugins.snapling.net/?lang=en-US#v=0.8).
 
 ## Get started
 

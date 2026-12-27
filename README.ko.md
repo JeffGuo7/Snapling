@@ -17,7 +17,9 @@
 </p>
 <p align="center"><a href="https://snapling.net/ko/">공식 사이트</a> · <strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
 
-> 이 문서는 **0.9.0 소스 버전**을 기준으로 합니다. 공개 설치 파일은 **0.8.0**이며 한국어 UI, 플러그인 페이지 이동, LAN 전송을 지원하지 않습니다. [0.8.0 호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8) · [빌드 방법](CONTRIBUTING.md#english)
+> **[Snapling 0.9.0 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.0)** · Windows x64 · 24.5 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe.sha256)
+>
+> 한국어를 포함한 4개 표시 언어, 플러그인 페이지 이동과 LAN 파일 전송을 지원합니다. 설치 파일은 서명되지 않았습니다. 0.8 사용자는 [호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8)을 이용하세요.
 
 ## 시작하기
 

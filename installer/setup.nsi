@@ -6,7 +6,7 @@ Unicode true
 !define VERSION "0.9.0"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
-!define SITE "https://github.com/JeffGuo7/Snapling"
+!define SITE "https://snapling.net/"
 
 Name "$(SnaplingName)"
 OutFile "..\dist\Snapling-Setup-x64.exe"
@@ -22,7 +22,7 @@ VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=2052 "ProductName" "${PRODUCT}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=2052 "FileDescription" "轻划 · 智能翻译与截图安装程序"
+VIAddVersionKey /LANG=2052 "FileDescription" "轻划 · 翻译、截图与插件安装程序"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 
 !define MUI_ICON "..\assets\snapling.ico"

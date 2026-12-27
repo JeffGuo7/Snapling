@@ -12,8 +12,13 @@ OUTPUT = ROOT / "target" / "website"
 GITHUB = "https://github.com/JeffGuo7/Snapling"
 ORIGIN = "https://snapling.net/"
 PLUGINS = "https://plugins.snapling.net/"
-INSTALLER = f"{GITHUB}/releases/download/v0.8.0/Snapling-Setup-x64.exe"
-DIGEST = "189c11f3aba7508c0509195dbde81b794e5c1cb3ff161bb82cbc7ade57adf47f"
+RELEASE = json.loads((SITE / "release.json").read_text(encoding="utf-8"))
+VERSION = RELEASE["version"]
+if not (re.fullmatch(r"\d+\.\d+\.\d+", VERSION) and re.fullmatch(r"[a-f0-9]{64}", RELEASE["sha256"])
+        and isinstance(RELEASE["bytes"], int) and RELEASE["bytes"] > 0):
+    raise ValueError("Invalid Windows release metadata")
+SIZE = f'{RELEASE["bytes"] / 2**20:.1f} MiB'
+INSTALLER = f"{GITHUB}/releases/download/v{VERSION}/Snapling-Setup-x64.exe"
 LANGS = {"zh": ("zh-CN", "简体中文"), "en": ("en-US", "English"),
          "ja": ("ja-JP", "日本語"), "ko": ("ko-KR", "한국어")}
 
@@ -77,6 +82,8 @@ def page(lang, *, home=False):
     if words.keys() != read("en").keys():
         raise ValueError(f"Incomplete page strings for {lang}")
     data = {key: text(value) for key, value in words.items() if isinstance(value, str)}
+    for key in ("version", "release"):
+        data[key] = data[key].format(version=VERSION)
     for key in ["hero", "picture", "tools"]:
         first, last = words[key]
         data[key] = f'{text(first)}<br><em>{text(last)}</em>'
@@ -98,9 +105,9 @@ def page(lang, *, home=False):
         languages="".join(f'<a lang="{l}" href="{base}{k}/"'
                           + (' aria-current="page"' if k == lang else '') + f'>{name}</a>'
                           for k, (l, name) in LANGS.items()),
-        installer=INSTALLER, checksum=DIGEST, plugins=catalog,
+        installer=INSTALLER, checksum=RELEASE["sha256"], plugins=catalog,
+        startLead=f"Windows x64 · v{VERSION} · {SIZE}", releaseURL=f"{GITHUB}/releases/tag/v{VERSION}",
         docsURL=f"{GITHUB}/blob/main/README{'' if lang == 'zh' else '.' + lang}.md",
-        buildURL=f"{GITHUB}/blob/main/CONTRIBUTING.md" + ("" if lang == "zh" else "#english"),
         legacyURL=f"{catalog}#v=0.8", first=first, second=second,
         guideSteps=guide_steps(words["steps"]),
         initial=text(examples[0][0]), translated=text(examples[0][1]),
@@ -119,6 +126,7 @@ def build():
     entries = "".join(f"  <url><loc>{ORIGIN}{code}/</loc></url>\n" for code in LANGS)
     files = {
         "index.html": page("zh", home=True),
+        "release.json": SITE / "release.json",
         "robots.txt": f"User-agent: *\nAllow: /\nSitemap: {ORIGIN}sitemap.xml\n",
         "sitemap.xml": ('<?xml version="1.0" encoding="UTF-8"?>\n'
                         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

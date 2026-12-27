@@ -24,7 +24,9 @@
 
 轻划是一个用 Rust 编写的桌面工具。首页只放翻译和截图，常用插件可以自己固定。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
 
-> 本页介绍 **0.9.0 源码**。当前公开安装包为 **0.8.0**，其中没有四语界面、插件分页和局域网传文件。可使用[兼容版文本插件](https://plugins.snapling.net/?lang=zh-CN#v=0.8)，或按[构建说明](CONTRIBUTING.md)运行新版源码。
+> **[轻划 0.9.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.0)** · Windows x64 · 24.5 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe.sha256)
+>
+> 支持中英日韩四语界面、插件分页和局域网传文件。安装包尚未签名。仍在用 0.8 的用户可下载[旧版兼容插件](https://plugins.snapling.net/?lang=zh-CN#v=0.8)。
 
 ## 第一次用轻划
 

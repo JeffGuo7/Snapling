@@ -29,7 +29,7 @@ python -I website/browser_test.py --channel msedge --live
 ## 更新与部署
 
 - [页面模板](index.html)与 [站内交互](site.js)共用四套 [文案](content/)。车票内容与短片共享。推荐插件的名称、别名、图标和标识来自 [Snapling-Plugins](https://github.com/JeffGuo7/Snapling-Plugins)，链接以语言和插件 ID 定位。
-- 发布客户端新版本时，先核对 GitHub Release 中主安装包的文件名、大小和 SHA-256，再一起更新 [构建脚本](build.py)中的版本链接和校验值、四语文案、README 中的版本说明。网站使用固定版本链接，摘要始终与下载内容对应。
+- 发布客户端时，更新 [release.json](release.json) 中的版本、字节数和 SHA-256，再同步四语更新说明和 README。运行 `python -I website/build.py` 和 `python -I website/check.py --installer dist/Snapling-Setup-x64.exe`，同时检查本次 EXE、同目录的 .sha256 文件及网站内容。应先发布 GitHub Release，确认下载可用后再部署网站。[线上版本信息](https://snapling.net/release.json)与下载按钮共用同一份数据。
 - [Website 工作流](../.github/workflows/website.yml)会验证构建和浏览器操作。合并到 main 后，只有 `target/website/` 里的公开文件会发布到 GitHub Pages。请勿将仓库根目录用作发布目录。
 - 更新短片只需提交各语言的成片、封面、动图及相关源文件。网站构建与客户端安装均无需运行影片制作工具。
 

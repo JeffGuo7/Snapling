@@ -30,7 +30,7 @@ BEGIN
     BEGIN
         BLOCK "080404B0"
         BEGIN
-            VALUE "FileDescription", "轻划 · 翻译与截图"
+            VALUE "FileDescription", "轻划 · 翻译、截图与插件"
             VALUE "FileVersion", "0.9.0"
             VALUE "ProductName", "轻划 Snapling"
             VALUE "ProductVersion", "0.9.0"
