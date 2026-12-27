@@ -1,0 +1,86 @@
+"""Check all published pages and the README media without a JS dependency tree."""
+import json
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "target" / "website"
+ORIGIN = "https://jeffguo7.github.io/Snapling/"
+
+
+class Page(HTMLParser):
+    def __init__(self, file):
+        super().__init__()
+        self.ids = set()
+        self.urls = set()
+        self.installer = []
+        self.feed(file.read_text(encoding="utf8"))
+
+    def handle_starttag(self, tag, attrs):
+        data = dict(attrs)
+        if "id" in data:
+            assert data["id"] not in self.ids, data["id"]
+            self.ids.add(data["id"])
+        for key in ("src", "href", "data-poster"):
+            if key in data:
+                href = data[key]
+                self.urls.add(href)
+                if href.endswith(".exe"):
+                    self.installer.append(href)
+        if tag == "video":
+            assert data.get("preload") == "none" and "src" not in data
+
+
+def animation(file):
+    data = file.read_bytes()
+    assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    pos = 12
+    frames = duration = 0
+    while pos + 8 <= len(data):
+        size = int.from_bytes(data[pos + 4:pos + 8], "little")
+        if data[pos:pos + 4] == b"ANMF":
+            frames += 1
+            duration += int.from_bytes(data[pos + 20:pos + 23], "little")
+        pos += 8 + size + size % 2
+    assert pos == len(data) and frames > 100 and abs(duration - 22000) <= 100, file
+    assert len(data) <= 2_500_000, file
+
+
+def check(lang):
+    folder = SITE / lang
+    page = Page(folder / "index.html")
+    assert {"film", "player", "versions", "plugins", "capture", "card"} <= page.ids
+    assert len(page.installer) == 2 and len(set(page.installer)) == 1
+    assert re.fullmatch(r"https://github.com/JeffGuo7/Snapling/releases/download/v[\d.]+/Snapling-Setup-x64.exe",
+                        page.installer[0])
+    for href in page.urls:
+        if href.startswith("#"):
+            assert href[1:] in page.ids, href
+        url = urlsplit(urljoin(folder.as_uri() + "/", href))
+        if url.scheme == "file":
+            target = (folder / urlsplit(href).path).resolve()
+            assert target.is_relative_to(SITE) and target.exists(), (lang, href)
+        else:
+            assert url.scheme == "https" and url.netloc in {"github.com", "jeffguo7.github.io"}, href
+    for other in ("zh", "en", "ja", "ko"):
+        assert f"../{other}/" in page.urls
+    assert f"../media/{lang}.mp4" in page.urls
+    mp4 = (SITE / "media" / f"{lang}.mp4").read_bytes()
+    assert 0 < mp4.find(b"moov") < mp4.find(b"mdat") and len(mp4) < 8_000_000
+    assert b"avc1" in mp4 and b"mp4a" in mp4
+    filename = "README.md" if lang == "zh" else f"README.{lang}.md"
+    readme = (ROOT / filename).read_text(encoding="utf8")
+    assert f'{ORIGIN}{lang}/#film' in readme and f'{ORIGIN}media/{lang}.mp4' in readme
+    assert f'src="previews/film-{lang}.webp"' in readme
+    assert f'srcset="previews/poster-{lang}.webp"' in readme
+    animation(ROOT / "previews" / f"film-{lang}.webp")
+    data = json.loads((ROOT / "website/content" / f"{lang}.json").read_text(encoding="utf8"))
+    assert len(data["faq"]) >= 4 and len(data["sentences"]) == 4
+
+
+if __name__ == "__main__":
+    for code in ("zh", "en", "ja", "ko"):
+        check(code)
+    print("All localized pages, internal links, MP4 containers and animated README previews passed.")

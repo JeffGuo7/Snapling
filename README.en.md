@@ -12,8 +12,15 @@
   · <a href="https://github.com/JeffGuo7/Snapling/releases">Releases</a> · <a href="https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US">Plugins</a>
 </p>
 
-
-<p align="center"><img src="previews/reading-en.png" width="388" alt="Translation card showing the Chinese source, English translation and text size controls"></p>
+<p align="center">
+  <a href="https://jeffguo7.github.io/Snapling/en/#film">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-en.webp">
+      <img src="previews/film-en.webp" width="864" alt="Snapling 0.9.0 in action. Middle-click a selection, translate a captured ticket with T, and use Alt + Q to open the LAN transfer plugin.">
+    </picture>
+  </a>
+</p>
+<p align="center"><a href="https://jeffguo7.github.io/Snapling/en/">Website</a> · <strong><a href="https://jeffguo7.github.io/Snapling/en/#film">▶ Watch the 22-second demo</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/en.mp4">Download 1080p MP4</a></p>
 
 Snapling is a small Rust desktop app. Start with translation and screen capture, then pin your favorite tools. Capture, local OCR and local text tools work without a key. For translation, connect your own provider through the bundled Pi client. Windows users do not need to install Pi, Node.js or Python separately.
 
@@ -31,6 +38,8 @@ Snapling follows the system language by default. It supports Simplified Chinese,
 
 <details>
 <summary>Models, shortcuts and startup</summary>
+
+<p align="center"><img src="previews/reading-en.png" width="388" alt="Translation card showing the Chinese source, English translation and text size controls"></p>
 
 <p align="center"><img src="previews/model-en.png" width="660" alt="The provider list, model picker, key field and OCR preferences"></p>
 

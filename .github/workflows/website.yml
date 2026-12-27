@@ -1,0 +1,72 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - website/**
+      - assets/swift.svg
+      - assets/translate.svg
+      - previews/poster-*.webp
+      - previews/film-*.webp
+      - README*.md
+      - LICENSE
+      - .github/workflows/website.yml
+  pull_request:
+    paths:
+      - website/**
+      - assets/swift.svg
+      - assets/translate.svg
+      - previews/poster-*.webp
+      - previews/film-*.webp
+      - README*.md
+      - LICENSE
+      - .github/workflows/website.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Build and test four languages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the static site and check media
+        run: |
+          node --check website/locale.js
+          node --check website/site.js
+          python3 -I website/build.py
+          python3 -I website/check.py
+      - name: Test real gestures, layout, film playback and language switching
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/python" -m pip install playwright==1.65.3
+          "$RUNNER_TEMP/browser/bin/python" -I website/browser_test.py --channel chrome
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: target/website
+  publish:
+    name: Publish GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

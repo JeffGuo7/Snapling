@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T04:34:24Z",
+  "title": "Design System: Snapling Website",
+  "extensions": {
+    "colorMeta": {
+      "pine": {
+        "role": "primary",
+        "displayName": "Pine",
+        "tonalRamp": [
+          "oklch(15% 0.0875 179.95)",
+          "oklch(26% 0.0875 179.95)",
+          "oklch(38% 0.0875 179.95)",
+          "oklch(49% 0.0875 179.95)",
+          "oklch(61% 0.0875 179.95)",
+          "oklch(72% 0.0875 179.95)",
+          "oklch(84% 0.0875 179.95)",
+          "oklch(95% 0.0875 179.95)"
+        ]
+      },
+      "pine-hover": {
+        "role": "primary",
+        "displayName": "Deep pine",
+        "tonalRamp": [
+          "oklch(15% 0.0751 180.70)",
+          "oklch(26% 0.0751 180.70)",
+          "oklch(38% 0.0751 180.70)",
+          "oklch(49% 0.0751 180.70)",
+          "oklch(61% 0.0751 180.70)",
+          "oklch(72% 0.0751 180.70)",
+          "oklch(84% 0.0751 180.70)",
+          "oklch(95% 0.0751 180.70)"
+        ]
+      },
+      "leaf": {
+        "role": "primary",
+        "displayName": "Leaf",
+        "tonalRamp": [
+          "oklch(15% 0.0953 180.60)",
+          "oklch(26% 0.0953 180.60)",
+          "oklch(38% 0.0953 180.60)",
+          "oklch(49% 0.0953 180.60)",
+          "oklch(61% 0.0953 180.60)",
+          "oklch(72% 0.0953 180.60)",
+          "oklch(84% 0.0953 180.60)",
+          "oklch(95% 0.0953 180.60)"
+        ]
+      },
+      "copy": {
+        "role": "primary",
+        "displayName": "Copy teal",
+        "tonalRamp": [
+          "oklch(15% 0.0937 181.26)",
+          "oklch(26% 0.0937 181.26)",
+          "oklch(38% 0.0937 181.26)",
+          "oklch(49% 0.0937 181.26)",
+          "oklch(61% 0.0937 181.26)",
+          "oklch(72% 0.0937 181.26)",
+          "oklch(84% 0.0937 181.26)",
+          "oklch(95% 0.0937 181.26)"
+        ]
+      },
+      "mint": {
+        "role": "primary",
+        "displayName": "Mint",
+        "tonalRamp": [
+          "oklch(15% 0.1122 173.50)",
+          "oklch(26% 0.1122 173.50)",
+          "oklch(38% 0.1122 173.50)",
+          "oklch(49% 0.1122 173.50)",
+          "oklch(61% 0.1122 173.50)",
+          "oklch(72% 0.1122 173.50)",
+          "oklch(84% 0.1122 173.50)",
+          "oklch(95% 0.1122 173.50)"
+        ]
+      },
+      "mint-hover": {
+        "role": "primary",
+        "displayName": "Pale mint",
+        "tonalRamp": [
+          "oklch(15% 0.0879 173.45)",
+          "oklch(26% 0.0879 173.45)",
+          "oklch(38% 0.0879 173.45)",
+          "oklch(49% 0.0879 173.45)",
+          "oklch(61% 0.0879 173.45)",
+          "oklch(72% 0.0879 173.45)",
+          "oklch(84% 0.0879 173.45)",
+          "oklch(95% 0.0879 173.45)"
+        ]
+      },
+      "highlight": {
+        "role": "secondary",
+        "displayName": "Selected text",
+        "tonalRamp": [
+          "oklch(15% 0.0993 173.07)",
+          "oklch(26% 0.0993 173.07)",
+          "oklch(38% 0.0993 173.07)",
+          "oklch(49% 0.0993 173.07)",
+          "oklch(61% 0.0993 173.07)",
+          "oklch(72% 0.0993 173.07)",
+          "oklch(84% 0.0993 173.07)",
+          "oklch(95% 0.0993 173.07)"
+        ]
+      },
+      "mist": {
+        "role": "secondary",
+        "displayName": "Mist",
+        "tonalRamp": [
+          "oklch(15% 0.0220 171.79)",
+          "oklch(26% 0.0220 171.79)",
+          "oklch(38% 0.0220 171.79)",
+          "oklch(49% 0.0220 171.79)",
+          "oklch(61% 0.0220 171.79)",
+          "oklch(72% 0.0220 171.79)",
+          "oklch(84% 0.0220 171.79)",
+          "oklch(95% 0.0220 171.79)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Petrol ink",
+        "tonalRamp": [
+          "oklch(15% 0.0435 212.26)",
+          "oklch(26% 0.0435 212.26)",
+          "oklch(38% 0.0435 212.26)",
+          "oklch(49% 0.0435 212.26)",
+          "oklch(61% 0.0435 212.26)",
+          "oklch(72% 0.0435 212.26)",
+          "oklch(84% 0.0435 212.26)",
+          "oklch(95% 0.0435 212.26)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "tonalRamp": [
+          "oklch(15% 0.0266 213.84)",
+          "oklch(26% 0.0266 213.84)",
+          "oklch(38% 0.0266 213.84)",
+          "oklch(49% 0.0266 213.84)",
+          "oklch(61% 0.0266 213.84)",
+          "oklch(72% 0.0266 213.84)",
+          "oklch(84% 0.0266 213.84)",
+          "oklch(95% 0.0266 213.84)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0054 117.92)",
+          "oklch(26% 0.0054 117.92)",
+          "oklch(38% 0.0054 117.92)",
+          "oklch(49% 0.0054 117.92)",
+          "oklch(61% 0.0054 117.92)",
+          "oklch(72% 0.0054 117.92)",
+          "oklch(84% 0.0054 117.92)",
+          "oklch(95% 0.0054 117.92)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel white",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.00)",
+          "oklch(26% 0.0000 0.00)",
+          "oklch(38% 0.0000 0.00)",
+          "oklch(49% 0.0000 0.00)",
+          "oklch(61% 0.0000 0.00)",
+          "oklch(72% 0.0000 0.00)",
+          "oklch(84% 0.0000 0.00)",
+          "oklch(95% 0.0000 0.00)"
+        ]
+      },
+      "panel-ink": {
+        "role": "neutral",
+        "displayName": "Panel ink",
+        "tonalRamp": [
+          "oklch(15% 0.0458 248.60)",
+          "oklch(26% 0.0458 248.60)",
+          "oklch(38% 0.0458 248.60)",
+          "oklch(49% 0.0458 248.60)",
+          "oklch(61% 0.0458 248.60)",
+          "oklch(72% 0.0458 248.60)",
+          "oklch(84% 0.0458 248.60)",
+          "oklch(95% 0.0458 248.60)"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus blue",
+        "tonalRamp": [
+          "oklch(15% 0.1663 253.21)",
+          "oklch(26% 0.1663 253.21)",
+          "oklch(38% 0.1663 253.21)",
+          "oklch(49% 0.1663 253.21)",
+          "oklch(61% 0.1663 253.21)",
+          "oklch(72% 0.1663 253.21)",
+          "oklch(84% 0.1663 253.21)",
+          "oklch(95% 0.1663 253.21)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Page heading",
+        "purpose": "Two lines above the introduction."
+      },
+      "headline": {
+        "displayName": "Section heading",
+        "purpose": "Introduce a tool or the download."
+      },
+      "title": {
+        "displayName": "Release title",
+        "purpose": "Identify the available installer."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "General website copy."
+      },
+      "label": {
+        "displayName": "Navigation",
+        "purpose": "Header links and language names."
+      },
+      "source": {
+        "displayName": "Source sentence",
+        "purpose": "Selected English example in italic."
+      },
+      "answer": {
+        "displayName": "Translation",
+        "purpose": "Adjustable answer in the desktop UI typeface."
+      }
+    },
+    "shadows": [
+      {
+        "name": "download",
+        "value": "0 5px 12px -6px #0003",
+        "purpose": "Windows download link."
+      },
+      {
+        "name": "language",
+        "value": "0 15px 30px #12363524",
+        "purpose": "Open language menu."
+      },
+      {
+        "name": "translation",
+        "value": "0 30px 62px -22px #003e4052, 0 4px 12px #023b4410",
+        "purpose": "Answer above the landscape."
+      },
+      {
+        "name": "ticket",
+        "value": "0 30px 65px -22px #0006",
+        "purpose": "Ticket on petrol ink."
+      },
+      {
+        "name": "launcher",
+        "value": "0 23px 50px -22px #03343738, 0 4px 8px #06334806 }\n.search { border-bottom: 1px solid #e2ebea",
+        "purpose": "Search panel on paper."
+      },
+      {
+        "name": "film",
+        "value": "0 18px 80px #061d2966",
+        "purpose": "Film dialog over its backdrop."
+      }
+    ],
+    "motion": [
+      {
+        "name": "controls",
+        "value": ".18s",
+        "purpose": "Color, background and transform transitions."
+      },
+      {
+        "name": "selection",
+        "value": ".55s .26s cubic-bezier(.26,.04,.24,1)",
+        "purpose": "Highlight and pointer on initial display."
+      },
+      {
+        "name": "answer",
+        "value": ".45s .7s cubic-bezier(.22,.77,.27,1)",
+        "purpose": "First appearance of the translation."
+      },
+      {
+        "name": "replay",
+        "value": "220ms ease-out 130ms",
+        "purpose": "Bring back the answer after selecting an example."
+      },
+      {
+        "name": "ticket",
+        "value": ".56s cubic-bezier(.63,0,.25,1)",
+        "purpose": "Reveal the second ticket face. All motion respects reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-desktop",
+        "value": "1150px"
+      },
+      {
+        "name": "equal-columns",
+        "value": "955px"
+      },
+      {
+        "name": "stacked",
+        "value": "820px"
+      },
+      {
+        "name": "phone",
+        "value": "575px"
+      },
+      {
+        "name": "narrow-phone",
+        "value": "398px"
+      },
+      {
+        "name": "compact-phone",
+        "value": "359px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Windows download",
+      "kind": "button",
+      "refersTo": "download",
+      "description": "Primary download on a light surface.",
+      "html": "<button type=\"button\" class=\"ds-download\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" stroke=\"none\" d=\"M1 4.5 10 3v8H1zm10.5-1.7L23 1v10H11.5zM1 12.5h9V21l-9-1.5zm10.5 0H23V23l-11.5-1.8z\"/></svg>下载 Windows 版</button>",
+      "css": ".ds-icon{width:1.22em;height:1.22em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.ds-download{display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:750 1.04rem/1.7 Manrope, \"PingFang SC\", \"Microsoft YaHei\", \"Yu Gothic UI\", \"Malgun Gothic\", system-ui, sans-serif;color:white;background:var(--pine,#006e60);border-radius:13px;padding:.95em 1.48em;min-height:57px;gap:.72em;box-shadow:0 5px 12px -6px #0003}.ds-download .ds-icon{width:1.13em}.ds-download:focus-visible{outline:3px solid #006dca;outline-offset:5px}@media(hover:hover){.ds-download:hover{background:#00594e}}@media(prefers-reduced-motion:no-preference){.ds-download{transition:color .18s,background-color .18s,transform .18s}}.ds-download:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Watch film",
+      "kind": "button",
+      "refersTo": "watch",
+      "description": "Secondary link alongside the installer.",
+      "html": "<button type=\"button\" class=\"ds-watch\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path fill=\"currentColor\" stroke=\"none\" d=\"M9.5 7.4 17 12l-7.5 4.6Z\"/></svg>看 22 秒短片</button>",
+      "css": ".ds-icon{width:1.22em;height:1.22em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.ds-watch{display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:750 1rem/1.7 Manrope, \"PingFang SC\", \"Microsoft YaHei\", \"Yu Gothic UI\", \"Malgun Gothic\", system-ui, sans-serif;color:var(--ink,#082f36);background:none;padding:0;min-height:52px;gap:.55em}.ds-watch .ds-icon{height:1.74em;width:1.74em;stroke-width:1.55}.ds-watch:focus-visible{outline:3px solid #006dca;outline-offset:5px}@media(hover:hover){.ds-watch:hover{color:var(--pine,#006e60)}}@media(prefers-reduced-motion:no-preference){.ds-watch{transition:color .18s,background-color .18s,transform .18s}}"
+    },
+    {
+      "name": "Translate ticket",
+      "kind": "button",
+      "refersTo": "translate-ticket",
+      "description": "Mint action for the dark ticket section.",
+      "html": "<button type=\"button\" class=\"ds-translate-ticket\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M2 12h20\"/></svg>试译这张车票<svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M4 12h16m-7-7 7 7-7 7\"/></svg></button>",
+      "css": ".ds-icon{width:1.22em;height:1.22em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.ds-translate-ticket{display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:750 1rem/1.7 Manrope, \"PingFang SC\", \"Microsoft YaHei\", \"Yu Gothic UI\", \"Malgun Gothic\", system-ui, sans-serif;color:var(--ink,#082f36);background:var(--mint,#89f8d9);padding:.72em 1.1em;gap:.75em;border-radius:13px}.ds-translate-ticket .ds-icon:last-child{margin-left:1.05rem}.ds-translate-ticket:focus-visible{outline:3px solid var(--mint,#89f8d9);outline-offset:5px}@media(hover:hover){.ds-translate-ticket:hover{background:#acffe6}}@media(prefers-reduced-motion:no-preference){.ds-translate-ticket{transition:color .18s,background-color .18s,transform .18s}}.ds-translate-ticket:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Copy translation",
+      "kind": "button",
+      "refersTo": "copy-answer",
+      "description": "Compact action in the translation footer.",
+      "html": "<button type=\"button\" class=\"ds-copy-answer\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><rect x=\"8\" y=\"8\" width=\"13\" height=\"13\" rx=\"2.5\"/><path d=\"M4.5 16H4a2 2 0 0 1-2-2V5q0-3 3-3h9a2 2 0 0 1 2 2v.5\"/></svg>复制译文</button>",
+      "css": ".ds-icon{width:1.22em;height:1.22em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.ds-copy-answer{display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:630 .93rem/1.7 var(--native,\"Segoe UI\", \"Microsoft YaHei UI\", \"Yu Gothic UI\", \"Malgun Gothic\", sans-serif);color:white;background:#057c6e;min-height:39px;gap:.45em;padding:0 15px;border-radius:13px}.ds-copy-answer .ds-icon{width:1.05em;height:1.05em}.ds-copy-answer:focus-visible{outline:3px solid #006dca;outline-offset:5px}@media(hover:hover){.ds-copy-answer:hover{background:#00594e}}@media(prefers-reduced-motion:no-preference){.ds-copy-answer{transition:color .18s,background-color .18s,transform .18s}}.ds-copy-answer:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Language menu",
+      "kind": "nav",
+      "refersTo": "language-option",
+      "description": "The current locale has a mist background.",
+      "html": "<nav class=\"ds-languages\" aria-label=\"切换语言\"><a lang=\"zh-CN\" href=\"#zh-CN\" aria-current=\"page\">简体中文</a><a lang=\"en-US\" href=\"#en-US\">English</a><a lang=\"ja-JP\" href=\"#ja-JP\">日本語</a><a lang=\"ko-KR\" href=\"#ko-KR\">한국어</a></nav>",
+      "css": ".ds-languages{font:650 .96rem/1.7 Manrope, \"PingFang SC\", \"Microsoft YaHei\", \"Yu Gothic UI\", \"Malgun Gothic\", system-ui, sans-serif;display:grid;min-width:150px;width:max-content;padding:6px;background:white;border-radius:14px;box-shadow:0 15px 30px #12363524}.ds-languages a{display:flex;align-items:center;color:var(--ink,#082f36);padding:0 16px;min-height:42px;border-radius:9px;text-decoration:none}.ds-languages [aria-current]{background:var(--mist,#e3f6ef);color:var(--pine,#006e60)}.ds-languages a:focus-visible{outline:3px solid #006dca;outline-offset:5px}@media(hover:hover){.ds-languages a:hover{color:var(--pine,#006e60);background:#e5f6f2}}@media(prefers-reduced-motion:no-preference){.ds-languages a{transition:color .18s,background-color .18s,transform .18s}}"
+    },
+    {
+      "name": "Selected sentence",
+      "kind": "custom",
+      "refersTo": "selected-text",
+      "description": "English text with a visible selection and pointer.",
+      "html": "<button type=\"button\" class=\"ds-phrase\"><mark lang=\"en-US\">The last train leaves at 6:30 pm.</mark><svg class=\"ds-pointer\" viewBox=\"0 0 45 53\" aria-hidden=\"true\">\n              <path d=\"M4 4 7 43 17 32 26 49 35 44 26 28 41 27Z\" fill=\"#102f3a\" stroke=\"white\" stroke-width=\"4\" stroke-linejoin=\"round\"/>\n            </svg></button>",
+      "css": ".ds-phrase{position:relative;background:none;border:0;padding:0;cursor:pointer;max-width:100%;color:var(--ink,#082f36);font:italic 500 clamp(1.22rem,1.79vw,1.76rem)/1.5 Georgia,\"Times New Roman\",serif;letter-spacing:-.025em}.ds-phrase mark{padding:.05em .34em .12em;color:inherit;background:#90efd3;border-radius:2px;text-wrap:balance}.ds-pointer{position:absolute;bottom:-.97em;right:-1em;width:1.36em;height:1.6em;pointer-events:none;filter:drop-shadow(1px 3px 3px #18303835)}.ds-phrase:focus-visible{outline:3px solid #006dca;outline-offset:5px}@media(hover:hover){.ds-phrase:hover mark{background:#76eac7}}"
+    },
+    {
+      "name": "Translation panel",
+      "kind": "card",
+      "refersTo": "translation-panel",
+      "description": "Language direction, reading controls and selectable text above the action row.",
+      "html": "<div class=\"ds-panel\"><div class=\"ds-toolbar\"><span><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"24\" height=\"24\" aria-hidden=\"true\"><linearGradient id=\"ds-translate\" x1=\".22\" y1=\"0\" x2=\".69\" y2=\"1\"><stop stop-color=\"#29cfaf\"/><stop offset=\".51\" stop-color=\"#0ca58e\"/><stop offset=\"1\" stop-color=\"#036463\"/></linearGradient><path fill=\"url(#ds-translate)\" d=\"M32 0C47 0 54 0 59 5S64 17 64 32S64 54 59 59S47 64 32 64S10 64 5 59S0 47 0 32S0 10 5 5S17 0 32 0Z\"/><path fill=\"#fff\" d=\"M16 11H34Q40 11 40 17V34Q40 40 34 40H23L15 46V40Q10 40 10 34V17Q10 11 16 11Z\"/><g fill=\"none\" stroke=\"#078879\" stroke-width=\"3.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"><path d=\"M23 16.5L24 19M15.5 20.5H32M28.5 21Q26 30 16.5 33.5M19 24Q22 29.5 29 33\"/></g><g transform=\"translate(5.7 4) scale(.93)\"><path fill=\"#00595b\" stroke=\"#0c9b8b\" stroke-width=\"2.5\" d=\"M33 26H49Q55 26 55 32V46Q55 52 49 52V57L41 52H33Q27 52 27 46V32Q27 26 33 26Z\"/><path fill=\"none\" stroke=\"#fff\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M34.4 46L40.5 31.8H41.5L47.6 46M36.8 41.5H45.2\"/></g></svg>英语 → 中文</span><button type=\"button\" aria-label=\"缩小译文字号\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M4 12h16\"/></svg></button><button type=\"button\" aria-label=\"恢复默认字号\">18</button><button type=\"button\" aria-label=\"放大译文字号\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M4 12h16M12 4v16\"/></svg></button><button type=\"button\" aria-label=\"关闭\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"m6 6 12 12M18 6 6 18\"/></svg></button></div><p role=\"status\">末班车在傍晚六点半发车。</p></div>",
+      "css": ".ds-icon{width:1.22em;height:1.22em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.ds-panel{width:100%;max-width:456px;background:white;color:#172c40;font:400 1rem/1.7 var(--native,\"Segoe UI\", \"Microsoft YaHei UI\", \"Yu Gothic UI\", \"Malgun Gothic\", sans-serif);border-radius:19px;box-shadow:0 30px 62px -22px #003e4052, 0 4px 12px #023b4410}.ds-toolbar{display:flex;align-items:center;gap:7px;padding:16px 14px 0 21px;color:#4a6275;flex-wrap:wrap}.ds-toolbar span{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--leaf,#077f70);margin-right:auto}.ds-toolbar button{display:inline-flex;align-items:center;justify-content:center;background:none;padding:0;border:0;font:inherit;color:inherit;cursor:pointer;min-width:33px;min-height:34px;border-radius:7px}.ds-toolbar button:nth-of-type(2){font-weight:600}.ds-panel p{font-size:1.286rem;line-height:1.55;margin:0;padding:20px 22px 24px;overflow-wrap:anywhere;text-wrap:balance;user-select:text}.ds-toolbar button:focus-visible{outline:3px solid #006dca;outline-offset:5px}@media(hover:hover){.ds-toolbar button:hover{background:#e5f6f2}}@media(prefers-reduced-motion:no-preference){.ds-toolbar button{transition:color .18s,background-color .18s,transform .18s}}"
+    },
+    {
+      "name": "Plugin search",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Search row at the top of the plugin launcher.",
+      "html": "<div class=\"ds-search\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"32\" height=\"32\" aria-hidden=\"true\"><linearGradient id=\"ds-swift\" x1=\".22\" y1=\"0\" x2=\".69\" y2=\"1\"><stop stop-color=\"#13d3bf\"/><stop offset=\".51\" stop-color=\"#007e83\"/><stop offset=\"1\" stop-color=\"#003853\"/></linearGradient><path fill=\"url(#ds-swift)\" d=\"M32 0C47 0 54 0 59 5S64 17 64 32S64 54 59 59S47 64 32 64S10 64 5 59S0 47 0 32S0 10 5 5S17 0 32 0Z\"/><path fill=\"#79ffe5\" d=\"M7 14L40 25L35 36Z\"/><path fill=\"#28cdab\" d=\"M7 14L39 30L33 33Z\"/><path fill=\"#b1fff6\" d=\"M9 47L34 30L41 35Z\"/><path fill=\"white\" d=\"M15 55L34 34L39.5 26.5Q43 20 50 20H58L52 24L47 34Q46 36 43 38Z\"/></svg><input type=\"search\" aria-label=\"搜索推荐插件\" placeholder=\"搜索推荐插件，例如 lan\" maxlength=\"80\" autocomplete=\"off\" spellcheck=\"false\"><svg class=\"ds-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><circle cx=\"10.5\" cy=\"10.5\" r=\"7.25\"/><path d=\"m16 16 5 5\"/></svg></div>",
+      "css": ".ds-icon{width:1.22em;height:1.22em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.ds-search{display:flex;align-items:center;gap:.95rem;background:white;border-bottom:1px solid #e2ebea;padding:17px 10px;color:#4a6275;font:400 1rem/1.7 var(--native,\"Segoe UI\", \"Microsoft YaHei UI\", \"Yu Gothic UI\", \"Malgun Gothic\", sans-serif)}.ds-search input{font:400 1.12rem/2.2rem var(--native,\"Segoe UI\", \"Microsoft YaHei UI\", \"Yu Gothic UI\", \"Malgun Gothic\", sans-serif);min-width:0;width:100%;border-radius:4px;color:#172c40;border:0;background:none;padding:0}.ds-search input::placeholder{color:#557081;opacity:1}.ds-search input:focus-visible{outline:3px solid #006dca;outline-offset:5px}.ds-search .ds-icon{margin-right:6px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "An illustrated rail journey",
+    "overview": "These guidelines cover the Snapling website. The alpine railway gives a sentence about the last train a setting. Readers can select the sentence, read its translation and recognize the same landscape on a ticket.\n\nUse the swift mark with 轻划 in Chinese and Snapling internationally. Set the website copy directly on the page. Give the interactive examples the familiar white surfaces and typography of a Windows utility.",
+    "keyCharacteristics": [
+      "A continuous landscape with open sky behind the headline.",
+      "A highlighted sentence paired with a readable translation.",
+      "Short instructions beside working examples."
+    ],
+    "rules": [
+      {
+        "name": "The Contrast Rule",
+        "body": "Pair white text with pine and ink text with mint. Switch the focus outline to mint on the dark section.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reading Rule",
+        "body": "Keep the translation in the native UI typeface and let the reader change its size independently of the page.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do check all four languages at phone and desktop widths.",
+      "Do keep the example, download and plugin links readable without JavaScript."
+    ],
+    "donts": [
+      "Don't embed translatable text in the landscape.",
+      "Don't intercept middle clicks outside the translation example."
+    ]
+  }
+}

@@ -7,9 +7,17 @@
 
 [Windows x64 版をダウンロード](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [プラグイン一覧](https://jeffguo7.github.io/Snapling-Plugins/?lang=ja-JP) · [リリース](https://github.com/JeffGuo7/Snapling/releases)
 
-> このページは **0.9.0 のソース版**を紹介しています。公開中のインストーラーは **0.8.0** で、日本語 UI、プラグインのページ切り替え、LAN 転送には対応していません。[0.8.0 互換プラグイン](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [ビルド手順](CONTRIBUTING.md#english)
+<p align="center">
+  <a href="https://jeffguo7.github.io/Snapling/ja/#film">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-ja.webp">
+      <img src="previews/film-ja.webp" width="864" alt="Snapling 0.9.0 の操作例。文字を選んで中クリック、切符を囲んで T で翻訳、Alt + Q から LAN ファイル転送を開きます。">
+    </picture>
+  </a>
+</p>
+<p align="center"><a href="https://jeffguo7.github.io/Snapling/ja/">公式サイト</a> · <strong><a href="https://jeffguo7.github.io/Snapling/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/ja.mp4">1080p MP4 を保存</a></p>
 
-<p align="center"><img src="previews/reading-ja.png" width="388" alt="原文と日本語訳、文字サイズ、コピーの操作"></p>
+> このページは **0.9.0 のソース版**を紹介しています。公開中のインストーラーは **0.8.0** で、日本語 UI、プラグインのページ切り替え、LAN 転送には対応していません。[0.8.0 互換プラグイン](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [ビルド手順](CONTRIBUTING.md#english)
 
 ## 最初の設定
 

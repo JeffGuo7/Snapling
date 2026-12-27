@@ -1,5 +1,9 @@
 * text=auto eol=lf
 *.png binary
+*.webp binary
+*.mp4 binary
+*.m4a binary
+*.woff2 binary
 *.ico binary
 *.ps1 text eol=crlf
 *.nsi text eol=crlf
@@ -8,3 +12,4 @@
 portable/CC-BY-4.0.txt whitespace=-blank-at-eof
 # Preserve upstream bytes checked by kernel/build.mjs.
 kernel/licenses/*.txt -text -whitespace
+website/assets/OFL-*.txt -text -whitespace

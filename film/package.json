@@ -1,0 +1,26 @@
+{
+  "name": "snapling-film",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Authoring project for the localized Snapling product film",
+  "scripts": {
+    "prepare": "node prepare.mjs",
+    "studio": "remotion studio src/index.ts",
+    "export": "node export.mjs",
+    "check": "tsc --noEmit",
+    "render": "remotion render src/index.ts",
+    "still": "remotion still src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/media": "4.0.551",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,42 @@
+# 轻划官网 · Snapling website
+
+[简体中文](https://jeffguo7.github.io/Snapling/zh/) · [English](https://jeffguo7.github.io/Snapling/en/) · [日本語](https://jeffguo7.github.io/Snapling/ja/) · [한국어](https://jeffguo7.github.io/Snapling/ko/)
+
+官网提供可交互的划词示例、票面翻译、插件检索和[四语操作短片](../film/README.md)。浏览器只使用仓库内的例句与资源。搜索词留在本页，明确选择插件后才进入[社区插件库](https://jeffguo7.github.io/Snapling-Plugins/)。页面不读取剪贴板，点击复制时只写入演示译文。
+
+## 运行与测试
+
+在仓库根目录使用 Python 3.11 或更新版本。构建只用标准库。预览服务器仅监听本机，支持短片章节跳转所需的分段读取。
+
+```sh
+python -I website/build.py
+python -I website/check.py
+python -I website/preview.py
+```
+
+打开 [本地预览](http://127.0.0.1:8740/)。根地址按浏览器语言选择页面，`/zh/`、`/en/`、`/ja/`、`/ko/` 各有独立入口。在语言路径后加 `#film` 可直接打开播放器。
+
+可选的浏览器测试使用本机 Chrome 或 Edge。测试会在隔离的页面里模拟剪贴板写入。
+
+```sh
+python -m pip install playwright==1.65.3
+python -I website/browser_test.py --channel chrome
+python -I website/browser_test.py --channel msedge --live
+```
+
+不带 `--live` 时会自动开关本地预览服务。测试覆盖屏幕宽度、键盘与中键、例句显示和字号、语言切换、视频加载和跳转。部署前请确认视频不会在普通访问时预载。
+
+## 更新与部署
+
+- [页面模板](index.html)与 [站内交互](site.js)共用四套 [文案](content/)。车票内容与短片共享。推荐插件的名称、别名、图标和标识来自 [Snapling-Plugins](https://github.com/JeffGuo7/Snapling-Plugins)，链接以语言和插件 ID 定位。
+- 发布客户端新版本时，先核对 GitHub Release 中主安装包的文件名、大小和 SHA-256，再一起更新 [构建脚本](build.py)中的版本链接和校验值、四语文案、README 中的版本说明。网站使用固定版本链接，摘要始终与下载内容对应。
+- [Website 工作流](../.github/workflows/website.yml)会验证构建和浏览器操作。合并到 main 后，只有 `target/website/` 里的公开文件会发布到 GitHub Pages。请勿将仓库根目录用作发布目录。
+- 更新短片只需提交各语言的成片、封面、动图及相关源文件。网站构建与客户端安装均无需运行影片制作工具。
+
+## 资源
+
+飞燕和翻译图标来自 [assets](../assets/)，推荐插件图标沿用同一作者的 [MIT 插件库](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/site/icons)。山湖插画为本项目生成，来源见 [railway.webp.json](assets/railway.webp.json)。Manrope 及 Noto Sans SC、JP、KR 通过 [Google Fonts](https://fonts.google.com/) 获取字形子集，字体与 SIL OFL 文本保存在 [assets](assets/)。更新标题时请复查新字是否需要扩充子集。
+
+## English
+
+Run `python -I website/build.py` and `python -I website/check.py` from the repository root. Preview the built files with `python -I website/preview.py`. The optional Playwright test uses Chrome or Edge and can recheck the public Pages deployment with `--live`. Only the reviewed static output goes online. Installer URLs and checksums are versioned together. The demos use local examples and require no model, account or API key.

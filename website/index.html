@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="$tag" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e4f7f0">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; connect-src 'none'; object-src 'none'; form-action 'none'">
+  <title>$title</title>
+  <meta name="description" content="$description">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="$title">
+  <meta property="og:description" content="$description">
+  <meta property="og:url" content="$canonical">
+  <meta property="og:image" content="${origin}media/poster-$lang.webp">
+  <meta property="og:image:alt" content="$sample">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="$canonical">
+  $alternate
+  $auto
+  <link rel="icon" href="${base}assets/swift.svg">
+  <link rel="preload" as="image" href="${base}assets/railway.webp">
+  <link rel="preload" as="font" href="${base}assets/$lang.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="${base}site.css">
+  <script type="module" src="${base}site.js"></script>
+</head>
+<body id="top">
+  $icons
+  <a class="skip" href="#main">$skip</a>
+  <div class="cover">
+    <img class="scenery" src="${base}assets/railway.webp" alt="" width="1921" height="819" fetchpriority="high">
+    <header class="wrap masthead">
+      <a class="brand" href="${base}$lang/"><img src="${base}assets/swift.svg" width="40" height="40" alt="">$brand$wordmark</a>
+      <nav>
+        <a class="start-link" href="#start">$guide</a>
+        <a href="$plugins">$catalog$external</a>
+        <a class="repo" href="$github">GitHub$external</a>
+        <details id="language">
+          <summary aria-label="$languageName · $language" title="$language">$globe<span>$languageName</span>$down</summary>
+          <div class="languages">$languages</div>
+        </details>
+      </nav>
+    </header>
+    <section class="wrap hero" id="main" tabindex="-1" aria-labelledby="headline">
+      <div class="introduction">
+        <h1 id="headline">$hero</h1>
+        <p class="lead">$lead</p>
+        <div class="actions">
+          <a class="primary" href="$installer">$windows$download</a>
+          <a class="watch" id="film" href="${base}media/$lang.mp4">$play$watch</a>
+        </div>
+        <p class="version">$version <a href="#versions">$compare</a></p>
+      </div>
+      <section class="translation" aria-label="$sample">
+        <div class="line">
+          <button id="phrase" type="button" title="$try" aria-expanded="true" aria-controls="card" disabled>
+            <mark id="phrase-text" lang="$fromTag">$initial</mark>
+            <svg class="pointer" viewBox="0 0 45 53" aria-hidden="true">
+              <path d="M4 4 7 43 17 32 26 49 35 44 26 28 41 27Z" fill="#102f3a" stroke="white" stroke-width="4" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+        <div class="stage">
+          <div id="card" class="arriving">
+            <div class="toolbar">
+              <div class="direction"><img src="${base}assets/translate.svg" width="24" height="24" alt="">$pair</div>
+              <div class="typescale js-only">
+                <button id="smaller" aria-label="$smaller" title="$smaller">$minus</button>
+                <button id="reset" title="$reset"><span id="size">18</span><span class="sr">$reset</span></button>
+                <button id="larger" aria-label="$larger" title="$larger">$plus</button>
+              </div>
+              <button id="dismiss" class="js-only" aria-label="$close" title="$close">$x</button>
+            </div>
+            <p id="answer" role="status" aria-live="polite" aria-label="$answer">$translated</p>
+            <div class="card-actions js-only">
+              <button id="again">$refresh$again</button>
+              <span role="status" id="copy-status"></span>
+              <button id="copy" data-success="$copied" data-fallback="$manual">$copyIcon<span>$copy</span></button>
+            </div>
+          </div>
+          <button id="reopen" hidden>$mouse$try</button>
+        </div>
+        <template id="examples">$examples</template>
+      </section>
+    </section>
+  </div>
+  <main>
+    <section id="capture" class="capture">
+      <div class="wrap spread">
+        <div class="description">
+          <h2>$picture</h2>
+          <p><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> $select <kbd>T</kbd> $see</p>
+          <button class="try js-only" id="swap" aria-controls="ticket" aria-keyshortcuts="t"
+            data-show="$tryTicket" data-hide="$original">$scan<span>$tryTicket</span>$forward</button>
+          <small>$sampleNote</small>
+        </div>
+        <div class="ticket-holder">
+          <button class="ticket" id="ticket" type="button" title="$tryTicket"
+            aria-keyshortcuts="t" disabled>
+            $sourceTicket
+            $targetTicket
+            <span class="sr">$ticketLabel · <span id="ticket-action">$tryTicket</span></span>
+          </button>
+          <span class="sr" id="ticket-status" role="status"></span>
+        </div>
+      </div>
+    </section>
+    <section class="plugins wrap spread" id="plugins">
+      <div class="description">
+        <h2>$tools</h2>
+        <p><kbd>Alt</kbd> + <kbd>Q</kbd> $toolIntro</p>
+        <div class="links">
+          <a href="$plugins">$openCatalog$external</a>
+          <a href="$github/tree/main/skills/snapling-plugin">$make$external</a>
+        </div>
+      </div>
+      <div class="launcher">
+        <div class="search js-only">
+          <img src="${base}assets/swift.svg" width="32" height="32" alt="">
+          <input type="search" id="query" placeholder="$search" aria-label="$search" maxlength="80" autocomplete="off" spellcheck="false">
+          <button id="clear" aria-label="$clear" hidden>$x</button>
+          <span class="magnifier">$magnifier</span>
+        </div>
+        <ul id="featured">$featured</ul>
+        <p id="empty" role="status" hidden>$empty <a href="$plugins">$catalog$external</a></p>
+      </div>
+    </section>
+    <section class="guide" id="start">
+      <div class="wrap spread">
+        <div class="description">
+          <h2>$start</h2>
+          <p>$startLead</p>
+          <a class="primary" href="$installer">$windows$download</a>
+          <details class="digest">
+            <summary>$hash$down</summary>
+            <code>$checksum</code>
+          </details>
+        </div>
+        <div class="questions">
+          <div id="versions">
+            <h3>$release</h3>
+            <p>$releaseDetail</p>
+            <div class="links">
+              <a href="$buildURL">$build$external</a>
+              <a href="$legacyURL">$legacy$external</a>
+            </div>
+          </div>
+          $faq
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="${base}assets/swift.svg" width="32" height="32" alt="">$brand</a>
+    <div class="footlinks">
+      <a href="$docsURL">$manualLink</a>
+      <a href="$github">$source</a>
+      <a href="$github/issues">$issues</a>
+      <a href="$github/blob/main/LICENSE">MIT</a>
+    </div>
+    <a class="up" aria-label="$top" title="$top" href="#top">$up</a>
+  </footer>
+  <dialog id="player" aria-labelledby="film-title">
+    <div class="film-head">
+      <h2 id="film-title">$filmTitle</h2>
+      <button id="stop" autofocus aria-label="$close" title="$close">$x</button>
+    </div>
+    <video controls playsinline preload="none" data-poster="${base}media/poster-$lang.webp" aria-label="$filmTitle" aria-describedby="transcript"></video>
+    <div class="chapters">$chapters</div>
+    <p class="sr" id="transcript">$filmAlt</p>
+    <div class="film-end">
+      <span>$filmInfo</span>
+      <a href="${base}media/$lang.mp4" download="Snapling-$lang.mp4">$saveFilm$downloadIcon</a>
+    </div>
+  </dialog>
+</body>
+</html>

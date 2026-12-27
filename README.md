@@ -12,8 +12,15 @@
   · <a href="https://github.com/JeffGuo7/Snapling/releases">发布记录</a> · <a href="https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN">插件库</a>
 </p>
 
-
-<p align="center"><img src="previews/translation-card.png" width="388" alt="在鼠标旁对照英文原文和中文译文，支持调整字号和复制"></p>
+<p align="center">
+  <a href="https://jeffguo7.github.io/Snapling/zh/#film">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-zh.webp">
+      <img src="previews/film-zh.webp" width="864" alt="轻划 0.9.0 演示。划词按中键查看译文，框选车票按 T 原位翻译，再用 Alt + Q 打开局域网传文件插件。">
+    </picture>
+  </a>
+</p>
+<p align="center"><a href="https://jeffguo7.github.io/Snapling/zh/">官网</a> · <strong><a href="https://jeffguo7.github.io/Snapling/zh/#film">▶ 观看 22 秒使用短片</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/zh.mp4">下载 1080p MP4</a></p>
 
 轻划是一个用 Rust 编写的桌面工具。首页只放翻译和截图，常用插件可以自己固定。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
 
@@ -31,6 +38,8 @@
 
 <details>
 <summary>查看模型设置、快捷键与开机自启</summary>
+
+<p align="center"><img src="previews/translation-card.png" width="388" alt="在鼠标旁对照英文原文和中文译文，支持调整字号和复制"></p>
 
 <p align="center"><img src="previews/model-setup.png" width="660" alt="搜索服务商、选择模型、填写 API 密钥和选择截图识别方式"></p>
 

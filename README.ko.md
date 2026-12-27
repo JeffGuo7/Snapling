@@ -7,9 +7,17 @@
 
 [Windows x64 다운로드](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [플러그인 목록](https://jeffguo7.github.io/Snapling-Plugins/?lang=ko-KR) · [릴리스](https://github.com/JeffGuo7/Snapling/releases)
 
-> 이 문서는 **0.9.0 소스 버전**을 기준으로 합니다. 공개 설치 파일은 **0.8.0**이며 한국어 UI, 플러그인 페이지 이동, LAN 전송을 지원하지 않습니다. [0.8.0 호환 플러그인](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [빌드 방법](CONTRIBUTING.md#english)
+<p align="center">
+  <a href="https://jeffguo7.github.io/Snapling/ko/#film">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-ko.webp">
+      <img src="previews/film-ko.webp" width="864" alt="Snapling 0.9.0 사용 예시. 텍스트를 선택하고 가운데 클릭한 뒤 승차권을 캡처해 T로 번역합니다. Alt + Q에서 LAN 파일 전송을 엽니다.">
+    </picture>
+  </a>
+</p>
+<p align="center"><a href="https://jeffguo7.github.io/Snapling/ko/">공식 사이트</a> · <strong><a href="https://jeffguo7.github.io/Snapling/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/ko.mp4">1080p MP4 다운로드</a></p>
 
-<p align="center"><img src="previews/reading-ko.png" width="388" alt="영어 원문과 한국어 번역, 글자 크기 및 복사 버튼"></p>
+> 이 문서는 **0.9.0 소스 버전**을 기준으로 합니다. 공개 설치 파일은 **0.8.0**이며 한국어 UI, 플러그인 페이지 이동, LAN 전송을 지원하지 않습니다. [0.8.0 호환 플러그인](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [빌드 방법](CONTRIBUTING.md#english)
 
 ## 시작하기
 

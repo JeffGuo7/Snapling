@@ -1,0 +1,78 @@
+[
+  {
+    "id": "studio.lan-transfer",
+    "icon": "transfer",
+    "mode": "lan-transfer",
+    "aliases": [
+      "lan",
+      "传文件",
+      "局域网",
+      "局域网快传",
+      "文件传输",
+      "文件互传",
+      "快传",
+      "chuanwenjian",
+      "jyw",
+      "transfer"
+    ],
+    "names": {
+      "zh": "局域网传文件",
+      "en": "LAN transfer",
+      "ja": "LAN ファイル転送",
+      "ko": "LAN 파일 전송"
+    }
+  },
+  {
+    "id": "example.json",
+    "icon": "code",
+    "mode": "steps",
+    "aliases": [
+      "json",
+      "格式化",
+      "json format"
+    ],
+    "names": {
+      "zh": "JSON 美化",
+      "en": "Format JSON",
+      "ja": "JSON 整形",
+      "ko": "JSON 정렬"
+    }
+  },
+  {
+    "id": "studio.character-count",
+    "icon": "counter",
+    "mode": "steps",
+    "aliases": [
+      "count",
+      "chars",
+      "字符数",
+      "字数",
+      "文字数",
+      "글자수"
+    ],
+    "names": {
+      "zh": "字符统计",
+      "en": "Character count",
+      "ja": "文字数カウント",
+      "ko": "글자 수 세기"
+    }
+  },
+  {
+    "id": "studio.proofread",
+    "icon": "proof",
+    "mode": "prompt",
+    "aliases": [
+      "proofread",
+      "校对",
+      "纠错",
+      "文法",
+      "교정"
+    ],
+    "names": {
+      "zh": "校对原文",
+      "en": "Proofread text",
+      "ja": "原文を校正",
+      "ko": "원문 교정"
+    }
+  }
+]
