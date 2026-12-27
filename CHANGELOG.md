@@ -1,5 +1,17 @@
 # 轻划更新记录 · Snapling changelog
 
+## [0.10.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.10.0) · 2026-12-27
+
+[Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.10.0/Snapling-Setup-x64.exe) · 25.1 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.10.0/Snapling-Setup-x64.exe.sha256)
+
+- 新增免费插件[库存核对](https://plugins.snapling.net/?lang=zh-CN#id=shopdesk.inventory-check)。导入后搜索 `SKU`，拖入两张 XLSX、UTF-8 CSV 或 TSV 表，或直接粘贴。按货号核对数量、缺项和异常，按筛选结果导出到新的 Excel 文件。
+- 新增 Windows 宿主能力 `inventory-check` 与 `inventory` 图标，更新四语说明及制作 Skill。清单只能打开由轻划控制的窗口。数据仅在本机处理。
+- 从 0.9.2 或更早版本升级需要手动运行一次安装包。便携版继续从官网下载。安装程序未签名。
+- The free [Inventory check](https://plugins.snapling.net/?lang=en-US#id=shopdesk.inventory-check) plugin compares two local tables by SKU. Review missing items, changes and duplicates, then export the filtered results to a new Excel workbook. Version 0.10.0 adds the Windows-only `inventory-check` host capability and the `inventory` icon.
+- Upgrading from 0.9.2 or earlier requires a one-time manual install. The EXE is unsigned. Portable copies continue to use the website.
+- Windows 安装版可在「关于轻划」手动检查更新。发现新版后会显示目标版本和大小，点击「更新并重启」即可下载、校验和安装。下载时可以取消，关闭窗口也会取消。请先关闭局域网传输窗口。
+- The installed Windows app can check for updates from About Snapling. Review the version and size, then select Update and restart. Cancel or close the panel to stop a download. Close LAN transfer before updating.
+
 ## [0.9.2](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.2) · 2026-12-27
 
 [Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.2/Snapling-Setup-x64.exe) · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.2/Snapling-Setup-x64.exe.sha256)

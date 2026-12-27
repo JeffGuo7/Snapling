@@ -63,7 +63,7 @@ export async function translate(request, transport = fetch) {
         {role:'user', content, timestamp:Date.now()}]
     }, {
       apiKey:key, sessionId:randomUUID(), signal, maxRetries:0, maxTokens:Math.min(8192, spec.maxTokens || 8192),
-      headers:{'User-Agent':'Snapling/0.9.2'},
+      headers:{'User-Agent':'Snapling/0.10.0'},
       fetch: async (url, options) => {
         if (new URL(url).origin !== new URL(spec.baseUrl).origin) throw Error('Unexpected host')
         const response = await transport(url, {...options, redirect:'error'})

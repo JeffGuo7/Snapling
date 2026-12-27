@@ -1,19 +1,23 @@
 //! The About panel uses only built-in artwork and fixed, local destinations.
+use super::update::State;
 use super::*;
 use snapling::about::{EMAIL, Link, VERSION};
 
 const WIDTH: i32 = 420;
-const HEIGHT: i32 = 324;
+const HEIGHT: i32 = 368;
+const UPDATE: usize = 2;
 const COPIED: usize = 1;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Item {
+    Update,
     Link(Link),
     Copy,
     Close,
 }
 
-const ITEMS: [Item; 6] = [
+const ITEMS: [Item; 7] = [
+    Item::Update,
     Item::Link(Link::Website),
     Item::Link(Link::Plugins),
     Item::Link(Link::GitHub),
@@ -24,11 +28,12 @@ const ITEMS: [Item; 6] = [
 
 fn bounds(item: Item, dpi: i32) -> RECT {
     let (x, y, w, h) = match item {
-        Item::Link(Link::Website) => (12, 96, 396, 44),
-        Item::Link(Link::Plugins) => (12, 142, 396, 44),
-        Item::Link(Link::GitHub) => (12, 188, 396, 44),
-        Item::Link(Link::Email) => (12, 250, 254, 60),
-        Item::Copy => (272, 261, 124, 38),
+        Item::Update => (244, 80, 152, 36),
+        Item::Link(Link::Website) => (12, 140, 396, 44),
+        Item::Link(Link::Plugins) => (12, 186, 396, 44),
+        Item::Link(Link::GitHub) => (12, 232, 396, 44),
+        Item::Link(Link::Email) => (12, 294, 254, 60),
+        Item::Copy => (272, 305, 124, 38),
         Item::Close => (374, 12, 32, 32),
     };
     let z = |v| (v * dpi + 48) / 96;
@@ -46,6 +51,7 @@ struct Page {
     hover: Option<Item>,
     focus: Option<Item>,
     copied: bool,
+    client: update::Client,
 }
 
 impl Page {
@@ -61,6 +67,24 @@ impl Page {
         self.hover = None;
     }
 
+    fn update_labels(&self, lang: locale::Language) -> (String, &'static str) {
+        let tr = |key| locale::message(lang, key);
+        let (text, button) = match &self.client.state {
+            State::Idle => (format!("Windows x64  ·  {}", tr("稳定版")), "检查更新"),
+            State::Checking => (tr("正在检查更新…").into(), "取消"),
+            State::Current => (tr("已是最新版本").into(), "检查更新"),
+            State::Available(r) => (
+                format!("v{}  ·  {:.1} MiB", r.version, r.bytes as f64 / 1048576.),
+                "更新并重启",
+            ),
+            State::Downloading(100) => (tr("正在校验…").into(), "取消"),
+            State::Downloading(pct) => (format!("{}  {pct}%", tr("正在下载")), "取消"),
+            State::Failed(e) => (tr(e.message()).into(), "重试"),
+            State::Manual => (tr("发现新版本").into(), "前往官网下载"),
+        };
+        (text, tr(button))
+    }
+
     fn paint(&self, dpi: i32, lang: locale::Language) -> Option<Surface> {
         let z = |v| (v * dpi + 48) / 96;
         let s = Surface::frame(z(WIDTH), z(HEIGHT))?;
@@ -71,7 +95,7 @@ impl Page {
         s.icon(1, z(24), z(22), z(48));
         s.text(tr("关于轻划"), r(86, 18, 280, 31), z(20), true, DARK, line);
         s.text(VERSION, r(87, 48, 276, 22), z(13), false, MUTED, line);
-        for y in [87, 241] {
+        for y in [131, 285] {
             s.fill(rect(z(24), z(y), z(WIDTH - 48), 1), HAIRLINE);
         }
 
@@ -83,16 +107,45 @@ impl Page {
                 s.rounded(area, z(8), if focused { MINT } else { SOFT });
             }
             match item {
+                Item::Update => {
+                    let (status, label) = self.update_labels(lang);
+                    let primary = matches!(self.client.state, State::Available(_));
+                    let tint = match self.client.state {
+                        State::Current | State::Available(_) => TEAL,
+                        State::Failed(_) => color(0xa23c20),
+                        _ => MUTED,
+                    };
+                    s.text(&status, r(24, 80, 212, 36), z(13), false, tint, line);
+                    if let State::Downloading(pct) = self.client.state {
+                        s.rounded(r(24, 116, 205, 3), z(1), SOFT);
+                        if pct > 0 {
+                            s.rounded(r(24, 116, 205 * i32::from(pct) / 100, 3), z(1), TEAL);
+                        }
+                    }
+                    let active = hot || primary;
+                    s.rounded(
+                        area,
+                        z(8),
+                        if primary && hot {
+                            color(0x05685e)
+                        } else if active {
+                            TEAL
+                        } else {
+                            MINT
+                        },
+                    );
+                    s.label(label, area, z(13), if active { WHITE } else { TEAL }, true);
+                }
                 Item::Link(Link::Email) => {
                     s.text(
                         Link::Email.label(lang),
-                        r(24, 256, 238, 20),
+                        r(24, 300, 238, 20),
                         z(13),
                         false,
                         MUTED,
                         line,
                     );
-                    s.text(EMAIL, r(24, 277, 238, 27), z(16), true, TEAL, line);
+                    s.text(EMAIL, r(24, 321, 238, 27), z(16), true, TEAL, line);
                 }
                 Item::Link(link) => {
                     let y = area.top;
@@ -177,7 +230,16 @@ pub(super) unsafe fn show(host: HWND) -> bool {
     };
     let (h, dpi) = (sheet.hwnd, sheet.dpi);
     let mut page = Page::default();
+    // The controls are custom drawn. Mirror the current status and available
+    // action in the accessible window name for assistive technologies.
     let redraw = |page: &Page| {
+        let lang = locale::ui();
+        let mut title = t("关于轻划").to_owned();
+        if page.client.state != State::Idle {
+            let (status, action) = page.update_labels(lang);
+            title.push_str(&format!(" · {status} · {action}"));
+        }
+        SetWindowTextW(h, wide(&title).as_ptr());
         if let Some(frame) = page.paint(dpi, locale::ui()) {
             sheet.present(frame);
         }
@@ -186,6 +248,19 @@ pub(super) unsafe fn show(host: HWND) -> bool {
     while let Some(msg) = sheet.next() {
         let item = match msg.message {
             WM_HOTKEY => continue,
+            WM_TIMER if msg.hwnd == h && msg.wParam == UPDATE => {
+                let previous = page.client.state.clone();
+                if page.client.poll() {
+                    return true;
+                }
+                if !page.client.busy() {
+                    KillTimer(h, UPDATE);
+                }
+                if page.client.state == previous {
+                    continue;
+                }
+                None
+            }
             WM_TIMER if msg.hwnd == h && msg.wParam == COPIED => {
                 KillTimer(h, COPIED);
                 page.copied = false;
@@ -248,6 +323,20 @@ pub(super) unsafe fn show(host: HWND) -> bool {
         };
         match item {
             Some(Item::Close) => break,
+            Some(Item::Update) if page.client.state == State::Manual => {
+                if open(h, Link::Website) {
+                    return true;
+                }
+            }
+            Some(Item::Update) => {
+                page.client.click();
+                if !page.client.busy() {
+                    KillTimer(h, UPDATE);
+                } else if SetTimer(h, UPDATE, 100, None) == 0 {
+                    page.client.click();
+                    page.client.state = State::Failed(update::Error::Launch);
+                }
+            }
             Some(Item::Copy) => {
                 page.copied = copy_text(h, EMAIL);
                 if page.copied {
@@ -269,7 +358,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keyboard_visits_every_link_copy_and_close() {
+    fn keyboard_visits_update_links_copy_and_close() {
         let mut page = Page::default();
         for item in ITEMS {
             page.step(false);
@@ -308,6 +397,26 @@ mod tests {
                         fits(link.address(), 14, false, 220);
                     }
                 }
+                let mut page = Page::default();
+                for state in [
+                    State::Idle,
+                    State::Checking,
+                    State::Current,
+                    State::Manual,
+                    State::Downloading(80),
+                    State::Downloading(100),
+                    State::Failed(update::Error::Network),
+                    State::Failed(update::Error::Transfer),
+                    State::Failed(update::Error::Invalid),
+                    State::Failed(update::Error::Storage),
+                    State::Failed(update::Error::Launch),
+                ] {
+                    page.client.state = state;
+                    let (label, button) = page.update_labels(lang);
+                    fits(&label, 13, false, 212);
+                    fits(button, 13, true, 142);
+                }
+                fits(locale::message(lang, "更新并重启"), 13, true, 142);
                 fits(EMAIL, 16, true, 238);
                 fits(locale::message(lang, "复制邮箱"), 13, true, 116);
                 fits(locale::message(lang, "已复制"), 13, true, 116);

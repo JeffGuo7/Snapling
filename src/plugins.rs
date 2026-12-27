@@ -15,7 +15,7 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 const LIMIT: u64 = 32 * 1024;
 const MAX_CUSTOM: usize = 64;
-const ICONS: [&str; 17] = [
+const ICONS: [&str; 18] = [
     "calculator",
     "units",
     "notes",
@@ -33,6 +33,7 @@ const ICONS: [&str; 17] = [
     "minify",
     "summary",
     "proof",
+    "inventory",
 ];
 const RESERVED: &[&str] = &[
     "插件",
@@ -135,6 +136,7 @@ pub enum Kind {
     Local(Vec<pipeline::Step>),
     Model(String),
     LanTransfer,
+    Inventory,
 }
 
 #[derive(Clone, Debug)]
@@ -177,6 +179,7 @@ impl Plugin {
         crate::locale::t(match self.kind {
             Kind::Model(_) => "在线模型 · 每次确认",
             Kind::LanTransfer => "局域网传文件 · 手动开启共享",
+            Kind::Inventory => "库存核对 · 仅本机",
             Kind::Local(_) => "本地文本处理",
             _ => "系统插件",
         })
@@ -331,12 +334,11 @@ impl Plugin {
                 }
                 Kind::Model(prompt)
             }
-            (None, None, Some(capability)) => {
-                if capability != "lan-transfer" || raw.get("example").is_some() {
-                    return Err("仅支持 lan-transfer 宿主能力，且不能带本地测试。".into());
-                }
-                Kind::LanTransfer
-            }
+            (None, None, Some(capability)) => match (capability.as_str(), raw.get("example")) {
+                (Some("lan-transfer"), None) => Kind::LanTransfer,
+                (Some("inventory-check"), None) => Kind::Inventory,
+                _ => return Err("不支持此宿主能力，或包含了本地测试。".into()),
+            },
             _ => return Err("请在 steps、prompt 和 capability 中选择一种插件模式。".into()),
         };
         let mut entry = Self {

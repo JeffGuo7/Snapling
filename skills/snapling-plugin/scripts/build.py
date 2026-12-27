@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
 LIMIT = 32 * 1024
-ICONS = "calculator units notes ocr picker package text code spark link transfer counter encode decode minify summary proof".split()
+ICONS = "calculator units notes ocr picker package text code spark link transfer counter encode decode minify summary proof inventory".split()
 LEGACY_ICONS = set(ICONS[:10])
 RESERVED = set("""
 翻译 fy fanyi translate translation 英汉 中英互译
@@ -184,8 +184,10 @@ def validate(data):
     require(len(data.keys() & {"steps", "prompt", "capability"}) == 1,
             "steps、prompt 与 capability 必须且只能选择一种")
     if "capability" in data:
-        require(data["capability"] == "lan-transfer", "仅支持 lan-transfer 宿主能力")
+        require(data["capability"] in ("inventory-check", "lan-transfer"), "不支持此宿主能力")
         require("example" not in data, "宿主能力插件不能包含 example")
+        if data["capability"] == "inventory-check":
+            return "库存核对声明检查通过，未读取表格"
         return "局域网传文件声明检查通过，未启动共享"
     if "prompt" in data:
         require(text(data["prompt"], "prompt", 1, 2048).strip(), "prompt 不能为空白")
@@ -222,9 +224,9 @@ def load(path):
 def for_legacy(data):
     """Return a copy for Snapling 0.8.0. The text operation must not change."""
     validate(data)
-    require("capability" not in data, "轻划 0.8.0 不支持局域网传文件")
+    require("capability" not in data, "轻划 0.8.0 不支持宿主能力")
     icons = {"counter": "text", "encode": "link", "decode": "link", "minify": "code",
-             "summary": "spark", "proof": "spark", "transfer": "package"}
+             "summary": "spark", "proof": "spark", "transfer": "package", "inventory": "package"}
     result = {k: v for k, v in data.items() if k != "locales"}
     result["icon"] = icons.get(data["icon"], data["icon"])
     require(result["icon"] in LEGACY_ICONS, "轻划 0.8.0 不支持该图标")

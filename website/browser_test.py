@@ -218,7 +218,12 @@ def gestures(page):
     expect(page.locator("#empty a")).to_be_focused()
     assert page.locator("#empty a").get_attribute("href").endswith("#q=nothing-matches-this")
     page.locator("#clear").click()
-    expect(row).to_have_count(4)
+    expect(row).to_have_count(5)
+    query.fill("SKU")
+    expect(row).to_have_count(1)
+    assert row.get_attribute("href").endswith("#id=shopdesk.inventory-check")
+    expect(row.locator(".required")).to_contain_text("0.10")
+    page.locator("#clear").click()
     expect(page.locator(".steps li")).to_have_count(3)
     page.locator("#copy-page").click()
     canonical = page.locator('link[rel="canonical"]').get_attribute("href")
@@ -310,7 +315,7 @@ def main():
         assert plain.locator("#film").get_attribute("href").endswith("/en.mp4")
         expect(plain.locator("#email")).to_be_visible()
         expect(plain.locator("#copy-email")).to_be_hidden()
-        expect(plain.locator("#featured a")).to_have_count(4)
+        expect(plain.locator("#featured a")).to_have_count(5)
         browser.close()
 
 

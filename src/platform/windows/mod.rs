@@ -7,10 +7,13 @@ mod desktop_test;
 mod draw;
 mod files;
 mod input;
+mod inventory;
 mod lan;
 mod lan_files;
 mod languages;
 mod ocr;
+#[path = "../../windows_package.rs"]
+mod package;
 mod panel;
 mod pick;
 mod picture;
@@ -21,6 +24,7 @@ mod selection;
 mod sheet;
 mod smooth;
 mod startup;
+mod update;
 mod wake;
 mod worker;
 use snapling::{engine, tools, tools::Action};
@@ -775,6 +779,7 @@ impl App {
 unsafe fn run() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     languages::init();
+    update::cleanup_after_restart();
     let class = wide("Snapling.Light.1");
     let title = wide("轻划");
     let installing = std::env::args_os()

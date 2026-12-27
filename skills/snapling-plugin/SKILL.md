@@ -1,6 +1,6 @@
 ---
 name: snapling-plugin
-description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling 插件。适用于接到自然语言需求后交付本地文本处理、在线模型指令或局域网传文件插件，以及排查插件格式和导入冲突。轻划主程序开发、其他软件的插件不适用。
+description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling 插件。适用于接到自然语言需求后交付本地文本处理、在线模型指令、库存核对或局域网传文件插件，以及排查插件格式和导入冲突。轻划主程序开发、其他软件的插件不适用。
 ---
 
 # 制作轻划插件
@@ -12,6 +12,7 @@ description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling �
 - 能用本机字符串变换完成的优先用 `steps`。参考[标题转短链名](assets/slug.snapling)、[JSON 美化](assets/json.snapling)、[新品商品名](assets/new-product-title.snapling)。输入框按单行处理，粘贴多行时会合并。输出可多行。
 - 摘要、润色等语义任务用 `prompt`。参考[中文润色](assets/polish.snapling)。说明目标、保留事项和输出格式。用户输入由宿主单独附上，不使用占位符。Windows 上每次执行前由用户确认，可能计费。插件不携带凭证、供应商或 URL，也不能替用户批准发出请求。不要自动进行真实在线测试。
 - 局域网互传文件用 `"capability":"lan-transfer"`。参考[局域网传文件](assets/lan-transfer.snapling)。需要 Windows 版轻划 0.9.0+。清单只声明入口，不设地址、端口、目录或命令。宿主负责选网卡、开启共享、展示二维码和收发文件。
+- 对比两份库存表使用 `"capability":"inventory-check"`，参考[库存核对](assets/inventory.snapling)。需要 Windows 轻划 0.10.0+，宿主提供原表、新表、货号列、数量列和结果导出。用户主动选择、拖入或粘贴表格，全程本机处理。清单不能指定输入路径、输出路径、公式或命令。
 - 需要读磁盘、监听按键、执行任意代码、自绘窗口、调用指定网络接口、操作剪贴板或截图的需求，说明 v1 能力边界。若需要新能力，先讨论宿主扩展。不得把脚本塞进字段，或把本地任务擅自改成上传内容的任务。
 
 ## 单文件协议 v1
@@ -25,9 +26,9 @@ description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling �
 | `version` | 三段十进制版本号，如 `1.0.0`。更新时递增 |
 | `name`、`description` | 必填，分别 1–24、1–72 字。名称清晰，描述给出操作或示例 |
 | `aliases` | 必填数组，0–12 项，每项 1–32 字。与名称、系统指令和现有插件大小写不敏感去重。优先中文短词、拼音、英文名称 |
-| `icon` | 选一个内置图标。通用为 `calculator units notes ocr picker package text code spark link`，0.9.0+ 还支持 `transfer counter encode decode minify summary proof`。无合适项用 `package` |
+| `icon` | 选一个内置图标。通用为 `calculator units notes ocr picker package text code spark link`，0.9.0+ 还支持 `transfer counter encode decode minify summary proof`，0.10.0+ 支持 `inventory`。无合适项用 `package` |
 | `locales` | 0.9.0+ 可选。仅支持 `zh-CN en-US ja-JP ko-KR`。每项只含 `name` 1–32 字与 `description` 1–96 字，缺失语言回退到顶层文案 |
-| `steps`、`prompt` 或 `capability` | 三选一。`steps` 含 1–16 步。`prompt` 为 1–2048 字指令。`capability` 只接受字符串 `lan-transfer` |
+| `steps`、`prompt` 或 `capability` | 三选一。`steps` 含 1–16 步。`prompt` 为 1–2048 字指令。`capability` 只接受字符串 `lan-transfer` 或 `inventory-check` |
 | `example` | 仅 `steps` 可用。对象仅含 `input` 与 `output` 字符串。提供可复测的普通样例，轻划导入会校验。不要放用户隐私或密钥 |
 
 ### 语言与兼容性
@@ -73,7 +74,7 @@ python scripts/build.py /work/manifest.json -o /work/my-tool.snapling
 python scripts/build.py --check /work/my-tool.snapling
 ```
 
-需要兼容 0.8.0 时另存文本插件，运行 `python scripts/build.py /work/my-tool.snapling --legacy -o /work/my-tool-0.8.snapling`。它会移除多语言标签、替换不兼容的图标，保留同一 ID 和实际处理逻辑。选择与宿主匹配的一份安装即可。0.8.0 不支持传文件。
+需要兼容 0.8.0 时另存文本插件，运行 `python scripts/build.py /work/my-tool.snapling --legacy -o /work/my-tool-0.8.snapling`。它会移除多语言标签、替换不兼容的图标，保留同一 ID 和实际处理逻辑。选择与宿主匹配的一份安装即可。0.8.0 不支持宿主能力。库存核对的格式检查不会读取文件，在 Windows 0.10.0+ 选择「载入示例」核对差异并试导出。
 
 本地模式要验证一个典型样例，并尝试中文、空格或非法输入。检查器只检查文件和样例，无法预知对方机器上的名称冲突。缺少 Python 时仍可直接写 JSON 成品并对照规范检查，说明未运行脚本。模型模式报告格式检查结果，明确有无真实请求。
 

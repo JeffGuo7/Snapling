@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 pub const HELP: &str = "snapling --plugins | --list-plugins | --install-plugin FILE.snapling [--replace]
 snapling --remove-plugin ID | --run-plugin ID
 Use UTF-8 text on stdin or PNG for system.extract. system.notes reads on empty stdin, writes one line, clears with --clear.
-This build supports local actions only. Model and LAN transfer plugins require Windows.";
+This build supports local actions only. Model, inventory and LAN transfer plugins require Windows.";
 const WINDOWS_ONLY: &str = "模型和局域网传文件插件需使用支持对应能力的 Windows 版轻划。";
 const MISSING: &str = "找不到该插件。使用 --list-plugins 查看插件 ID。";
 
@@ -20,7 +20,10 @@ fn path() -> Result<PathBuf> {
 }
 
 fn available(p: &Plugin) -> bool {
-    !matches!(p.kind, Kind::Picker | Kind::Model(_) | Kind::LanTransfer)
+    !matches!(
+        p.kind,
+        Kind::Picker | Kind::Model(_) | Kind::LanTransfer | Kind::Inventory
+    )
 }
 
 fn local(file: &Path) -> Result<Plugin> {
@@ -69,7 +72,7 @@ pub fn search(text: &str) {
 fn run(plugin: &Plugin, path: &Path) -> Result<String> {
     match plugin.kind {
         Kind::Picker => Err(MISSING.into()),
-        Kind::Model(_) | Kind::LanTransfer => Err(WINDOWS_ONLY.into()),
+        Kind::Model(_) | Kind::LanTransfer | Kind::Inventory => Err(WINDOWS_ONLY.into()),
         Kind::Extract => stdin_image(),
         Kind::Notes => {
             let text = stdin_text()?;
@@ -162,7 +165,7 @@ fn open(plugin: &Plugin, note: &Path) -> Result<()> {
             }
             _ => (),
         },
-        Kind::Model(_) | Kind::LanTransfer => return Err(WINDOWS_ONLY.into()),
+        Kind::Model(_) | Kind::LanTransfer | Kind::Inventory => return Err(WINDOWS_ONLY.into()),
         Kind::Picker => return Err(MISSING.into()),
         _ => {
             if let Some(text) = native::prompt(plugin.display_name(), plugin.summary(), t("运行"))?

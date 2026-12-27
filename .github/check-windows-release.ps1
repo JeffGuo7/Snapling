@@ -43,7 +43,24 @@ function Install-SnaplingRelease([string]$Folder, [string]$Version, [string]$Dig
         Remove-Item -LiteralPath $dir
         Write-Host "Blocked destination stopped safely with exit code $($attempt.ExitCode)."
     }
-    $setup = Start-Process -FilePath $file.FullName -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait @options
+    if ($TestTemp -and $env:FROM_VERSION -eq '0.9.2') {
+        # Simulate the About panel's verified handoff on a disposable VM only.
+        $name = 'SnaplingUpdate-' + [guid]::NewGuid().ToString('N').Substring(0,24)
+        $stage = New-Item -ItemType Directory -Path (Join-Path $env:LOCALAPPDATA $name)
+        $exe = Join-Path $stage.FullName 'Snapling-Install.exe'
+        Copy-Item -LiteralPath $file.FullName -Destination $exe
+        # -Wait would also wait for the restarted desktop process.
+        $setup = Start-Process -FilePath $exe -WorkingDirectory $stage.FullName -ArgumentList '/UPDATE' -WindowStyle Hidden -PassThru @options
+        if (!$setup.WaitForExit(60000)) { throw 'Update handoff timed out.' }
+        Start-Sleep -Seconds 6
+        $running = @(Get-Process -Name snapling -ErrorAction SilentlyContinue)
+        if ($running.Count -ne 1 -or $running[0].Path -ne "$dir\snapling.exe" -or
+            $running[0].Id -eq $app.Id -or (Test-Path -LiteralPath $stage.FullName)) {
+            throw 'Update did not relaunch exactly once or did not clean up.'
+        }
+    } else {
+        $setup = Start-Process -FilePath $file.FullName -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait @options
+    }
     if ($setup.ExitCode -ne 0) { throw "Setup for $Version returned $($setup.ExitCode)." }
     if ($TestTemp -and (Get-Content -LiteralPath $blocker -Raw) -cne 'untouched') { throw 'TEMP canary changed.' }
     $entry = Get-ItemProperty -LiteralPath $uninstall
@@ -56,6 +73,7 @@ function Install-SnaplingRelease([string]$Folder, [string]$Version, [string]$Dig
 }
 
 $digests = @{
+    '0.9.2' = '066ac7f1678d0eec8a57ee8269a56707b9b6ae654c8c621a5a66c26f878f0e54'
     '0.8.0' = '189c11f3aba7508c0509195dbde81b794e5c1cb3ff161bb82cbc7ade57adf47f'
     '0.9.1' = 'a5f52937b67cb4ce2c7b5c7d5d9bdb3d401b6a3acc2329a50ce75739997fd3be'
     '0.9.0' = '5d0ecc70b0cbb56e1ee8c9681b378813726177ff54e85aa1428dc8073664aac8'

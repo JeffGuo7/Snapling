@@ -4,6 +4,43 @@ const POLISH: &[u8] = include_bytes!("../../skills/snapling-plugin/assets/polish
 const PRETTY: &[u8] = include_bytes!("../../skills/snapling-plugin/assets/json.snapling");
 const LAN: &[u8] = include_bytes!("../../skills/snapling-plugin/assets/lan-transfer.snapling");
 
+const STOCK: &[u8] = include_bytes!("../../skills/snapling-plugin/assets/inventory.snapling");
+
+#[test]
+fn inventory_is_a_fixed_host_capability() {
+    let plugin = Plugin::parse(STOCK).unwrap();
+    assert!(matches!(plugin.kind, Kind::Inventory));
+    assert!(matches!(plugin.icon, Icon::Plugin(118)));
+    assert!(plugin.permission().contains("库存核对"));
+    assert!(plugin.transform("text").is_err());
+    let mut catalog = Catalog::default();
+    let idx = catalog.add(plugin).unwrap();
+    let mut search = Search::default();
+    for query in ["SKU", "库存", "盘点", "库存核对"] {
+        catalog.search(&mut search, query, false);
+        assert_eq!(search.current(), Action::Plugin(idx));
+    }
+    for (key, value) in [
+        ("steps", json!(["trim"])),
+        ("prompt", json!("anything")),
+        ("example", json!({"input":"a","output":"a"})),
+        ("capability", json!("open-url")),
+        ("capability", json!({"name":"inventory-check"})),
+        ("capability", Value::Null),
+        ("url", json!("https://example.org")),
+        ("command", json!("run")),
+        ("args", json!([])),
+        ("sheet", json!("Products")),
+        ("path", json!("./file")),
+    ] {
+        let mut raw: Value = serde_json::from_slice(STOCK).unwrap();
+        raw[key] = value;
+        // Enforce the same restrictions on import and when reloading a catalog.
+        assert!(Plugin::from_value(raw.clone(), true).is_err(), "{key}");
+        assert!(Plugin::from_value(raw, false).is_err(), "{key}");
+    }
+}
+
 #[test]
 fn lan_transfer_is_a_fixed_host_capability() {
     let plugin = Plugin::parse(LAN).unwrap();

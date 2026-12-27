@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "shopdesk.inventory-check",
+  "version": "1.0.0",
+  "name": "库存核对",
+  "description": "对比两张库存表，按货号找数量变化、缺项和重复项，可导出 Excel",
+  "aliases": [
+    "库存",
+    "盘点",
+    "对账",
+    "库存对比",
+    "库存差异",
+    "SKU",
+    "kucun",
+    "kchd",
+    "stock",
+    "inventory",
+    "stocktake",
+    "stock check"
+  ],
+  "icon": "inventory",
+  "capability": "inventory-check",
+  "locales": {
+    "en-US": {
+      "name": "Inventory check",
+      "description": "Compare stock by SKU, review missing or duplicate items and export differences to Excel."
+    },
+    "ja-JP": {
+      "name": "在庫照合",
+      "description": "2つの表を品番で照合し、数量の差、欠落、重複を確認して Excel に出力します。"
+    },
+    "ko-KR": {
+      "name": "재고 대조",
+      "description": "두 표의 상품 코드를 기준으로 수량 차이, 누락, 중복을 확인하고 Excel로 내보냅니다."
+    }
+  }
+}

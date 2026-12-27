@@ -21,9 +21,9 @@
 
 Snapling is a small Rust desktop app. Start with translation and screen capture, then pin your favorite tools. Capture, local OCR and local text tools work without a key. For translation, connect your own provider through the bundled Pi client. Windows users do not need to install Pi, Node.js or Python separately.
 
-> **[Snapling 0.9.2](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.2)** · Windows x64 · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.2/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.10.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.10.0)** · Windows x64 · 25.1 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.10.0/Snapling-Setup-x64.exe.sha256)
 >
-> Open About Snapling from the tray, click the swift in the launcher or search for “about”. Check your version, visit the website, plugin library or GitHub, and email the author or copy the address. The installer is unsigned. Still on 0.8? Use the [legacy plugins](https://plugins.snapling.net/?lang=en-US#v=0.8).
+> Use **About Snapling → Check for updates**. On 0.9.2 or earlier, install this EXE once. Future releases can be installed with **Update and restart**. The installer is unsigned. Still on 0.8? Use the [legacy plugins](https://plugins.snapling.net/?lang=en-US#v=0.8).
 
 ## Get started
 
@@ -68,6 +68,7 @@ Calculator, unit converter, quick note, text extraction and color picker are bui
 <p align="center"><img src="previews/plugins-en.png" width="516" alt="Search and page through plugins, filter by origin or pin to Home"></p>
 
 - Ctrl + D pins or unpins a tool. Ctrl + S exports a custom plugin. Ctrl + Delete asks before removal. **Library** opens the web catalog.
+- Add the free [Inventory check](https://plugins.snapling.net/?lang=en-US#id=shopdesk.inventory-check) plugin, search for `SKU` and try the sample or drop two tables. Check the SKU and quantity columns, review differences and duplicates, and export to Excel. The comparison runs entirely on your device.
 - After importing [LAN transfer](https://plugins.snapling.net/?lang=en-US#id=studio.lan-transfer), search for `lan` and start sharing. Anyone on the subnet with the link can upload and download over unencrypted HTTP. Use a trusted network. Save incoming files before ending the session.
 - Give your agent the entire [authoring skill](skills/snapling-plugin/) and an input/output example. [Preview or submit a plugin](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md#contribute-a-plugin).
 

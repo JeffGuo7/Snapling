@@ -23,6 +23,31 @@
     }
   },
   {
+    "id": "shopdesk.inventory-check",
+    "icon": "inventory",
+    "mode": "inventory-check",
+    "aliases": [
+      "库存",
+      "盘点",
+      "对账",
+      "库存对比",
+      "库存差异",
+      "SKU",
+      "kucun",
+      "kchd",
+      "stock",
+      "inventory",
+      "stocktake",
+      "stock check"
+    ],
+    "names": {
+      "zh": "库存核对",
+      "en": "Inventory check",
+      "ja": "在庫照合",
+      "ko": "재고 대조"
+    }
+  },
+  {
     "id": "example.json",
     "icon": "code",
     "mode": "steps",

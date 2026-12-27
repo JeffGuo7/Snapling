@@ -9,10 +9,12 @@ mod native;
 
 #[cfg(windows)]
 fn main() {
-    // The only unattended mode we support. Never forward arbitrary switches or
-    // let an argument select a program or installation directory.
+    // Never forward arbitrary switches or let callers select a destination.
     let silent = std::env::args_os().skip(1).any(|arg| arg == "/S");
-    let code = match native::install(silent) {
+    let update = std::env::args_os()
+        .skip(1)
+        .eq([std::ffi::OsStr::new("/UPDATE")]);
+    let code = match native::install(silent, update) {
         Ok(code) => code,
         Err(error) => {
             if !silent {

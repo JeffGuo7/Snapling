@@ -1,5 +1,5 @@
 use super::*;
-use std::env;
+use std::{env, fs::OpenOptions};
 
 #[test]
 fn deny_restricted_session_before_installation() {
@@ -132,4 +132,14 @@ fn child_sees_only_its_own_staging_directory() {
     drop(lock);
     drop(work);
     assert!(!dir.exists());
+}
+
+#[test]
+fn update_relaunch_requires_success_and_silent_install_stays_silent() {
+    assert!(restart(0, false, true));
+    assert!(!restart(5, false, true));
+    assert!(!restart(LAUNCH, false, true));
+    assert!(!restart(0, true, false));
+    assert!(restart(LAUNCH, false, false));
+    assert!(!restart(LAUNCH, true, false));
 }

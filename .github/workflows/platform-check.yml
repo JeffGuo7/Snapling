@@ -103,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: [clean, '0.8.0', '0.9.0', '0.9.1']
+        from: [clean, '0.8.0', '0.9.0', '0.9.1', '0.9.2']
     env:
       FROM_VERSION: ${{ matrix.from }}
     steps:
@@ -139,3 +139,22 @@ jobs:
           python -I -X utf8 website/check.py --installer dist/Snapling-Setup-x64.exe
       - name: Exercise setup with unavailable TEMP and TMP, then check the installed Pi runtime
         run: ./.github/check-windows-release.ps1
+
+  check-update:
+    name: About panel to public installer
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'JeffGuo7/Snapling' &&
+      startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the first public client with an updater for later releases
+        if: github.ref_name != 'v0.10.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.10.0 --pattern 'Snapling-Setup-x64.exe' --dir "$env:RUNNER_TEMP/baseline"
+      - name: Click Check for updates, accept the public release and verify the restart
+        run: python -u -I -X utf8 .github/check-update-ui.py

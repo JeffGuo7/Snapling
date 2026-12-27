@@ -54,9 +54,10 @@ def feature(item, lang, base, catalog, words):
     glyph = item["icon"]
     if not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+", ident) or not re.fullmatch(r"[a-z-]+", glyph):
         raise ValueError(f"Invalid featured plugin: {ident}")
-    mode = {"lan-transfer": "network", "steps": "local", "prompt": "online"}[item["mode"]]
-    note = (f'<small class="required">{words["transferVersion"]}</small>' if mode == "network"
-            else f'<small>{words[mode]}</small>')
+    mode = {"inventory-check": "local", "lan-transfer": "network", "steps": "local", "prompt": "online"}[item["mode"]]
+    required = {"inventory-check": "inventoryVersion", "lan-transfer": "transferVersion"}.get(item["mode"])
+    note = (f'<small class="required">{text(words[required])}</small>' if required
+            else f'<small>{text(words[mode])}</small>')
     terms = " ".join([ident, *item["aliases"], *item["names"].values(), words[mode]])
     return (f'<li data-words="{text(terms)}"><a href="{catalog}#id={ident}">'
             f'<img width="37" height="37" loading="lazy" alt="" src="{base}assets/{glyph}.svg">'

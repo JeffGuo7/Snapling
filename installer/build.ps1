@@ -22,7 +22,7 @@ if ($LASTEXITCODE) {throw 'Cargo metadata failed'}
 $notices=foreach($dep in $metadata.packages){
     if(!$dep.source){continue}
     $folder=Split-Path $dep.manifest_path
-    $licenses=@(Get-ChildItem -LiteralPath $folder -File | Where-Object Name -Match '^(LICENSE(-MIT|-UNICODE)?(\.md)?|NOTICE(\.txt)?)$')
+    $licenses=@(Get-ChildItem -LiteralPath $folder -File | Where-Object Name -Match '^(LICENSE(-MIT|-MIT0|-BOOST|-UNICODE)?(\.md)?|NOTICE(\.txt)?)$')
     if (!$licenses) {throw "No license for $($dep.name)"}
     "===== $($dep.name) $($dep.version) ====="
     foreach($file in $licenses){ Get-Content -LiteralPath $file.FullName -Raw }

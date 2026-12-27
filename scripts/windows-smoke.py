@@ -195,7 +195,7 @@ process.stdin.on('data', chunk => {
         enter(title)
         about = wait(lambda: locate('Snapling.Light.1', title))
         initial = shot(about, 'about')
-        post(about, 0x100, 9)  # Tab selects the website without launching it.
+        post(about, 0x100, 9)  # Tab focuses Check for updates without contacting the site.
         assert shot(about, 'about-focus').tobytes() != initial.tobytes()
         post(about, 0x100, 27)
         wait(lambda: not g.IsWindow(about) and g.IsWindowVisible(bar))
@@ -277,6 +277,76 @@ process.stdin.on('data', chunk => {
         baseline = catalog.read_bytes()
         drop = folder / 'drop'
         drop.mkdir()
+        # Same drag/drop route as Explorer. Only the native Save As dialog is
+        # replaced by a fixed scratch path in the private test binary.
+        home()
+        enter('SKU')
+        title = ['库存核对', 'Inventory check', '在庫照合', '재고 대조'][original]
+        stock = wait(lambda: locate('Snapling.Light.1', title))
+        search = wait(lambda: g.FindWindowEx(stock, 0, 'Edit', None))
+        empty = shot(stock, 'inventory-empty')
+        assert not g.IsWindowVisible(search)
+
+        def click(x, y):
+            _, _, w, height = g.GetClientRect(stock)
+            post(stock, 0x201, 1, round(x*w/880) | round(y*height/618) << 16)
+
+        click(630, 32)
+        wait(lambda: g.IsWindowVisible(search))
+        example = shot(stock, 'inventory')
+        assert empty.tobytes() != example.tobytes()
+        click(493, 242)
+        assert shot(stock, 'inventory-review').tobytes() != example.tobytes()
+        click(155, 319)
+        dismiss(1, 'SOCK-2')
+        click(70, 242)
+        assert u.SendMessageW(search, 12, 0, 'TS-')
+        assert shot(stock, 'inventory-filter').tobytes() != example.tobytes()
+
+        def export():
+            import zipfile
+            from xml.etree import ElementTree
+            out = folder / 'report.xlsx'
+            click(776, 584)
+            wait(lambda: out.exists() and out.stat().st_size and g.IsWindowVisible(search))
+            with zipfile.ZipFile(out) as archive:
+                assert archive.testzip() is None
+                xml = ElementTree.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+                assert not xml.findall('.//{*}f')
+                data = [[''.join(c.itertext()) for c in row] for row in xml.findall('.//{*}row')]
+            out.unlink()
+            assert data[0][0] == 'SKU'
+            return data[1:]
+
+        filtered = export()
+        assert len(filtered) == 1 and filtered[0][:4] == ['TS-001', '48', '45', '-3'], filtered
+        click(504, 32)
+        wait(lambda: g.IsWindowVisible(search))
+        swapped = export()
+        assert len(swapped) == 1 and swapped[0][:4] == ['TS-001', '45', '48', '3'], swapped
+        click(760, 30)
+        wait(lambda: not g.IsWindowVisible(search))
+        a, b = drop / 'A 盘点.csv', drop / 'B 재고.tsv'
+        a.write_text('SKU,Quantity\n' + ''.join(
+            f'{i:05d},5\n' for i in range(4225)), encoding='utf-8-sig')
+        b.write_text('Qty\tSKU\n' + ''.join(
+            f'{6 if i % 100 == 0 else 5}\t{i:05d}\n' for i in reversed(range(4225))), encoding='utf8')
+        post(stock, 0x80c0)
+        wait(lambda: g.IsWindowVisible(search))
+        assert shot(stock, 'inventory-import').tobytes() != example.tobytes()
+        post(stock, 0x100, 0x22)
+        shot(stock, 'inventory-page')
+        data = export()
+        assert len(data) == 43 and all(row[1:4] == ['5', '6', '1'] for row in data), data[:1]
+        assert {row[0] for row in data} == {f'{i:05d}' for i in range(0, 4225, 100)}
+        a.unlink()
+        b.unlink()
+        if language == 'zh-CN' and os.environ.get('SNAPLING_TEST_XLSX') == '1':
+            from inventory_smoke import workbooks
+            workbooks(folder, stock, search, (wait, post, click, shot, dismiss))
+        post(stock, 0x100, 27)
+        wait(lambda: not g.IsWindow(stock))
+        assert catalog.read_bytes() == baseline
         additions = []
         for i in range(5):
             sample = dict(next(p for p in plugins if p['id'] == 'example.slug'),

@@ -105,6 +105,7 @@ unsafe fn export(plugin: &Plugin) -> Result<(), String> {
 
 fn permissions(p: &Plugin) -> &'static str {
     match p.kind {
+        Kind::Inventory => t("仅读取你选择或粘贴的表格，在本机核对。不会上传或修改原表。"),
         Kind::LanTransfer => {
             t("手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。")
         }
@@ -495,6 +496,11 @@ impl App {
         };
         let mut initial = String::new();
         match p.kind {
+            Kind::Inventory => {
+                self.hide();
+                inventory::show(self.host);
+                return;
+            }
             Kind::LanTransfer => {
                 self.hide();
                 lan::show();

@@ -543,3 +543,94 @@ Apple Vision 无法识别选区，请检查系统版本或安装本地 Tesseract
 无法打开链接。请访问 {}	Could not open the link. Visit {}	リンクを開けません。{} にアクセスしてください。	링크를 열 수 없습니다. {}에 접속하세요.
 无法打开邮件应用，请复制邮箱地址。	Could not open a mail app. Copy the email address instead.	メールアプリを開けません。アドレスをコピーしてください。	메일 앱을 열 수 없습니다. 이메일 주소를 복사해 주세요.
 无法打开关于窗口。	Could not open About Snapling.	情報ウィンドウを開けません。	Snapling 정보 창을 열 수 없습니다.
+检查更新	Check for updates	更新を確認	업데이트 확인
+稳定版	Stable	安定版	안정 버전
+正在检查更新…	Checking for updates…	更新を確認中…	업데이트 확인 중…
+已是最新版本	You're up to date	最新バージョンです	최신 버전입니다
+更新并重启	Update and restart	更新して再起動	업데이트 후 재시작
+正在下载	Downloading	ダウンロード中	다운로드 중
+正在校验…	Verifying…	検証中…	확인 중…
+发现新版本	Update available	新しいバージョンがあります	새 버전이 있습니다
+前往官网下载	Get from website	公式サイトへ	공식 사이트로
+连接失败，请检查网络	Check your connection	接続をご確認ください	네트워크 연결을 확인하세요
+校验失败，已停止更新	Verification failed	検証に失敗しました	파일 검증에 실패했습니다
+请检查磁盘空间和权限	Check disk space and access	空き容量と権限をご確認ください	저장 공간과 권한을 확인하세요
+无法启动安装程序	Can't start the installer	インストーラーを起動できません	설치 파일을 실행할 수 없습니다
+请先关闭局域网传输	Close LAN transfer first	LAN 転送を閉じてください	LAN 파일 전송을 먼저 닫으세요
+重试	Retry	再試行	다시 시도
+
+# Windows inventory reconciliation
+库存核对	Inventory check	在庫照合	재고 대조
+库存核对 · 仅本机	Inventory check · Local only	在庫照合 · 端末内のみ	재고 대조 · 로컬 전용
+仅读取你选择或粘贴的表格，在本机核对。不会上传或修改原表。	Only tables you select or paste are compared on this device. No uploads or edits to the originals.	選択または貼り付けた表を端末内で照合します。アップロードや元データの変更は行いません。	선택하거나 붙여넣은 표만 이 기기에서 대조합니다. 업로드하거나 원본을 변경하지 않습니다.
+不支持此宿主能力，或包含了本地测试。	Unsupported capability or unexpected example.	未対応の機能または不要なテストが含まれています。	지원되지 않는 기능이거나 불필요한 예제가 있습니다.
+仅在本机处理	Processed on this device	端末内で処理	이 기기에서만 처리
+交换 A/B	Swap A/B	A/B を入替	A/B 전환
+载入示例	Try sample	サンプルを試す	예시 불러오기
+原表	Original	元の表	원본
+新表	New	新しい表	새 표
+选取文件	Open file	ファイル選択	파일 열기
+拖入文件，或从 Excel 复制后粘贴	Drop a file or paste cells from Excel	ファイルをドロップするか Excel から貼り付け	파일을 놓거나 Excel에서 복사해 붙여넣기
+示例数据	Sample	サンプル	예시
+粘贴的表格	Pasted cells	貼り付けた表	붙여넣은 표
+{} 行	{} rows	{} 行	{}행
+表头	Header	見出し	머리글
+无表头	No header	見出しなし	머리글 없음
+数量	Quantity	数量	수량
+选择列	Pick column	列を選択	열 선택
+差异	Diff	差異	차이
+仅 A	A only	A のみ	A만
+仅 B	B only	B のみ	B만
+变化	Changed	変動	변동
+数量变化	Qty changed	数量変動	수량 변동
+仅原表	Only in A	元の表のみ	원본에만 있음
+仅新表	Only in B	新しい表のみ	새 표에만 있음
+待复核	Review	要確認	검토 필요
+一致	Same	一致	일치
+缺少货号	Missing SKU	品番なし	상품 코드 누락
+重复货号	Duplicate SKU	品番の重複	상품 코드 중복
+公式或特殊单元格	Formula or special cell	数式または特殊なセル	수식 또는 특수 셀
+数量缺失或格式错误	Invalid quantity	数量の欠落・書式エラー	수량 누락 또는 형식 오류
+负库存	Negative stock	在庫数が負の値	음수 재고
+更多行请导出查看	Export to view all rows	全行はエクスポートで確認	모든 행을 보려면 내보내세요
+原表数量	Original qty	元の数量	원본 수량
+新表数量	New qty	新しい数量	새 수량
+核对结果	Result	照合結果	대조 결과
+原表行号	Row A	元の行番号	원본 행 번호
+新表行号	Row B	新しい行番号	새 행 번호
+行号 A / B	Rows A / B	行番号 A / B	행 번호 A / B
+搜索货号	Find SKU	品番検索	상품 코드 검색
+两张表的货号和数量全部一致	All SKUs and quantities match	すべての品番と数量が一致しています	모든 상품 코드와 수량이 일치합니다
+没有符合条件的记录	No matching items	該当する項目はありません	일치하는 항목이 없습니다
+按货号核对两张库存表	Compare stock by SKU	品番で2つの在庫表を照合	상품 코드로 두 재고표 대조
+再放入一张表即可核对	Add the other table to compare	もう一方の表を追加してください	대조할 표를 하나 더 추가하세요
+检查货号列和数量列	Check the SKU and quantity columns	品番と数量の列を確認	상품 코드와 수량 열 확인
+选择原表和新表后，自动列出数量变化、缺项和异常。	Add both tables to see quantity changes, missing items and rows to review.	表を2つ選ぶと、数量の差、片方だけの品番、要確認の行を表示します。	두 표를 추가하면 수량 변동, 누락 및 검토할 항목이 표시됩니다.
+货号和数量应选不同的列，并至少保留一行数据。	Choose different columns for SKU and quantity and keep at least one data row.	品番と数量は別の列を選択し、データを1行以上残してください。	상품 코드와 수량을 서로 다른 열로 지정하고 데이터 행을 하나 이상 남겨 두세요.
+原文件保持不变	Original files stay unchanged	元のファイルは変更しません	원본 파일은 변경되지 않습니다
+{} 项 · 点击行查看详情	{} items · Select a row for details	{} 件 · 行をクリックして詳細を表示	{}개 · 행을 클릭하면 세부 정보가 표시됩니다
+导出 Excel	Export to Excel	Excel に出力	Excel로 내보내기
+导出到新工作簿	Save to a new workbook	新しいブックに保存	새 통합 문서에 저장
+工作簿已保存	Workbook saved	保存しました	통합 문서를 저장했습니다
+打开库存表	Open inventory file	在庫表を開く	재고표 열기
+正在准备复制…	Preparing to copy…	コピーの準備中…	복사 준비 중…
+正在导出…	Exporting…	出力中…	내보내는 중…
+正在核对…	Comparing…	照合中…	대조 중…
+正在读取表格…	Reading tables…	表を読み込み中…	표 읽는 중…
+用示例替换当前视图？原文件不会改变。	Replace this view with sample data? Your files will stay unchanged.	サンプルを表示しますか？ 元のファイルは変更しません。	현재 화면을 예시로 바꿀까요? 원본 파일은 변경되지 않습니다.
+请一次拖入一张或两张表格。	Drop one or two tables at a time.	一度に1つまたは2つの表をドロップしてください。	한 번에 한두 개의 표를 놓으세요.
+请为两张表分别选择货号列和数量列。	Select SKU and quantity for both tables.	両方の表で品番と数量の列を選択してください。	두 표 모두 상품 코드와 수량 열을 지정하세요.
+请使用 .xlsx 扩展名。	Use the .xlsx extension.	拡張子は .xlsx にしてください。	.xlsx 확장자를 사용하세요.
+请先复制包含货号和数量的表格区域。	Copy cells with SKU and quantity first.	品番と数量を含むセルをコピーしてください。	상품 코드와 수량이 있는 셀을 먼저 복사하세요.
+请先将文件保存到本机。	Save the file locally first.	ファイルを端末に保存してください。	먼저 이 기기에 파일을 저장하세요.
+表格过大，请拆分后重试。	This table is too large. Split it and try again.	表が大きすぎます。分割して再試行してください。	표가 너무 큽니다. 나누어 다시 시도하세요.
+找不到数据，请至少提供货号和数量两列。	No usable data. Include columns for SKU and quantity.	品番と数量の2列以上が必要です。	데이터가 없습니다. 상품 코드와 수량 열을 모두 포함하세요.
+文件已存在，请换一个新文件名。	File already exists. Choose another name.	ファイルが存在します。別の名前を付けてください。	파일이 이미 있습니다. 다른 이름을 지정하세요.
+无法启动后台任务，请重试。	Could not start the task. Try again.	処理を開始できません。再試行してください。	작업을 시작하지 못했습니다. 다시 시도하세요.
+后台任务失败，请重试。	The task failed. Try again.	処理に失敗しました。再試行してください。	작업이 실패했습니다. 다시 시도하세요.
+无法导出结果，请检查文件和磁盘空间。	Could not export. Check the file and disk space.	出力できません。ファイルと空き容量を確認してください。	내보낼 수 없습니다. 파일과 디스크 공간을 확인하세요.
+无法打开文件窗口，请重试。	Could not open the file dialog. Try again.	ファイルの選択画面を開けません。再試行してください。	파일 대화 상자를 열 수 없습니다. 다시 시도하세요.
+无法打开文件，请检查权限或关闭占用文件的程序。	Unable to open the file. Check permissions or close the app using it.	ファイルを開けません。アクセス権を確認するか、使用中のアプリを閉じてください。	파일을 열 수 없습니다. 권한을 확인하거나 사용 중인 앱을 닫으세요.
+无法打开窗口。	Could not open the window.	ウィンドウを開けません。	창을 열 수 없습니다.
+无法解析此工作簿，请另存为普通 XLSX 或粘贴表格。	Cannot read this workbook. Save as a standard XLSX or paste cells.	ブックを読み取れません。通常の XLSX で保存するか、セルを貼り付けてください。	통합 문서를 읽을 수 없습니다. 일반 XLSX로 저장하거나 셀을 붙여넣으세요.
+无法读取表格，请选 XLSX、UTF-8 CSV 或 TSV。	Choose an XLSX file or UTF-8 CSV or TSV.	XLSX または UTF-8 の CSV・TSV を選択してください。	XLSX 또는 UTF-8 CSV나 TSV를 선택하세요.

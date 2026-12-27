@@ -1,6 +1,6 @@
 [package]
 name = "snapling"
-version = "0.9.2"
+version = "0.10.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/JeffGuo7/Snapling"
@@ -10,15 +10,19 @@ description = "Lightweight desktop launcher with multilingual translation, scree
 serde_core = "1"
 serde_json = "1"
 png = "0.18"
+csv = "1.4"
+quick-xml = "0.43"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
+
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = ["Media_Ocr","Graphics_Imaging","Globalization","Storage_Streams","Win32_System_WinRT","Win32_UI_Accessibility","Win32_System_Com","Win32_Foundation","Win32_Graphics_Gdi","Win32_Graphics_DirectWrite","Win32_Graphics_Direct2D","Win32_Graphics_Direct2D_Common","Win32_Graphics_Dxgi_Common"] }
 windows-numerics = "0.3.1"
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation","Win32_Globalization","Win32_UI_Accessibility","Win32_Graphics_Gdi","Win32_Graphics_GdiPlus","Win32_Graphics_Dwm","Win32_Security","Win32_Security_Credentials","Win32_System_Com","Win32_System_LibraryLoader","Win32_System_Registry","Win32_System_Memory","Win32_System_DataExchange","Win32_System_Threading","Win32_UI_HiDpi","Win32_UI_Input_Ime","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation","Win32_Globalization","Win32_UI_Accessibility","Win32_Graphics_Gdi","Win32_Graphics_GdiPlus","Win32_Graphics_Dwm","Win32_Security","Win32_Networking_WinHttp","Win32_Security_Cryptography","Win32_Security_Credentials","Win32_System_Com","Win32_System_LibraryLoader","Win32_System_Registry","Win32_System_Memory","Win32_System_DataExchange","Win32_System_Threading","Win32_UI_HiDpi","Win32_UI_Input_Ime","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs"] }
 
 # The Windows installer entry point is built explicitly by installer/build.ps1.
 # Keep packaging-only APIs out of the desktop binary.
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_System_SystemServices"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_System_SystemServices"] }
 
 [[example]]
 name = "snapling-setup"

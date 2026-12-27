@@ -8,6 +8,7 @@ use windows_sys::Win32::{
 #[derive(Debug)]
 pub enum Problem {
     Restricted,
+    Update,
     Profile(io::Error),
     Path,
     Package,
@@ -28,7 +29,7 @@ fn locale(id: u16) -> usize {
 impl Problem {
     pub fn code(&self) -> i32 {
         match self {
-            Self::Restricted => 5,
+            Self::Restricted | Self::Update => 5,
             Self::Space(_) => 112,
             Self::Path => 206,
             Self::Package => 13,
@@ -38,6 +39,12 @@ impl Problem {
 
     fn message(&self, lang: usize) -> String {
         let message = match self {
+            Self::Update => [
+                "更新未完成。请关闭轻划后重试，或前往 snapling.net 下载最新安装包。",
+                "Update failed. Close Snapling and try again, or download the latest installer from snapling.net.",
+                "更新できませんでした。Snapling を終了して再試行するか、snapling.net から最新版をダウンロードしてください。",
+                "업데이트하지 못했습니다. Snapling을 종료하고 다시 시도하거나 snapling.net에서 최신 버전을 다운로드하세요.",
+            ],
             Self::Restricted => [
                 "Windows 限制了此安装程序的写入权限，安装尚未开始。请从 snapling.net 下载官方安装包，保存到个人「下载」文件夹后打开。受管理的设备请联系管理员。",
                 "Windows has restricted this installer. Setup has not started. Download Snapling from snapling.net to your personal Downloads folder and open it there. On a managed device, contact your administrator.",
@@ -122,6 +129,7 @@ mod tests {
         let error = || io::Error::from_raw_os_error(5);
         for issue in [
             Problem::Restricted,
+            Problem::Update,
             Problem::Space(126),
             Problem::Path,
             Problem::Package,

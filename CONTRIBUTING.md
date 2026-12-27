@@ -57,7 +57,9 @@ Copy-Item target\pi\* target\release\kernel
 
 使用 PowerShell 7、Windows SDK 和 NSIS 3 Unicode 运行 `./installer/build.ps1`。可用 `-MakeNSIS` 指定 makensis.exe。请发布 `dist/` 里的 `Snapling-Setup-x64.exe` 和同名 SHA-256 文件。`target/setup/` 内的 NSIS 文件仅供构建使用，单独运行会跳过临时目录和权限检查。
 
-在 `release/v<版本号>` 分支手动运行 CI，发布后再对同名的 `v<版本号>` 标签运行一次。分支从源码构建，标签下载并核验发布的 EXE。临时 Windows 环境会模拟 TEMP 和 TMP 不可用，检查全新安装、从运行中的 0.8.0 和 0.9.0 升级、笔记保留、目录清理和已安装的 Pi 模块。请在本机用 `cargo test --locked --release --example snapling-setup` 单独测试安装器逻辑。
+设置 `SNAPLING_TEST_XLSX=1` 并安装 openpyxl、XlsxWriter，可让 `scripts/windows-smoke.py` 在独立桌面额外核验工作簿导入和导出。发布后等官网版本清单同步，再在标签上运行检查更新测试。首次升级使用仅修改 Cargo 版本号的测试构建，点击真实按钮完成下载、安装、重启及设置保留检查。
+
+在 `release/v<版本号>` 分支手动运行 CI，发布后再对同名的 `v<版本号>` 标签运行一次。分支从源码构建，标签下载并核验发布的 EXE。临时 Windows 环境会模拟 TEMP 和 TMP 不可用，检查全新安装、从运行中的 0.8.0、0.9.0、0.9.1 和 0.9.2 升级、笔记保留、目录清理和已安装的 Pi 模块。请在本机用 `cargo test --locked --release --example snapling-setup` 单独测试安装器逻辑。
 
 在有 Windows 中英文 OCR 的机器上运行 `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`。使用固定中英文本校验识别和排版，不会调用实际服务商。运行 `cargo test --release --locked render_bench -- --ignored --nocapture --test-threads=1` 测面板与模拟 4K 框选绘制。
 
@@ -122,7 +124,15 @@ target/release/snapling --capture
 
 Use PowerShell 7, the Windows SDK and NSIS 3 Unicode to run `./installer/build.ps1`. Use `-MakeNSIS` for a custom makensis.exe path. Publish `Snapling-Setup-x64.exe` and its SHA-256 file from `dist/`. The intermediate NSIS executable in `target/setup/` skips the checks for permissions and temporary storage.
 
+On a public release tag, wait for the updated site manifest before running the About panel test. The first updater transition uses a throwaway build reporting the previous version. The test clicks the real update button, verifies the restart and checks that preferences survive. Use `SNAPLING_TEST_XLSX=1` with openpyxl and XlsxWriter to enable the workbook interoperability test in `scripts/windows-smoke.py`.
+
 Dispatch CI on `release/v<version>` to build from source. After uploading the release, dispatch it on `v<version>` to check the exact published EXE. Disposable Windows runners test unusable TEMP and TMP paths, clean installation, upgrades from running copies of 0.8.0 and 0.9.0, note preservation, workspace cleanup and the installed Pi runtime. Use `cargo test --locked --release --example snapling-setup` to test the launcher locally without installing the app.
+
+### Windows update checks
+
+The About panel reads [release.json](https://snapling.net/release.json) only on request. Publish a stable numeric version (three components), its Windows x64 EXE (at most 128 MiB) and the exact `.exe.sha256` sidecar to the matching GitHub tag before deploying the website metadata. Keep both assets immutable. The client constructs the versioned GitHub URLs, requires agreement with the site and verifies the file before running it. These checks do not authenticate the publisher independently of the release infrastructure.
+
+Run `cargo test --release --locked --bin snapling live_update_no_install -- --ignored --nocapture` for an opt-in public download, integrity and staging check without installation. On disposable release runners the 0.9.2 baseline exercises the `/UPDATE` handoff, including relaunch and cleanup. `/S` remains unattended with no relaunch. For a manual check, install a client containing this feature, publish a newer release, open **About Snapling → Check for updates** and confirm **Update and restart**. Verify the new version and existing preferences.
 
 With Windows OCR installed for English and Chinese, run `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`. These checks use fixed text for rendering and never invoke an online provider.
 

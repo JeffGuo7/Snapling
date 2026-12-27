@@ -34,6 +34,10 @@ pub fn defer_exit() -> bool {
     !h.is_null() && unsafe { PostMessageW(h, CLOSE_APP, 0, 0) != 0 }
 }
 
+pub fn is_open() -> bool {
+    RUNNING.load(Ordering::Acquire)
+}
+
 pub fn relabel() {
     let h = WINDOW.load(Ordering::Acquire) as HWND;
     if !h.is_null() {
