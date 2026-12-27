@@ -59,6 +59,27 @@ def movie(page, direct):
         expect(player).to_be_hidden()
 
 
+def movie_slow(browser, base):
+    # Hold metadata open and skip ahead on the JS clock. Native network events
+    # may arrive later, but the retry action must not depend on them.
+    page = browser.new_page(viewport={"width": 390, "height": 800})
+    page.clock.install()
+    page.goto(base + "en/")
+    held = []
+    page.route("**/media/en-lite.mp4", lambda route: held.append(route))
+    with page.expect_request("**/media/en-lite.mp4"):
+        page.locator("#film").click()
+    page.clock.fast_forward(8500)
+    status = page.locator("#film-status")
+    expect(status).to_have_text(status.get_attribute("data-progress"))
+    expect(page.locator("#film-retry")).to_be_visible()
+    expect(page.locator(".film-end a")).to_be_visible()
+    assert len(held) == 1
+    page.locator("#stop").click()
+    page.wait_for_function("!document.querySelector('video').hasAttribute('src')")
+    page.close()
+
+
 def movie_retry(browser, base):
     # Simulate a failed media request in this isolated tab, then let the retry
     # use the actual file. The download option should stay usable throughout.
@@ -222,27 +243,46 @@ def check(browser, base, code, language):
     page.on("response", lambda res: issues.append(f"{res.status} {res.url}") if res.status >= 400 else None)
     page.goto(base + code + "/")
     expect(page.locator("html")).to_have_attribute("lang", language)
+    assert [urlsplit(u).path for u in requests if "/railway" in u] == ["/assets/railway-wide.webp"]
     page.evaluate("document.fonts.ready")
     for width in (320, 360, 390, 768, 821, 955, 1024, 1280, 1440):
         page.set_viewport_size({"width": width, "height": 840})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (code, width)
         assert page.locator("h1").evaluate("h => h.offsetHeight / parseFloat(getComputedStyle(h).lineHeight) < 2.2"), (code, width)
+    page.locator(".contact-link").click()
+    expect(page.locator("#email")).to_be_in_viewport()
+    email = page.locator("#email").text_content()
+    assert page.locator("#email").get_attribute("href") == "mailto:" + email + "?subject=Snapling"
+    page.locator("#copy-email").click()
+    assert page.evaluate("window.testCopy") == email
     gestures(page)
     assert not any(urlsplit(url).path.endswith(".mp4") for url in requests)
     assert all(url.startswith(base) for url in requests), requests
     movie(page, direct=False)
     page.set_viewport_size({"width": 390, "height": 844})
+    requests.clear()
     page.goto(base + code + "/#film")
+    # Resizing the previous document may already have warmed the image cache.
+    assert page.locator(".scenery").evaluate("img => img.currentSrc.endsWith('/assets/railway-small.webp')")
+    assert not any("/railway-wide" in u for u in requests)
     movie(page, direct=True)
     page.locator("#more summary").click()
     expect(page.locator("#more a").first).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("#more a").first).to_be_hidden()
+    page.locator("#more summary").click()
+    page.locator('#more a[href="#contact"]').click()
+    expect(page.locator("#email")).to_be_in_viewport()
+    page.evaluate("() => { navigator.clipboard.writeText = async () => { throw Error('blocked'); }; }")
+    page.locator("#copy-email").click()
+    assert page.evaluate("getSelection().toString()") == email
     page.locator("#language summary").click()
     expect(page.locator("#language a")).to_have_count(4)
     change_to = "ja" if code == "en" else "en"
     page.locator(f'#language a[lang="{LANGS[change_to]}"]').click()
     expect(page.locator("html")).to_have_attribute("lang", LANGS[change_to])
+    assert page.url.endswith("/#contact")
+    expect(page.locator("#email")).to_be_in_viewport()
     page.goto(base)
     expect(page.locator("html")).to_have_attribute("lang", language)
     assert not issues, issues
@@ -259,11 +299,15 @@ def main():
         browser = pw.chromium.launch(channel=args.channel, headless=True)
         for code, tag in LANGS.items():
             check(browser, base, code, tag)
+        if not args.live:
+            movie_slow(browser, base)
         movie_retry(browser, base)
         plain = browser.new_page(java_script_enabled=False)
         plain.goto(base + "en/")
         expect(plain.locator(".primary").first).to_be_visible()
         assert plain.locator("#film").get_attribute("href").endswith("/en.mp4")
+        expect(plain.locator("#email")).to_be_visible()
+        expect(plain.locator("#copy-email")).to_be_hidden()
         expect(plain.locator("#featured a")).to_have_count(4)
         browser.close()
 

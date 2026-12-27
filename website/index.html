@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4f7f0">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; connect-src 'none'; object-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'$localeHash; base-uri 'none'; connect-src 'none'; object-src 'none'; form-action 'none'">
   <title>$title</title>
   <meta name="description" content="$description">
   <meta property="og:type" content="website">
@@ -20,22 +20,25 @@
   $alternate
   $auto
   <link rel="icon" href="${base}assets/swift.svg">
-  <link rel="preload" as="image" href="${base}assets/railway.webp">
+  <link rel="stylesheet" href="${base}site.css?v=5">
   <link rel="preload" as="font" href="${base}assets/$lang.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="${base}site.css?v=3">
-  <script type="module" src="${base}site.js?v=4"></script>
+  <script type="module" src="${base}site.js?v=5"></script>
 </head>
 <body id="top">
   $icons
   <a class="skip" href="#main">$skip</a>
   <div class="cover">
-    <img class="scenery" src="${base}assets/railway.webp" alt="" width="1921" height="819" fetchpriority="high">
+    <picture>
+      <source media="(max-width: 820px)" srcset="${base}assets/railway-small.webp">
+      <img class="scenery" src="${base}assets/railway-wide.webp" alt="" width="1921" height="819" fetchpriority="high">
+    </picture>
     <header class="wrap masthead">
       <a class="brand" href="${base}$lang/"><img src="${base}assets/swift.svg" width="40" height="40" alt="">$brand$wordmark</a>
       <nav>
         <a class="capture-link" href="#capture">$captureLink</a>
         <a class="start-link" href="#start">$guide</a>
         <a class="catalog-link" href="$plugins">$catalog$external</a>
+        <a class="contact-link" href="#contact">$contact</a>
         <a class="repo" href="$github">GitHub$external</a>
         <details id="language" class="dropdown">
           <summary aria-label="$languageName · $language" title="$language">$globe<span>$languageName</span>$down</summary>
@@ -47,6 +50,7 @@
             <a href="#capture">$captureLink</a>
             <a class="catalog-more" href="$plugins">$catalog$external</a>
             <a href="#start">$guide</a>
+            <a href="#contact">$contact</a>
             <a href="$github">GitHub$external</a>
           </div>
         </details>
@@ -180,13 +184,37 @@
         </div>
       </div>
     </section>
+    <section id="contact" aria-labelledby="contact-title">
+      <div class="wrap correspondence">
+        <div>
+          <h2 id="contact-title">$contactTitle</h2>
+          <p>$contactIntro</p>
+          <div class="address">
+            <a id="email" href="mailto:$email?subject=Snapling" dir="ltr">$email</a>
+            <button type="button" class="js-only" id="copy-email" aria-label="$copyEmail" title="$copyEmail"
+              data-success="$copiedEmail" data-fallback="$manual">$copyIcon</button>
+            <span role="status" id="email-status"></span>
+          </div>
+          <a class="report" href="$github/issues/new/choose">$report$external</a>
+          <p class="privacy">$contactHint</p>
+        </div>
+        <div class="postage" aria-hidden="true">
+          <div class="stamp"><span>Snapling</span></div>
+          <svg class="postmark" viewBox="0 0 220 108">
+            <circle cx="164" cy="54" r="50"/><circle cx="164" cy="54" r="44"/>
+            <path d="M3 35q18-10 36 0t36 0t36 0M3 48q18-10 36 0t36 0t36 0M3 61q18-10 36 0t36 0t36 0M3 74q18-10 36 0t36 0t36 0"/>
+            <path d="m132 61 21-24 11 13 9-10 23 21m-54-11 10 1 5 6 7-7m-24 18h48m-36 7h24"/>
+          </svg>
+        </div>
+      </div>
+    </section>
   </main>
   <footer class="wrap">
     <a class="brand" href="#top"><img src="${base}assets/swift.svg" width="32" height="32" alt="">$brand</a>
     <div class="footlinks">
       <a href="$docsURL">$manualLink</a>
       <a href="$github">$source</a>
-      <a href="$github/issues">$issues</a>
+      <a href="#contact">$contact</a>
       <a href="$github/blob/main/LICENSE">MIT</a>
     </div>
     <a class="up" aria-label="$top" title="$top" href="#top">$up</a>

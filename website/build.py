@@ -1,4 +1,6 @@
 """Build the standalone Snapling Pages site using only the Python standard library."""
+import base64
+import hashlib
 import json
 import re
 import shutil
@@ -10,6 +12,7 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 OUTPUT = ROOT / "target" / "website"
 GITHUB = "https://github.com/JeffGuo7/Snapling"
+CONTACT = "guojeff7@gmail.com"
 ORIGIN = "https://snapling.net/"
 PLUGINS = "https://plugins.snapling.net/"
 RELEASE = json.loads((SITE / "release.json").read_text(encoding="utf-8"))
@@ -94,10 +97,15 @@ def page(lang, *, home=False):
     examples = list(zip(read(source)["sentences"], words["sentences"], strict=True))
     tickets = read("tickets")
     template = Template((SITE / "index.html").read_text(encoding="utf-8"))
+    # Only the language redirect is synchronous. Hash the exact UTF-8 text
+    # inserted below so the root does not need an extra round trip or unsafe-inline.
+    locale = (SITE / "locale.js").read_text(encoding="utf-8").strip() if home else ""
+    digest = base64.b64encode(hashlib.sha256(locale.encode()).digest()).decode()
     return template.substitute(
         **data, origin=ORIGIN, canonical=f"{ORIGIN}{lang}/", icons=symbols,
         lang=lang, tag=tag, fromTag=from_tag, languageName=label, base=base, github=GITHUB,
-        auto='<script src="./locale.js"></script>' if home else "",
+        auto=f"<script>{locale}</script>" if home else "",
+        localeHash=f" 'sha256-{digest}'" if home else "", email=text(CONTACT),
         wordmark='<span>Snapling</span>' if lang == "zh" else "",
         alternate="\n  ".join(
             [f'<link rel="alternate" hreflang="{l}" href="{ORIGIN}{k}/">' for k, (l, _) in LANGS.items()]
@@ -134,6 +142,8 @@ def build():
         ".nojekyll": "",
         "LICENSE.txt": ROOT / "LICENSE",
         "site.js": SITE / "site.js", "locale.js": SITE / "locale.js", "site.css": SITE / "site.css",
+        "assets/railway-small.webp": SITE / "assets/railway-small.webp",
+        "assets/railway-wide.webp": SITE / "assets/railway-wide.webp",
         "assets/railway.webp": SITE / "assets/railway.webp",
         "assets/swift.svg": ROOT / "assets/swift.svg",
         "assets/translate.svg": ROOT / "assets/translate.svg",

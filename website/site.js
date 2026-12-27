@@ -236,6 +236,28 @@ function share() {
   hash.onclick = () => copy(hash, id("checksum").textContent);
 }
 
+function contact() {
+  const button = id("copy-email");
+  const email = id("email");
+  const status = id("email-status");
+  let timer;
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(email.textContent);
+      status.textContent = button.dataset.success;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(email);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = button.dataset.fallback;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => { status.textContent = ""; }, 3200);
+  };
+}
+
 function launcher() {
   const search = id("query");
   const rows = [...id("featured").children];
@@ -293,7 +315,7 @@ function film() {
   function preferLite() {
     const link = navigator.connection;
     if (matchMedia("(max-width: 600px)").matches || link?.saveData || link?.downlink < 1.6) return true;
-    const cover = performance.getEntriesByType("resource").find(r => r.name.endsWith("/assets/railway.webp"));
+    const cover = performance.getEntriesByName(document.querySelector(".scenery").currentSrc, "resource")[0];
     return cover?.transferSize > 0 && cover.duration > 0 && cover.transferSize / cover.duration < 200;
   }
   let chosen = false;
@@ -301,22 +323,33 @@ function film() {
   const status = id("film-status");
   const retry = id("film-retry");
   const caption = status.textContent;
-  let pending, jumpTimer, target = 0;
+  let pending, slow, jumpTimer, target = 0;
   function cancelJump() {
     clearTimeout(jumpTimer);
     target = 0;
   }
   function ready() {
     clearTimeout(pending);
+    clearTimeout(slow);
+    pending = slow = undefined;
     if (status.textContent !== caption) status.textContent = caption;
     retry.hidden = true;
   }
-  function buffering() {
-    clearTimeout(pending);
-    pending = setTimeout(() => {
-      if (dialog.open && !video.error && !video.paused && video.readyState < 3) status.textContent = status.dataset.progress;
-    }, 1200);
+  function waiting() {
+    return dialog.open && !video.error && (!video.readyState || video.seeking || (!video.paused && video.readyState < 3));
   }
+  function buffering() {
+    if (pending !== undefined) return;
+    pending = setTimeout(() => {
+      if (waiting()) status.textContent = status.dataset.progress;
+    }, 1200);
+    // Slow connections can trickle data without firing "stalled". Leave
+    // the download running and let the viewer decide whether to retry.
+    slow = setTimeout(() => {
+      if (waiting()) retry.hidden = false;
+    }, 8000);
+  }
+  video.addEventListener("loadstart", buffering);
   video.addEventListener("waiting", buffering);
   video.addEventListener("play", cancelJump);
   video.addEventListener("seeking", () => {
@@ -325,17 +358,15 @@ function film() {
   });
   video.addEventListener("stalled", () => {
     if (target) return jump(target);
-    if (dialog.open && (!video.readyState || (!video.paused && video.readyState < 3))) {
-      retry.hidden = false;
-    }
+    if (waiting()) retry.hidden = false;
   });
-  video.addEventListener("loadedmetadata", () => { if (video.paused && !target) ready(); });
+  video.addEventListener("loadedmetadata", () => { if (video.paused && !target && !video.seeking) ready(); });
   video.addEventListener("playing", ready);
-  video.addEventListener("pause", () => { if (!video.error && !target) ready(); });
+  video.addEventListener("pause", () => { if (!video.error && !target && !video.seeking && video.readyState) ready(); });
   video.addEventListener("error", () => {
     if (!dialog.open || !video.error) return;
     cancelJump();
-    clearTimeout(pending);
+    ready();
     status.textContent = status.dataset.error;
     retry.hidden = false;
   });
@@ -408,7 +439,7 @@ function film() {
   video.addEventListener("timeupdate", highlight);
   video.addEventListener("seeked", () => {
     highlight();
-    if (!video.error && video.readyState >= 3) ready();
+    if (!video.error && (video.paused || video.readyState >= 3)) ready();
   });
   function jump(at) {
     cancelJump();
@@ -443,6 +474,7 @@ function film() {
 
 menus();
 share();
+contact();
 selection();
 capture();
 launcher();

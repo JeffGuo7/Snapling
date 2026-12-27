@@ -1,5 +1,6 @@
 """Check all published pages and the README media without a JS dependency tree."""
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -35,7 +36,7 @@ class Page(HTMLParser):
         if "id" in data:
             assert data["id"] not in self.ids, data["id"]
             self.ids.add(data["id"])
-        for key in ("src", "href", "data-poster", "data-lite"):
+        for key in ("src", "srcset", "href", "data-poster", "data-lite"):
             if key in data:
                 href = data[key]
                 self.urls.add(href)
@@ -71,7 +72,13 @@ def check(lang):
     assert f'<code id="checksum">{RELEASE["sha256"]}</code>' in html
     assert f'Windows x64 · v{VERSION} · {RELEASE["bytes"] / 2**20:.1f} MiB' in html
     assert re.search(r'<p class="version">[^<]*' + re.escape(VERSION), html)
+    assert {"contact", "email", "copy-email", "email-status"} <= page.ids
+    assert "#contact" in page.urls and "https://github.com/JeffGuo7/Snapling/issues/new/choose" in page.urls
+    email = re.search(r'id="email" href="(mailto:([^?"]+)\?subject=Snapling)" dir="ltr">([^<]+)</a>', html)
+    assert email and email[2] == email[3] and re.fullmatch(r"[a-zA-Z0-9.+_-]+@[a-zA-Z0-9.-]+", email[2])
     for href in page.urls:
+        if href == email[1]:
+            continue
         if href.startswith("#"):
             assert href[1:] in page.ids, href
         url = urlsplit(urljoin(folder.as_uri() + "/", href))
@@ -112,6 +119,14 @@ if __name__ == "__main__":
         assert digest == RELEASE["sha256"]
         assert exe.with_suffix(".exe.sha256").read_bytes() == f"{digest}  {ASSET}\n".encode()
         print(f"Verified {ASSET} v{VERSION} and SHA-256 {digest}")
+    home = (SITE / "index.html").read_text(encoding="utf8")
+    script = (SITE / "locale.js").read_text(encoding="utf8").strip()
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    assert f"<script>{script}</script>" in home and f"'sha256-{digest}'" in home
+    assert "unsafe-inline" not in home and 'src="./locale.js"' not in home
+    for size, budget in (("small", 45_000), ("wide", 115_000)):
+        artwork = SITE / "assets" / f"railway-{size}.webp"
+        assert artwork.stat().st_size <= budget and artwork.read_bytes()[8:12] == b"WEBP"
     codes = ("zh", "en", "ja", "ko")
     assert f"Sitemap: {ORIGIN}sitemap.xml" in (SITE / "robots.txt").read_text(encoding="utf8").splitlines()
     urls = ElementTree.parse(SITE / "sitemap.xml").findall("{*}url/{*}loc")

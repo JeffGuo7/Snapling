@@ -24,6 +24,7 @@
 }
 
 :root {
+  --landscape: url(assets/railway-wide.webp);
   --ink: #082f36;
   --pine: #006e60;
   --leaf: #077f70;
@@ -326,7 +327,7 @@ kbd {
   padding: 3.75cqw 4.9cqw;
   line-height: 1.3;
   font-weight: 720;
-  background: url(assets/railway.webp) 50% 68% / cover;
+  background: var(--landscape) 50% 68% / cover;
   letter-spacing: -.04em;
 }
 .info {
@@ -428,6 +429,47 @@ code { display: block; word-break: break-all; max-width: 36ch; user-select: all;
 .questions summary { display: flex; text-align: left; font-size: 1.07rem; font-weight: 700; padding-block: 1.24rem; justify-content: space-between }
 .questions details[open] summary svg { transform: rotate(45deg) }
 .questions details p { margin: -.3rem 0 1.5rem }
+/* The last stop on the route doubles as a postcard. Reuse the hero artwork. */
+#contact { background: var(--ink); color: var(--paper) }
+#contact :focus-visible { outline-color: var(--mint) }
+.correspondence {
+  display: grid;
+  grid-template-columns: 1fr 34%;
+  gap: 5%;
+  align-items: center;
+  padding-block: clamp(3.6rem, 6vw, 6rem);
+}
+.correspondence h2 { font-family: inherit; font-size: clamp(2rem, 3.5vw, 3rem) }
+.correspondence p { max-width: 50ch; color: #daeee8; margin-top: 1rem; text-wrap: pretty }
+.address { display: flex; align-items: center; gap: .55rem; position: relative; margin: .65rem 0 2rem }
+#email { color: var(--mint); font-size: clamp(1.12rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.018em }
+#copy-email { width: 44px; height: 44px; color: var(--mint); border-radius: 50%; border: 1px solid #5c8e88 }
+#email-status { position: absolute; top: 100%; color: var(--mint); font-size: .88rem }
+.report { min-height: 44px; font-weight: 700; gap: .3em }
+.report:hover, #email:hover { text-decoration: underline; text-underline-offset: .25em }
+#copy-email:is(:hover, :focus-visible) { background: var(--mint); color: var(--ink) }
+.correspondence .privacy { font-size: .9rem; color: #bbd6d2; margin-top: .18rem; max-width: 62ch }
+.postage { position: relative; width: 100%; max-width: 24rem; justify-self: end; pointer-events: none }
+.stamp {
+  width: 69%;
+  margin-left: auto;
+  padding: 5%;
+  aspect-ratio: 1.18;
+  transform: rotate(7deg);
+  background: var(--paper);
+  mask: linear-gradient(black 0 0) center / calc(100% - 12px) calc(100% - 12px) no-repeat,
+    radial-gradient(circle, black 67%, transparent 72%) 0 0 / 12px 12px round;
+}
+.stamp span {
+  display: block;
+  height: 100%;
+  padding: 5%;
+  background: var(--mist) var(--landscape) 97% bottom / cover;
+  font: 800 clamp(.9rem, 1.6vw, 1.36rem)/1.1 Manrope, sans-serif;
+  letter-spacing: -.04em;
+  color: var(--ink);
+}
+.postmark { position: absolute; left: 0; bottom: -17%; width: 59%; height: auto; color: #b5ffed; mix-blend-mode: difference; transform: rotate(-12deg) }
 footer { padding-block: 2.7rem }
 footer .brand { font-size: 1.34rem }
 .footlinks { color: var(--muted); font-size: .92rem; margin-left: auto; gap: 1.6rem }
@@ -479,10 +521,9 @@ html:has(dialog[open]) { overflow: hidden }
   .side.translated { transition: clip-path .56s cubic-bezier(.63,0,.25,1), visibility 0s }
   .show-translation .original { transition: visibility 0s .56s }
   .ticket:not(.show-translation,.between) .translated { transition-delay: 0s, .56s }
-  .translation { animation: enter .54s .06s cubic-bezier(.22,.75,.28,1) both }
-  #phrase[aria-expanded="true"] mark { animation: select .55s .26s cubic-bezier(.26,.04,.24,1) both }
-  .pointer { animation: point .55s .26s cubic-bezier(.26,.04,.24,1) both }
-  #card.arriving { animation: enter .45s .7s cubic-bezier(.22,.77,.27,1) both }
+  #phrase[aria-expanded="true"] mark { animation: select .38s .06s cubic-bezier(.26,.04,.24,1) both }
+  .pointer { animation: point .38s .06s cubic-bezier(.26,.04,.24,1) both }
+  #card.arriving { animation: enter .33s .32s cubic-bezier(.22,.77,.27,1) both }
   @keyframes select { from { background-size: 0 100% } }
   @keyframes point { from { right: 95%; transform: translateY(-4px) } }
   @keyframes enter { from { opacity: 0; transform: translateY(12px) } }
@@ -502,6 +543,7 @@ html:has(dialog[open]) { overflow: hidden }
   .lead:lang(en) { max-width: 24em }
 }
 @media (max-width: 955px) {
+  nav { gap: 1rem; font-size: .91rem }
   :root { --gutters: 4.8vw }
   .hero { grid-template-columns: 1fr 1fr; gap: 1.85rem }
   .actions { gap: .8rem; font-size: .94rem }
@@ -527,7 +569,8 @@ html:has(dialog[open]) { overflow: hidden }
   .brand img { width: 34px; height: 34px }
   .masthead { padding-block: 1.14rem }
   nav { gap: 1.3rem; font-size: .91rem }
-  .repo, .capture-link, .start-link { display: none }
+  :root { --landscape: url(assets/railway-small.webp) }
+  .repo, .capture-link, .contact-link, .start-link { display: none }
   #more { display: block }
   .cover::before { display: none }
   .scenery {
@@ -564,6 +607,13 @@ html:has(dialog[open]) { overflow: hidden }
   .up { margin-left: 1rem }
 }
 @media (max-width: 575px) {
+  .correspondence { display: block; position: relative }
+  .postage { position: absolute; right: 0; top: 1.95rem; width: 5.65rem }
+  .stamp { padding: 6%; mask-size: calc(100% - 6px) calc(100% - 6px), 6px 6px }
+  .stamp span { font-size: .44rem }
+  .correspondence h2 { font-size: 1.85rem }
+  .address { gap: .45rem }
+  #email { font-size: clamp(1rem, 5vw, 1.37rem) }
   :root { --gutters: max(5.6vw, 16px); --space: 4rem }
   .brand, nav { gap: 8px }
   .brand { font-size: 1.21rem }
@@ -614,6 +664,7 @@ html:has(dialog[open]) { overflow: hidden }
   .film-end { align-items: baseline; flex-wrap: wrap; gap: 5px }
 }
 @media (max-width: 440px) {
+  .postage:lang(ja), .postage:lang(ko) { display: none }
   :root:lang(ja) #language summary span { display: none }
   .catalog-link svg { display: none }
 }
@@ -629,9 +680,9 @@ html:has(dialog[open]) { overflow: hidden }
   nav { gap: .56rem }
   #more summary { min-width: 32px }
   #more .languages { right: -6px }
-  .lead:lang(zh) { white-space: normal }
   .hero h1 { font-size: 11.4vw }
   .lead { font-size: .91rem }
+  .postage:lang(en) { display: none }
   .direction img { width: 20px; height: 20px }
   .direction { font-size: .83rem }
   .toolbar { padding-inline: 13px 6px }
