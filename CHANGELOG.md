@@ -1,5 +1,18 @@
 # 轻划更新记录 · Snapling changelog
 
+## [0.9.1](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.1) · 2026-12-27
+
+[Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.1/Snapling-Setup-x64.exe) · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.1/Snapling-Setup-x64.exe.sha256)
+
+- Windows 版安装器使用独立的用户工作目录。系统临时路径无效时仍能打开向导，不改写系统或用户的环境变量。
+- 在关闭旧进程前检查安装位置是否可写，检查可用空间并核对内嵌安装文件。Windows 限制写入时提供四语提示。安装时逐文件解压，降低临时磁盘占用。
+- 如果曾看到临时文件写入错误，请关闭旧向导，从[官网](https://snapling.net/zh/#start)重新下载到个人「下载」目录。设备策略限制安装时请联系管理员。已正常使用 0.9.0 的用户可以继续使用原版本。
+
+### English
+
+- Windows setup uses a private working folder if TEMP or TMP is unusable. It checks access, available space and the embedded package before installation. Per-file extraction reduces temporary storage.
+- A restricted process now receives a localized explanation. Download the latest EXE from the [website](https://snapling.net/en/#start) to your personal Downloads folder. Contact your administrator if device policy blocks installation. Users already running 0.9.0 can keep it.
+
 ## [0.9.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.0) · 2026-12-27
 
 [Windows x64 EXE](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe) · 24.5 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe.sha256) · [插件库](https://plugins.snapling.net/?lang=zh-CN)

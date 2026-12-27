@@ -3,18 +3,19 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.9.0"
+!define VERSION "0.9.1"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://snapling.net/"
 
 Name "$(SnaplingName)"
-OutFile "..\dist\Snapling-Setup-x64.exe"
+OutFile "..\target\setup\Snapling-Install.exe"
 InstallDir "$LOCALAPPDATA\Programs\Snapling"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+; Decompress files directly to the destination, without a full-size temporary copy.
+SetCompressor lzma
 SetCompressorDictSize 8
-CRCCheck on
+CRCCheck force
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 BrandingText "Snapling  ${VERSION}"
@@ -35,7 +36,8 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "$(ReadyTitle)"
 !define MUI_FINISHPAGE_TEXT "$(ReadyText)"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\snapling.exe"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION RequestLaunch
 !define MUI_FINISHPAGE_RUN_TEXT "$(LaunchNow)"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -45,6 +47,12 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "Snapling"
 !insertmacro MUI_LANGUAGE "Japanese"
 !insertmacro MUI_LANGUAGE "Korean"
 !include "languages.nsh"
+
+; The outer process starts the app with its original environment. In particular,
+; the app must never inherit a TEMP directory removed when the wizard exits.
+Function RequestLaunch
+  SetErrorLevel 73
+FunctionEnd
 
 Function welcome
   GetDlgItem $0 $HWNDPARENT 1
@@ -81,7 +89,21 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+!macro CheckDestination path
+  ClearErrors
+  CreateDirectory "${path}"
+  IfErrors unwritable
+  GetTempFileName $0 "${path}"
+  IfErrors unwritable
+  StrCmp $0 "" unwritable
+  Delete "$0"
+  IfErrors unwritable
+!macroend
+
 Section "Snapling"
+  ; Fail before asking a running instance to close, or overwriting any files.
+  !insertmacro CheckDestination "$INSTDIR"
+  !insertmacro CheckDestination "$INSTDIR\kernel"
   !insertmacro CloseApp
   SetOverwrite on
   !include "..\target\installer-files.nsh"
@@ -128,6 +150,12 @@ Section "Snapling"
   WriteRegDWORD HKCU "${KEY}" "EstimatedSize" $0
   WriteRegDWORD HKCU "${KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
+  Goto done
+unwritable:
+  MessageBox MB_OK|MB_ICONSTOP "$(NoWrite)" /SD IDOK
+  SetErrorLevel 5
+  Abort
+done:
 SectionEnd
 
 Section "Uninstall"

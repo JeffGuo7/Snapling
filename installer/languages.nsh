@@ -53,3 +53,8 @@ LangString ExitFirst ${LANG_SIMPCHINESE} "请从系统托盘退出轻划，然�
 LangString ExitFirst ${LANG_ENGLISH} "Exit Snapling from the system tray and try again."
 LangString ExitFirst ${LANG_JAPANESE} "通知領域から Snapling を終了し、もう一度お試しください。"
 LangString ExitFirst ${LANG_KOREAN} "시스템 트레이에서 Snapling을 종료한 후 다시 시도하세요."
+
+LangString NoWrite ${LANG_SIMPCHINESE} "无法写入轻划的安装目录。请检查个人应用目录的写入权限和可用空间，受管理的设备请联系管理员。"
+LangString NoWrite ${LANG_ENGLISH} "Snapling cannot write to its installation folder. Check write access and free space. On a managed device, contact your administrator."
+LangString NoWrite ${LANG_JAPANESE} "インストール先に書き込めません。書き込み権限と空き容量を確認してください。管理対象の端末では管理者にご相談ください。"
+LangString NoWrite ${LANG_KOREAN} "설치 폴더에 쓸 수 없습니다. 쓰기 권한과 여유 공간을 확인하세요. 관리되는 기기는 관리자에게 문의하세요."

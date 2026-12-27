@@ -10,7 +10,7 @@ if (!$MakeNSIS) {
         Where-Object {$_ -and (Test-Path -LiteralPath $_)} | Select-Object -First 1
 }
 if (!$MakeNSIS) {throw 'Install NSIS 3 or set -MakeNSIS to makensis.exe'}
-New-Item -ItemType Directory -Force -Path dist,target\redist | Out-Null
+New-Item -ItemType Directory -Force -Path dist,target\redist,target\setup | Out-Null
 
 $env:CARGO_ENCODED_RUSTFLAGS='--remap-path-prefix='+$env:USERPROFILE+'=/builder'+[char]31+'--remap-path-prefix='+$pwd.Path+'=/snapling'
 cargo build --locked --release
@@ -63,6 +63,8 @@ $manifest | ConvertTo-Json | Set-Content "target\installer-manifest.json" -Encod
 $kb=[math]::Ceiling($bytes/1024)
 & $MakeNSIS /V3 /INPUTCHARSET UTF8 "/DAPP_KB=$kb" installer\setup.nsi
 if ($LASTEXITCODE) {throw 'Installer build failed'}
+$appVersion=(Get-Item -LiteralPath 'portable\snapling.exe').VersionInfo.ProductVersion
+& "$PSScriptRoot\launcher\build.ps1" -AppBytes $bytes -AppVersion $appVersion
 $installer=Get-Item -LiteralPath dist\Snapling-Setup-x64.exe
 $sha256=(Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$($installer.FullName).sha256", "$sha256  $($installer.Name)`n", [Text.Encoding]::ASCII)

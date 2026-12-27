@@ -24,9 +24,9 @@
 
 轻划是一个用 Rust 编写的桌面工具。首页只放翻译和截图，常用插件可以自己固定。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
 
-> **[轻划 0.9.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.0)** · Windows x64 · 24.5 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.0/Snapling-Setup-x64.exe.sha256)
+> **[轻划 0.9.1 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.1)** · Windows x64 · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.1/Snapling-Setup-x64.exe.sha256)
 >
-> 支持中英日韩四语界面、插件分页和局域网传文件。安装包尚未签名。仍在用 0.8 的用户可下载[旧版兼容插件](https://plugins.snapling.net/?lang=zh-CN#v=0.8)。
+> 本次修复了 Windows 临时目录不可用时的安装问题。安装包尚未签名。仍在用 0.8 的用户可下载[旧版兼容插件](https://plugins.snapling.net/?lang=zh-CN#v=0.8)。
 
 ## 第一次用轻划
 
@@ -86,7 +86,7 @@
 
 ## 开发与反馈
 
-[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.9.0 变更](CHANGELOG.md) · [反馈问题](https://github.com/JeffGuo7/Snapling/issues/new/choose)
+[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.9.1 变更](CHANGELOG.md) · [反馈问题](https://github.com/JeffGuo7/Snapling/issues/new/choose)
 
 Windows x64 是主要桌面版本。macOS、Linux 提供实验性窗口和命令行入口。请在反馈中注明平台、版本、缩放和复现步骤，移除密钥及私人信息。
 

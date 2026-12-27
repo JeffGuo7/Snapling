@@ -141,5 +141,9 @@ fn main() {
             .unwrap()
             .success()
     );
-    println!("cargo:rustc-link-arg={}", out.join("app.res").display());
+    // The setup entry point has its own icon, manifest and version resource.
+    println!(
+        "cargo:rustc-link-arg-bin=snapling={}",
+        out.join("app.res").display()
+    );
 }

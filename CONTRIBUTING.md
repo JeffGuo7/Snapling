@@ -22,7 +22,7 @@ npm --prefix kernel ci --ignore-scripts
 npm --prefix kernel test
 ```
 
-推送到 `main`、提交 PR 或手动运行时，[CI](.github/workflows/platform-check.yml) 检查四语首页、开发指南、本地链接、安装程序文案、下载入口和版本号，在三个系统原生编译并测试。Windows 还会在临时键中验证自启设置、构建并离线测试 Pi 模块，macOS 和 Linux 会运行命令行搜索。CI 不会生成或发布安装程序。桌面权限、实际模型和 OCR 语言包相关测试需要额外环境。
+推送到 `main`、提交 PR 或手动运行时，[CI](.github/workflows/platform-check.yml) 检查四语首页、开发指南、本地链接、安装程序文案、下载入口和版本号，在三个系统原生编译并测试。Windows 还会在临时键中验证自启设置、构建并离线测试 Pi 模块，macOS 和 Linux 会运行命令行搜索。常规 CI 不打包。手动触发的候选版检查只在临时环境构建安装包，不会自动发布。桌面权限、实际模型和 OCR 语言包相关测试需要额外环境。
 
 ### 从源码运行
 
@@ -55,7 +55,9 @@ Copy-Item target\pi\* target\release\kernel
 <details>
 <summary>Windows 安装包和截图测试</summary>
 
-在安装了 NSIS 3 Unicode 的环境中运行 `./installer/build.ps1`。可用 `-MakeNSIS` 指定 makensis.exe。主程序、Pi 和局域网传输模块随同一个安装包装入 `dist/`。同目录会生成 SHA-256 校验文件。发布后从对应版本标签手动运行 CI，可在临时 Windows 环境验证从 0.8.0 运行中升级、笔记保留和已安装的 Pi 模块。
+使用 PowerShell 7、Windows SDK 和 NSIS 3 Unicode 运行 `./installer/build.ps1`。可用 `-MakeNSIS` 指定 makensis.exe。请发布 `dist/` 里的 `Snapling-Setup-x64.exe` 和同名 SHA-256 文件。`target/setup/` 内的 NSIS 文件仅供构建使用，单独运行会跳过临时目录和权限检查。
+
+在 `release/v<版本号>` 分支手动运行 CI，发布后再对同名的 `v<版本号>` 标签运行一次。分支从源码构建，标签下载并核验发布的 EXE。临时 Windows 环境会模拟 TEMP 和 TMP 不可用，检查全新安装、从运行中的 0.8.0 和 0.9.0 升级、笔记保留、目录清理和已安装的 Pi 模块。请在本机用 `cargo test --locked --release --example snapling-setup` 单独测试安装器逻辑。
 
 在有 Windows 中英文 OCR 的机器上运行 `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`。使用固定中英文本校验识别和排版，不会调用实际服务商。运行 `cargo test --release --locked render_bench -- --ignored --nocapture --test-threads=1` 测面板与模拟 4K 框选绘制。
 
@@ -118,7 +120,9 @@ target/release/snapling --capture
 <details>
 <summary>Windows installer and screenshot checks</summary>
 
-Run `./installer/build.ps1` with NSIS 3 Unicode. Use `-MakeNSIS` for a custom makensis.exe path. The installer in `dist/` contains Snapling, Pi and the local transfer helper. A SHA-256 file is written alongside it. After publication, dispatch CI on the matching version tag to check an upgrade from a running 0.8.0 installation, note preservation and the installed Pi runtime on a fresh Windows runner.
+Use PowerShell 7, the Windows SDK and NSIS 3 Unicode to run `./installer/build.ps1`. Use `-MakeNSIS` for a custom makensis.exe path. Publish `Snapling-Setup-x64.exe` and its SHA-256 file from `dist/`. The intermediate NSIS executable in `target/setup/` skips the checks for permissions and temporary storage.
+
+Dispatch CI on `release/v<version>` to build from source. After uploading the release, dispatch it on `v<version>` to check the exact published EXE. Disposable Windows runners test unusable TEMP and TMP paths, clean installation, upgrades from running copies of 0.8.0 and 0.9.0, note preservation, workspace cleanup and the installed Pi runtime. Use `cargo test --locked --release --example snapling-setup` to test the launcher locally without installing the app.
 
 With Windows OCR installed for English and Chinese, run `cargo test --release --locked --bin snapling screenshot -- --ignored --test-threads=1`. These checks use fixed text for rendering and never invoke an online provider.
 
