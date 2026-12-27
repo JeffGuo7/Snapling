@@ -38,7 +38,7 @@ export function Finish({lang}: Props) {
       <div style={{marginTop:22, fontSize:44, fontWeight:600, opacity:sub, transform:`translateY(${24*(1-sub)}px)`}}>
         {copy[lang].outro}
       </div>
-      <div style={{marginTop:23, color:teal, font:"700 38px Segoe UI", opacity:sub}}>jeffguo7.github.io/Snapling</div>
+      <div style={{marginTop:23, color:teal, font:"700 38px Segoe UI", opacity:sub}}>snapling.net</div>
     </AbsoluteFill>
   </AbsoluteFill>;
 }

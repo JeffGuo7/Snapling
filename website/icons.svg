@@ -21,4 +21,7 @@
   <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M2 12h20"/></symbol>
   <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
   <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="swapIcon" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+  <symbol id="menuIcon" viewBox="0 0 24 24"><path d="M3 5.5h18M3 12h18M3 18.5h18"/></symbol>
+  <symbol id="linkIcon" viewBox="0 0 24 24"><path d="M10 13.5a4.8 4.8 0 0 0 7 0l3-3a4.8 4.8 0 1 0-7-7l-1.5 1.6M14 10.5a4.8 4.8 0 0 0-7 0l-3 3a4.8 4.8 0 1 0 7 7l1.5-1.6"/></symbol>
 </svg>

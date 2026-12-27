@@ -10,8 +10,8 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 OUTPUT = ROOT / "target" / "website"
 GITHUB = "https://github.com/JeffGuo7/Snapling"
-ORIGIN = "https://jeffguo7.github.io/Snapling/"
-PLUGINS = "https://jeffguo7.github.io/Snapling-Plugins/"
+ORIGIN = "https://snapling.net/"
+PLUGINS = "https://plugins.snapling.net/"
 INSTALLER = f"{GITHUB}/releases/download/v0.8.0/Snapling-Setup-x64.exe"
 DIGEST = "189c11f3aba7508c0509195dbde81b794e5c1cb3ff161bb82cbc7ade57adf47f"
 LANGS = {"zh": ("zh-CN", "简体中文"), "en": ("en-US", "English"),
@@ -47,11 +47,25 @@ def feature(item, lang, base, catalog, words):
     if not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+", ident) or not re.fullmatch(r"[a-z-]+", glyph):
         raise ValueError(f"Invalid featured plugin: {ident}")
     mode = {"lan-transfer": "network", "steps": "local", "prompt": "online"}[item["mode"]]
+    note = (f'<small class="required">{words["transferVersion"]}</small>' if mode == "network"
+            else f'<small>{words[mode]}</small>')
     terms = " ".join([ident, *item["aliases"], *item["names"].values(), words[mode]])
     return (f'<li data-words="{text(terms)}"><a href="{catalog}#id={ident}">'
             f'<img width="37" height="37" loading="lazy" alt="" src="{base}assets/{glyph}.svg">'
-            f'<span>{text(item["names"][lang])}</span><small>{words[mode]}</small>'
+            f'<span>{text(item["names"][lang])}</span>{note}'
             f'{icon("external")}</a></li>')
+
+
+def guide_steps(steps):
+    def keys(match):
+        # Wrap the whole chord to prevent short orphaned lines on phones.
+        return '<kbd>' + match[0] + '</kbd>'
+
+    output = []
+    for title, instructions in steps:
+        sentence = re.sub(r"Ctrl \+ Alt \+ T|Alt \+ Q", keys, text(instructions))
+        output.append(f'<li><strong>{text(title)}</strong><p>{sentence}</p></li>')
+    return "".join(output)
 
 
 def page(lang, *, home=False):
@@ -69,6 +83,7 @@ def page(lang, *, home=False):
     symbols = (SITE / "icons.svg").read_text(encoding="utf-8")
     data.update({name: icon(name) for name in re.findall(r'<symbol id="(\w+)"', symbols)})
     catalog = f"{PLUGINS}?lang={tag}"
+    first, second = data.pop("pair").split(" → ")
     examples = list(zip(read(source)["sentences"], words["sentences"], strict=True))
     tickets = read("tickets")
     template = Template((SITE / "index.html").read_text(encoding="utf-8"))
@@ -86,7 +101,8 @@ def page(lang, *, home=False):
         installer=INSTALLER, checksum=DIGEST, plugins=catalog,
         docsURL=f"{GITHUB}/blob/main/README{'' if lang == 'zh' else '.' + lang}.md",
         buildURL=f"{GITHUB}/blob/main/CONTRIBUTING.md" + ("" if lang == "zh" else "#english"),
-        legacyURL=f"{GITHUB}-Plugins/tree/main/legacy",
+        legacyURL=f"{catalog}#v=0.8", first=first, second=second,
+        guideSteps=guide_steps(words["steps"]),
         initial=text(examples[0][0]), translated=text(examples[0][1]),
         examples="".join(f'<span data-source="{text(s)}">{text(t)}</span>' for s, t in examples),
         sourceTicket=ticket(tickets[source], from_tag), targetTicket=ticket(tickets[lang], tag, True),
@@ -100,8 +116,13 @@ def page(lang, *, home=False):
 
 def build():
     # Never expose the workspace, the film renderer or a local installation to Pages.
+    entries = "".join(f"  <url><loc>{ORIGIN}{code}/</loc></url>\n" for code in LANGS)
     files = {
         "index.html": page("zh", home=True),
+        "robots.txt": f"User-agent: *\nAllow: /\nSitemap: {ORIGIN}sitemap.xml\n",
+        "sitemap.xml": ('<?xml version="1.0" encoding="UTF-8"?>\n'
+                        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                        f'{entries}</urlset>\n'),
         ".nojekyll": "",
         "LICENSE.txt": ROOT / "LICENSE",
         "site.js": SITE / "site.js", "locale.js": SITE / "locale.js", "site.css": SITE / "site.css",
@@ -124,7 +145,10 @@ def build():
             raise ValueError(f"Unexpected output path for {name}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(source, Path):
-            shutil.copyfile(source, dest)
+            if source.suffix == ".svg":
+                dest.write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
+            else:
+                shutil.copyfile(source, dest)
         else:
             dest.write_bytes(source.encode())
     unexpected = {p.relative_to(OUTPUT).as_posix() for p in OUTPUT.rglob("*") if p.is_file()} - files.keys()

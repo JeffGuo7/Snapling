@@ -388,7 +388,7 @@ impl App {
 
     pub(super) unsafe fn open_library(&mut self) {
         let site = wide(&format!(
-            "https://jeffguo7.github.io/Snapling-Plugins/?lang={}",
+            "https://plugins.snapling.net/?lang={}",
             locale::ui().tag()
         ));
         self.hide();

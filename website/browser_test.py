@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 serve = run_path(str(Path(__file__).with_name("preview.py")))["serve"]
-ORIGIN = "https://jeffguo7.github.io/Snapling/"
+ORIGIN = "https://snapling.net/"
 LANGS = {"zh": "zh-CN", "en": "en-US", "ja": "ja-JP", "ko": "ko-KR"}
 
 
@@ -39,6 +39,8 @@ def movie(page, direct):
         v.addEventListener("timeupdate", playing);
         setTimeout(() => resolve(false), 15000);
     })""", at)
+    if ok:
+        expect(page.locator('.chapters [aria-current]')).to_have_attribute('data-time', str(at))
     assert ok, f"Chapter {at} did not play on {page.url}"
     page.keyboard.press("Escape")
     expect(player).to_be_hidden()
@@ -56,6 +58,14 @@ def gestures(page):
     phrase = page.locator("#phrase")
     answer = page.locator("#answer")
     initial = answer.inner_text()
+    sample = page.locator("#phrase-text").inner_text()
+    page.locator("#direction").click()
+    expect(answer).to_have_text(sample)
+    expect(page.locator("#phrase-text")).to_have_text(initial)
+    page.locator("#direction").click()
+    expect(answer).to_have_text(initial)
+    page.locator("#gesture").click(button="middle")
+    expect(answer).to_be_visible()
     phrase.click(button="middle")
     expect(answer).to_have_text(initial)
     page.locator("#dismiss").click()
@@ -85,6 +95,25 @@ def gestures(page):
     expect(ticket).to_be_hidden()
     page.locator("#ticket").click()
     expect(ticket).to_be_visible()
+    compare = page.locator("#compare")
+    compare.press("Home")
+    expect(ticket).to_be_hidden()
+    compare.press("ArrowRight")
+    expect(compare).to_have_value("1")
+    expect(ticket).to_be_visible()
+    rect = page.locator("#ticket").bounding_box()
+    y = rect["y"] + rect["height"] / 2
+    page.mouse.move(rect["x"] + 10, y)
+    page.mouse.down()
+    page.mouse.move(rect["x"] + rect["width"] / 2, y, steps=5)
+    page.mouse.up()
+    assert 48 <= int(compare.input_value()) <= 52
+    expect(page.locator("#ticket .original")).to_be_visible()
+    expect(ticket).to_be_visible()
+    page.locator("#result-view").click()
+    expect(compare).to_have_value("100")
+    page.locator("#source-view").click()
+    expect(compare).to_have_value("0")
     query = page.locator("#query")
     query.fill(" LAN ")
     row = page.locator("#featured li:visible a")
@@ -96,8 +125,19 @@ def gestures(page):
     expect(query).to_be_focused()
     query.fill("nothing-matches-this")
     expect(page.locator("#empty")).to_be_visible()
+    query.press("Enter")
+    expect(page.locator("#empty a")).to_be_focused()
+    assert page.locator("#empty a").get_attribute("href").endswith("#q=nothing-matches-this")
     page.locator("#clear").click()
     expect(row).to_have_count(4)
+    expect(page.locator(".steps li")).to_have_count(3)
+    page.locator("#copy-page").click()
+    canonical = page.locator('link[rel="canonical"]').get_attribute("href")
+    assert page.evaluate("window.testCopy") == canonical + "#start"
+    page.locator(".digest summary").click()
+    page.locator("#copy-hash").click()
+    assert page.evaluate("window.testCopy") == page.locator("#checksum").text_content()
+    assert page.locator("#versions a").last.get_attribute("href").endswith("#v=0.8")
     page.locator(".questions summary").first.click()
     expect(page.locator(".questions details p").first).to_be_visible()
 
@@ -128,6 +168,10 @@ def check(browser, base, code, language):
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(base + code + "/#film")
     movie(page, direct=True)
+    page.locator("#more summary").click()
+    expect(page.locator("#more a").first).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#more a").first).to_be_hidden()
     page.locator("#language summary").click()
     expect(page.locator("#language a")).to_have_count(4)
     change_to = "ja" if code == "en" else "en"

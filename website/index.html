@@ -33,12 +33,22 @@
     <header class="wrap masthead">
       <a class="brand" href="${base}$lang/"><img src="${base}assets/swift.svg" width="40" height="40" alt="">$brand$wordmark</a>
       <nav>
+        <a class="capture-link" href="#capture">$captureLink</a>
         <a class="start-link" href="#start">$guide</a>
-        <a href="$plugins">$catalog$external</a>
+        <a class="catalog-link" href="$plugins">$catalog$external</a>
         <a class="repo" href="$github">GitHub$external</a>
-        <details id="language">
+        <details id="language" class="dropdown">
           <summary aria-label="$languageName · $language" title="$language">$globe<span>$languageName</span>$down</summary>
           <div class="languages">$languages</div>
+        </details>
+        <details id="more" class="dropdown">
+          <summary aria-label="$menuLabel">$menuIcon</summary>
+          <div class="languages">
+            <a href="#capture">$captureLink</a>
+            <a class="catalog-more" href="$plugins">$catalog$external</a>
+            <a href="#start">$guide</a>
+            <a href="$github">GitHub$external</a>
+          </div>
         </details>
       </nav>
     </header>
@@ -53,8 +63,9 @@
         <p class="version">$version <a href="#versions">$compare</a></p>
       </div>
       <section class="translation" aria-label="$sample">
+        <button class="gesture js-only" id="gesture" type="button" aria-controls="card">$mouse$tryPhrase</button>
         <div class="line">
-          <button id="phrase" type="button" title="$try" aria-expanded="true" aria-controls="card" disabled>
+          <button id="phrase" type="button" title="$try" aria-describedby="gesture" aria-expanded="true" aria-controls="card" disabled>
             <mark id="phrase-text" lang="$fromTag">$initial</mark>
             <svg class="pointer" viewBox="0 0 45 53" aria-hidden="true">
               <path d="M4 4 7 43 17 32 26 49 35 44 26 28 41 27Z" fill="#102f3a" stroke="white" stroke-width="4" stroke-linejoin="round"/>
@@ -64,7 +75,11 @@
         <div class="stage">
           <div id="card" class="arriving">
             <div class="toolbar">
-              <div class="direction"><img src="${base}assets/translate.svg" width="24" height="24" alt="">$pair</div>
+              <button class="direction" id="direction" type="button" title="$swapPair" disabled>
+                <img src="${base}assets/translate.svg" width="24" height="24" alt="">
+                <span id="from">$first</span>$swapIcon<span id="to">$second</span>
+                <span class="sr">$swapPair</span>
+              </button>
               <div class="typescale js-only">
                 <button id="smaller" aria-label="$smaller" title="$smaller">$minus</button>
                 <button id="reset" title="$reset"><span id="size">18</span><span class="sr">$reset</span></button>
@@ -102,6 +117,11 @@
             $targetTicket
             <span class="sr">$ticketLabel · <span id="ticket-action">$tryTicket</span></span>
           </button>
+          <div class="scrub js-only">
+            <button type="button" id="source-view">$ticketSource</button>
+            <input type="range" id="compare" min="0" max="100" step="1" value="0" aria-label="$drag" title="$drag" aria-controls="ticket">
+            <button type="button" id="result-view">$ticketResult</button>
+          </div>
           <span class="sr" id="ticket-status" role="status"></span>
         </div>
       </div>
@@ -112,6 +132,7 @@
         <p><kbd>Alt</kbd> + <kbd>Q</kbd> $toolIntro</p>
         <div class="links">
           <a href="$plugins">$openCatalog$external</a>
+          <a href="$legacyURL">$legacy$external</a>
           <a href="$github/tree/main/skills/snapling-plugin">$make$external</a>
         </div>
       </div>
@@ -123,7 +144,7 @@
           <span class="magnifier">$magnifier</span>
         </div>
         <ul id="featured">$featured</ul>
-        <p id="empty" role="status" hidden>$empty <a href="$plugins">$catalog$external</a></p>
+        <p id="empty" role="status" hidden>$empty <a href="$plugins">$noMatch$external</a></p>
       </div>
     </section>
     <section class="guide" id="start">
@@ -131,13 +152,17 @@
         <div class="description">
           <h2>$start</h2>
           <p>$startLead</p>
-          <a class="primary" href="$installer">$windows$download</a>
+          <div class="install-actions">
+            <a class="primary" href="$installer">$windows$download</a>
+            <button class="share js-only" type="button" id="copy-page" data-success="$copiedPage">$linkIcon$copyPage</button>
+          </div>
           <details class="digest">
             <summary>$hash$down</summary>
-            <code>$checksum</code>
+            <code id="checksum">$checksum</code>
+            <button type="button" class="share js-only" id="copy-hash" data-success="$copiedHash">$copyIcon$copyHash</button>
           </details>
-        </div>
-        <div class="questions">
+          <p role="status" id="share-status" data-fallback="$manual"></p>
+          <input type="text" id="manual-url" aria-label="$copyPage" readonly hidden>
           <div id="versions">
             <h3>$release</h3>
             <p>$releaseDetail</p>
@@ -146,6 +171,10 @@
               <a href="$legacyURL">$legacy$external</a>
             </div>
           </div>
+        </div>
+        <div class="questions">
+          <h3>$firstRun</h3>
+          <ol class="steps">$guideSteps</ol>
           $faq
         </div>
       </div>

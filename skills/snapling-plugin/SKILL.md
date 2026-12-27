@@ -83,4 +83,4 @@ python scripts/build.py --check /work/my-tool.snapling
 
 ## 向插件目录投稿
 
-用户要求投稿时，在独立的 Snapling-Plugins 仓库阅读 [贡献指南](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md)。可以在[四语插件库](https://jeffguo7.github.io/Snapling-Plugins/)本地预览投稿草稿，或在插件仓库根目录运行 `python scripts/submit.py --help` 了解离线准备流程。默认只预览，`--write` 生成社区目录和索引，不会提交。也可手动把成品和说明置于 `plugins/community/<id>/`，附上真实作者、原始链接、许可与再分发授权。保留原始许可文本，不要改动 Skill 内的示例。用 Python 运行 `scripts/catalog.py --write` 与 `scripts/catalog.py` 校验，提交时附测试范围。如果只收到这个 Skill，可从 [社区仓库](https://github.com/JeffGuo7/Snapling-Plugins) 查阅最新投稿规则。没有用户明确授权时只交付本地成品。
+用户要求投稿时，在独立的 Snapling-Plugins 仓库阅读 [贡献指南](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md)。可以在[四语插件库](https://plugins.snapling.net/)本地预览投稿草稿，或在插件仓库根目录运行 `python scripts/submit.py --help` 了解离线准备流程。默认只预览，`--write` 生成社区目录和索引，不会提交。也可手动把成品和说明置于 `plugins/community/<id>/`，附上真实作者、原始链接、许可与再分发授权。保留原始许可文本，不要改动 Skill 内的示例。用 Python 运行 `scripts/catalog.py --write` 与 `scripts/catalog.py` 校验，提交时附测试范围。如果只收到这个 Skill，可从 [社区仓库](https://github.com/JeffGuo7/Snapling-Plugins) 查阅最新投稿规则。没有用户明确授权时只交付本地成品。

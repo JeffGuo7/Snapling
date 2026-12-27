@@ -27,7 +27,7 @@ def check_page(name):
         }
         if name in {"README.md", "README.en.md"}:
             required.add("previews/screenshot-translation.png")
-        if not any(p.startswith("https://jeffguo7.github.io/Snapling-Plugins/?lang=") for p in targets):
+        if not any(p.startswith("https://plugins.snapling.net/?lang=") for p in targets):
             errors.append(f"{name}: missing localized catalog link")
     for link in sorted(required - targets):
         errors.append(f"{name}: missing {link}")

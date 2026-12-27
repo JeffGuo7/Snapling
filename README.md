@@ -9,22 +9,22 @@
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">下载 Windows x64 安装程序</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases">发布记录</a> · <a href="https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN">插件库</a>
+  · <a href="https://github.com/JeffGuo7/Snapling/releases">发布记录</a> · <a href="https://plugins.snapling.net/?lang=zh-CN">插件库</a>
 </p>
 
 <p align="center">
-  <a href="https://jeffguo7.github.io/Snapling/zh/#film">
+  <a href="https://snapling.net/zh/#film">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-zh.webp">
       <img src="previews/film-zh.webp" width="864" alt="轻划 0.9.0 演示。划词按中键查看译文，框选车票按 T 原位翻译，再用 Alt + Q 打开局域网传文件插件。">
     </picture>
   </a>
 </p>
-<p align="center"><a href="https://jeffguo7.github.io/Snapling/zh/">官网</a> · <strong><a href="https://jeffguo7.github.io/Snapling/zh/#film">▶ 观看 22 秒使用短片</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/zh.mp4">下载 1080p MP4</a></p>
+<p align="center"><a href="https://snapling.net/zh/">官网</a> · <strong><a href="https://snapling.net/zh/#film">▶ 观看 22 秒使用短片</a></strong> · <a href="https://snapling.net/media/zh.mp4">下载 1080p MP4</a></p>
 
 轻划是一个用 Rust 编写的桌面工具。首页只放翻译和截图，常用插件可以自己固定。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
 
-> 本页介绍 **0.9.0 源码**。当前公开安装包为 **0.8.0**，其中没有四语界面、插件分页和局域网传文件。可使用[兼容版文本插件](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy)，或按[构建说明](CONTRIBUTING.md)运行新版源码。
+> 本页介绍 **0.9.0 源码**。当前公开安装包为 **0.8.0**，其中没有四语界面、插件分页和局域网传文件。可使用[兼容版文本插件](https://plugins.snapling.net/?lang=zh-CN#v=0.8)，或按[构建说明](CONTRIBUTING.md)运行新版源码。
 
 ## 第一次用轻划
 
@@ -66,12 +66,12 @@
 
 ## 按需添加工具
 
-计算器、单位换算、速记、提取文字和屏幕取色已内置。[打开四语插件库](https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN)可以找到 JSON 美化、字符统计、校对、局域网传文件等工具。下载 `.snapling` 后双击，或在插件页拖入、粘贴文件、按 Ctrl + I 多选。核对用途和数据去向后确认。
+计算器、单位换算、速记、提取文字和屏幕取色已内置。[打开四语插件库](https://plugins.snapling.net/?lang=zh-CN)可以找到 JSON 美化、字符统计、校对、局域网传文件等工具。下载 `.snapling` 后双击，或在插件页拖入、粘贴文件、按 Ctrl + I 多选。核对用途和数据去向后确认。
 
 <p align="center"><img src="previews/plugins.png" width="516" alt="插件管理可搜索、切换分类、翻页和固定到首页"></p>
 
 - Ctrl + D 切换首页固定。Ctrl + S 导出自定义插件，Ctrl + Delete 确认移除。点击「插件库」打开浏览器。
-- 导入[局域网传文件](https://jeffguo7.github.io/Snapling-Plugins/?lang=zh-CN#id=studio.lan-transfer)后搜 `lan`。点「开始共享」才开放访问。同网段持有链接的人均可通过明文 HTTP 收发文件，仅用于可信网络。结束前请另存收到的文件。
+- 导入[局域网传文件](https://plugins.snapling.net/?lang=zh-CN#id=studio.lan-transfer)后搜 `lan`。点「开始共享」才开放访问。同网段持有链接的人均可通过明文 HTTP 收发文件，仅用于可信网络。结束前请另存收到的文件。
 - 把[制作 Skill](skills/snapling-plugin/)交给 Agent，提供一个输入输出例子，生成自己的工具。[插件指南](docs/轻划插件.md) · [预览、投稿或推荐](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md)
 
 ## 数据与升级

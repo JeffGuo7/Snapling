@@ -5,19 +5,19 @@
 
 選択したテキストをマウスの中ボタンで翻訳。画面を範囲選択して T を押すと、元の画像の上に訳文を表示します。
 
-[Windows x64 版をダウンロード](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [プラグイン一覧](https://jeffguo7.github.io/Snapling-Plugins/?lang=ja-JP) · [リリース](https://github.com/JeffGuo7/Snapling/releases)
+[Windows x64 版をダウンロード](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [プラグイン一覧](https://plugins.snapling.net/?lang=ja-JP) · [リリース](https://github.com/JeffGuo7/Snapling/releases)
 
 <p align="center">
-  <a href="https://jeffguo7.github.io/Snapling/ja/#film">
+  <a href="https://snapling.net/ja/#film">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-ja.webp">
       <img src="previews/film-ja.webp" width="864" alt="Snapling 0.9.0 の操作例。文字を選んで中クリック、切符を囲んで T で翻訳、Alt + Q から LAN ファイル転送を開きます。">
     </picture>
   </a>
 </p>
-<p align="center"><a href="https://jeffguo7.github.io/Snapling/ja/">公式サイト</a> · <strong><a href="https://jeffguo7.github.io/Snapling/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/ja.mp4">1080p MP4 を保存</a></p>
+<p align="center"><a href="https://snapling.net/ja/">公式サイト</a> · <strong><a href="https://snapling.net/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://snapling.net/media/ja.mp4">1080p MP4 を保存</a></p>
 
-> このページは **0.9.0 のソース版**を紹介しています。公開中のインストーラーは **0.8.0** で、日本語 UI、プラグインのページ切り替え、LAN 転送には対応していません。[0.8.0 互換プラグイン](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [ビルド手順](CONTRIBUTING.md#english)
+> このページは **0.9.0 のソース版**を紹介しています。公開中のインストーラーは **0.8.0** で、日本語 UI、プラグインのページ切り替え、LAN 転送には対応していません。[0.8.0 互換プラグイン](https://plugins.snapling.net/?lang=ja-JP#v=0.8) · [ビルド手順](CONTRIBUTING.md#english)
 
 ## 最初の設定
 
@@ -40,9 +40,9 @@
 
 ## プラグイン
 
-[一覧](https://jeffguo7.github.io/Snapling-Plugins/?lang=ja-JP)から `.snapling` をダウンロードし、ダブルクリックして内容を確認します。「拡張」では Ctrl + I で複数選択、Tab で絞り込み、Page Up / Down でページ切り替え、F1 で詳細表示、Ctrl + D でホームへの固定ができます。
+[一覧](https://plugins.snapling.net/?lang=ja-JP)から `.snapling` をダウンロードし、ダブルクリックして内容を確認します。「拡張」では Ctrl + I で複数選択、Tab で絞り込み、Page Up / Down でページ切り替え、F1 で詳細表示、Ctrl + D でホームへの固定ができます。
 
-[LAN 転送](https://jeffguo7.github.io/Snapling-Plugins/?lang=ja-JP#id=studio.lan-transfer)を追加したら `lan` を検索してください。共有開始後、同じサブネットでリンクを知る人はファイルを送受信できます。暗号化されない HTTP のため、信頼できるネットワークでのみ使用し、受信ファイルは共有を終了する前に保存してください。
+[LAN 転送](https://plugins.snapling.net/?lang=ja-JP#id=studio.lan-transfer)を追加したら `lan` を検索してください。共有開始後、同じサブネットでリンクを知る人はファイルを送受信できます。暗号化されない HTTP のため、信頼できるネットワークでのみ使用し、受信ファイルは共有を終了する前に保存してください。
 
 ## データの扱い
 

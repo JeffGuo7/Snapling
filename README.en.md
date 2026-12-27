@@ -9,22 +9,22 @@
 </p>
 <p align="center">
   <strong><a href="https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe">Download for Windows x64</a></strong>
-  · <a href="https://github.com/JeffGuo7/Snapling/releases">Releases</a> · <a href="https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US">Plugins</a>
+  · <a href="https://github.com/JeffGuo7/Snapling/releases">Releases</a> · <a href="https://plugins.snapling.net/?lang=en-US">Plugins</a>
 </p>
 
 <p align="center">
-  <a href="https://jeffguo7.github.io/Snapling/en/#film">
+  <a href="https://snapling.net/en/#film">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-en.webp">
       <img src="previews/film-en.webp" width="864" alt="Snapling 0.9.0 in action. Middle-click a selection, translate a captured ticket with T, and use Alt + Q to open the LAN transfer plugin.">
     </picture>
   </a>
 </p>
-<p align="center"><a href="https://jeffguo7.github.io/Snapling/en/">Website</a> · <strong><a href="https://jeffguo7.github.io/Snapling/en/#film">▶ Watch the 22-second demo</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/en.mp4">Download 1080p MP4</a></p>
+<p align="center"><a href="https://snapling.net/en/">Website</a> · <strong><a href="https://snapling.net/en/#film">▶ Watch the 22-second demo</a></strong> · <a href="https://snapling.net/media/en.mp4">Download 1080p MP4</a></p>
 
 Snapling is a small Rust desktop app. Start with translation and screen capture, then pin your favorite tools. Capture, local OCR and local text tools work without a key. For translation, connect your own provider through the bundled Pi client. Windows users do not need to install Pi, Node.js or Python separately.
 
-> This guide covers **0.9.0 source builds**. The current **0.8.0 installer** predates the four-language interface, plugin pages and LAN transfer. Use [compatible text plugins](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) with 0.8.0, or [build the current source](CONTRIBUTING.md#english).
+> This guide covers **0.9.0 source builds**. The current **0.8.0 installer** predates the four-language interface, plugin pages and LAN transfer. Use [compatible text plugins](https://plugins.snapling.net/?lang=en-US#v=0.8) with 0.8.0, or [build the current source](CONTRIBUTING.md#english).
 
 ## Get started
 
@@ -64,12 +64,12 @@ Horizontal text on a plain background works best. Small or rotated text and comp
 
 ## Add plugins
 
-Calculator, unit converter, quick note, text extraction and color picker are built in. [Browse the catalog](https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US) for JSON tools, character count, proofreading and LAN transfer. Double-click a `.snapling` file or open Plugins to drop, paste or select files with Ctrl + I. Review the actions and permissions before confirming.
+Calculator, unit converter, quick note, text extraction and color picker are built in. [Browse the catalog](https://plugins.snapling.net/?lang=en-US) for JSON tools, character count, proofreading and LAN transfer. Double-click a `.snapling` file or open Plugins to drop, paste or select files with Ctrl + I. Review the actions and permissions before confirming.
 
 <p align="center"><img src="previews/plugins-en.png" width="516" alt="Search and page through plugins, filter by origin or pin to Home"></p>
 
 - Ctrl + D pins or unpins a tool. Ctrl + S exports a custom plugin. Ctrl + Delete asks before removal. **Library** opens the web catalog.
-- After importing [LAN transfer](https://jeffguo7.github.io/Snapling-Plugins/?lang=en-US#id=studio.lan-transfer), search for `lan` and start sharing. Anyone on the subnet with the link can upload and download over unencrypted HTTP. Use a trusted network. Save incoming files before ending the session.
+- After importing [LAN transfer](https://plugins.snapling.net/?lang=en-US#id=studio.lan-transfer), search for `lan` and start sharing. Anyone on the subnet with the link can upload and download over unencrypted HTTP. Use a trusted network. Save incoming files before ending the session.
 - Give your agent the entire [authoring skill](skills/snapling-plugin/) and an input/output example. [Preview or submit a plugin](https://github.com/JeffGuo7/Snapling-Plugins/blob/main/CONTRIBUTING.md#contribute-a-plugin).
 
 ## Data and updates

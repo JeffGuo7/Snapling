@@ -1,8 +1,8 @@
 # 轻划官网 · Snapling website
 
-[简体中文](https://jeffguo7.github.io/Snapling/zh/) · [English](https://jeffguo7.github.io/Snapling/en/) · [日本語](https://jeffguo7.github.io/Snapling/ja/) · [한국어](https://jeffguo7.github.io/Snapling/ko/)
+[简体中文](https://snapling.net/zh/) · [English](https://snapling.net/en/) · [日本語](https://snapling.net/ja/) · [한국어](https://snapling.net/ko/)
 
-官网提供可交互的划词示例、票面翻译、插件检索和[四语操作短片](../film/README.md)。浏览器只使用仓库内的例句与资源。搜索词留在本页，明确选择插件后才进入[社区插件库](https://jeffguo7.github.io/Snapling-Plugins/)。页面不读取剪贴板，点击复制时只写入演示译文。
+官网提供可交互的划词示例、票面翻译、插件检索和[四语操作短片](../film/README.md)。浏览器只使用仓库内的例句与资源。搜索在浏览器内完成。点选工具后可进入[插件库](https://plugins.snapling.net/)的对应详情。找不到结果时，主动点击「去插件库搜索」才会把搜索词放到目标网址的片段中。片段不会随 HTTP 请求发送，但会出现在浏览器历史记录或手动复制的网址里。页面不读取剪贴板。用户点击复制时，才会写入示例译文、下载页链接或安装包校验值。
 
 ## 运行与测试
 
@@ -24,7 +24,7 @@ python -I website/browser_test.py --channel chrome
 python -I website/browser_test.py --channel msedge --live
 ```
 
-不带 `--live` 时会自动开关本地预览服务。测试覆盖屏幕宽度、键盘与中键、例句显示和字号、语言切换、视频加载和跳转。部署前请确认视频不会在普通访问时预载。
+不带 `--live` 时会自动开关本地预览服务。测试覆盖屏幕宽度、键盘与中键、例句显示和翻译方向、截图对比滑块、语言切换、复制和手动选择、插件检索、视频加载和章节跳转。部署前请确认视频不会在普通访问时预载。
 
 ## 更新与部署
 

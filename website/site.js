@@ -1,24 +1,29 @@
 const id = name => document.getElementById(name);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-function languageMenu() {
-  const menu = id("language");
-  // Use real links, including when JavaScript is disabled.
-  menu.addEventListener("toggle", () => {
-    if (menu.open) for (const link of menu.querySelectorAll("a")) link.hash = location.hash;
-  });
-  document.addEventListener("pointerdown", event => {
-    if (!menu.contains(event.target)) menu.open = false;
-  });
-  menu.addEventListener("focusout", event => {
-    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
-  });
-  menu.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      menu.open = false;
-      menu.querySelector("summary").focus();
-    }
-  });
+function menus() {
+  for (const menu of document.querySelectorAll(".dropdown")) {
+    const trigger = menu.querySelector("summary");
+    const close = () => { menu.open = false; };
+    menu.addEventListener("toggle", () => {
+      if (!menu.open || menu.id !== "language") return;
+      for (const link of menu.querySelectorAll("a")) link.hash = location.hash;
+    });
+    menu.addEventListener("click", event => {
+      if (event.target.closest("a")) close();
+    });
+    document.addEventListener("pointerdown", event => {
+      if (!menu.contains(event.target)) close();
+    });
+    menu.addEventListener("focusout", event => {
+      if (event.relatedTarget && !menu.contains(event.relatedTarget)) close();
+    });
+    menu.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      close();
+      trigger.focus();
+    });
+  }
 }
 
 function selection() {
@@ -26,9 +31,20 @@ function selection() {
   const card = id("card");
   const answer = id("answer");
   const samples = [...id("examples").content.children];
+  const source = id("phrase-text");
+  const languages = [source.lang, document.documentElement.lang];
+  const names = [id("from").textContent, id("to").textContent];
+  let effects = [];
+  let reversed = false;
   let current = 0;
   let timer;
-  phrase.disabled = false;
+  phrase.disabled = id("direction").disabled = false;
+  id("direction").onclick = () => {
+    reversed = !reversed;
+    id("from").textContent = names[Number(reversed)];
+    id("to").textContent = names[Number(!reversed)];
+    replay();
+  };
   card.addEventListener("animationend", () => card.classList.remove("arriving"), {once:true});
 
   function show(visible) {
@@ -45,19 +61,27 @@ function selection() {
   function replay() {
     resetCopy();
     const sample = samples[current];
-    id("phrase-text").textContent = sample.dataset.source;
-    answer.textContent = sample.textContent;
+    source.lang = languages[Number(reversed)];
+    answer.lang = languages[Number(!reversed)];
+    source.textContent = reversed ? sample.textContent : sample.dataset.source;
+    answer.textContent = reversed ? sample.dataset.source : sample.textContent;
     show(true);
+    effects.forEach(effect => effect.cancel());
+    effects = [];
     if (!reduced.matches) {
-      card.animate([{opacity:0, transform:"translateY(9px)"}, {opacity:1, transform:"none"}],
-        {duration:220, delay:130, fill:"backwards", easing:"ease-out"});
-      phrase.querySelector(".pointer").animate([{right:"95%"}, {right:"-1em"}],
-        {duration:210, easing:"ease-out"});
-      phrase.querySelector("mark").animate([{backgroundSize:"0% 100%"}, {backgroundSize:"100% 100%"}],
-        {duration:210, easing:"ease-out"});
+      effects.push(card.animate([{opacity:0, transform:"translateY(9px)"}, {opacity:1, transform:"none"}],
+        {duration:220, delay:130, fill:"backwards", easing:"ease-out"}));
+      effects.push(phrase.querySelector(".pointer").animate([{right:"95%"}, {right:"-1em"}],
+        {duration:210, easing:"ease-out"}));
+      effects.push(phrase.querySelector("mark").animate([{backgroundSize:"0% 100%"}, {backgroundSize:"100% 100%"}],
+        {duration:210, easing:"ease-out"}));
     }
   }
   phrase.onclick = replay;
+  id("gesture").onclick = () => {
+    replay();
+    phrase.focus({preventScroll:true});
+  };
   id("again").onclick = () => {
     current = (current + 1) % samples.length;
     replay();
@@ -72,7 +96,7 @@ function selection() {
     phrase.focus({preventScroll:true});
   };
   // Scope middle-click to this example. Leave normal browser and link gestures alone.
-  for (const target of [phrase, id("reopen")]) {
+  for (const target of [phrase, id("gesture"), id("reopen")]) {
     target.addEventListener("mousedown", e => {
       if (e.button === 1) e.preventDefault();
     });
@@ -118,28 +142,105 @@ function selection() {
 function capture() {
   const ticket = id("ticket");
   const swap = id("swap");
+  const range = id("compare");
+  const holder = ticket.closest(".ticket-holder");
+  const original = ticket.querySelector(".original");
+  const translated = ticket.querySelector(".translated");
   ticket.disabled = false;
-  function change() {
-    const translated = ticket.classList.toggle("show-translation");
-    const label = translated ? swap.dataset.hide : swap.dataset.show;
+  let start;
+  let suppressClick = false;
+  let lastSide;
+  let bounds;
+
+  function change(value, dragging = false) {
+    const amount = Math.min(100, Math.max(0, Math.round(value)));
+    range.value = String(amount);
+    holder.style.setProperty("--progress", amount + "%");
+    holder.classList.toggle("scrubbing", dragging);
+    ticket.classList.toggle("show-translation", amount === 100);
+    ticket.classList.toggle("between", amount > 0 && amount < 100);
+    // For a partial reveal, announce the side with the most readable area.
+    const showing = amount >= 50;
+    range.setAttribute("aria-valuetext", id("result-view").textContent + " " + amount + "%");
+    if (lastSide === showing) return;
+    lastSide = showing;
+    const label = showing ? swap.dataset.hide : swap.dataset.show;
     swap.querySelector("span").textContent = label;
     ticket.title = id("ticket-action").textContent = label;
-    ticket.querySelector(".original").setAttribute("aria-hidden", String(translated));
-    ticket.querySelector(".translated").setAttribute("aria-hidden", String(!translated));
-    const side = ticket.querySelector(translated ? ".translated" : ".original");
-    id("ticket-status").textContent = [...side.querySelectorAll("strong, .info > span")]
-      .map(cell => cell.textContent).join(" · ");
+    original.setAttribute("aria-hidden", String(showing));
+    translated.setAttribute("aria-hidden", String(!showing));
+    const side = showing ? translated : original;
+    const reading = [...side.querySelectorAll("strong, .info > span")].map(cell => cell.textContent).join(" · ");
+    id("ticket-status").textContent = reading;
   }
-  ticket.onclick = swap.onclick = change;
+  const toggle = () => change(Number(range.value) >= 50 ? 0 : 100);
+  id("source-view").onclick = () => change(0);
+  id("result-view").onclick = () => change(100);
+  range.oninput = () => change(Number(range.value), true);
+  range.onchange = () => holder.classList.remove("scrubbing");
+  swap.onclick = toggle;
+  ticket.onclick = event => {
+    if (!suppressClick || !event.detail) toggle();
+    suppressClick = false;
+  };
+  ticket.onpointerdown = event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    start = event.clientX;
+    bounds = ticket.getBoundingClientRect();
+    suppressClick = false;
+    ticket.setPointerCapture(event.pointerId);
+  };
+  ticket.onpointermove = event => {
+    if (start == null || !ticket.hasPointerCapture(event.pointerId)) return;
+    if (!suppressClick && Math.abs(event.clientX - start) < 5) return;
+    suppressClick = true;
+    change((event.clientX - bounds.left) / bounds.width * 100, true);
+  };
+  ticket.onpointercancel = ticket.onlostpointercapture = () => {
+    start = bounds = undefined;
+    holder.classList.remove("scrubbing");
+  };
   id("capture").addEventListener("keydown", event => {
-    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat &&
-        event.key.toLowerCase() === "t") change();
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat && !event.isComposing &&
+        event.key.toLowerCase() === "t") toggle();
   });
+  change(0);
+}
+
+function share() {
+  const status = id("share-status");
+  const fallback = id("manual-url");
+  let timer;
+  let request = 0;
+  async function copy(button, text) {
+    const current = ++request;
+    clearTimeout(timer);
+    fallback.hidden = true;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (request !== current) return;
+      status.textContent = button.dataset.success;
+      timer = setTimeout(() => { status.textContent = ""; }, 3200);
+    } catch {
+      if (request !== current) return;
+      status.textContent = status.dataset.fallback;
+      fallback.hidden = false;
+      fallback.value = text;
+      fallback.setAttribute("aria-label", button.textContent.trim());
+      fallback.focus();
+      fallback.select();
+    }
+  }
+  const page = id("copy-page"), hash = id("copy-hash");
+  page.onclick = () => copy(page, document.querySelector('link[rel="canonical"]').href + "#start");
+  hash.onclick = () => copy(hash, id("checksum").textContent);
 }
 
 function launcher() {
   const search = id("query");
   const rows = [...id("featured").children];
+  const fullSearch = id("empty").querySelector("a");
+  const catalog = fullSearch.href;
   const normalize = term => term.normalize("NFKC").toLowerCase().trim();
   function find() {
     const query = normalize(search.value);
@@ -149,6 +250,9 @@ function launcher() {
       row.hidden = !terms.every(word => index.includes(word));
     });
     id("empty").hidden = rows.some(row => !row.hidden);
+    // Only a deliberate click passes this query to the catalog. Fragments
+    // stay in the browser and are not part of the request to the server.
+    fullSearch.href = id("empty").hidden ? catalog : catalog + "#" + new URLSearchParams({q:search.value.trim()});
     id("clear").hidden = !search.value;
   }
   function clear() {
@@ -161,9 +265,14 @@ function launcher() {
   search.closest(".launcher").addEventListener("keydown", event => {
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     const links = rows.filter(row => !row.hidden).map(row => row.firstElementChild);
+    if (!links.length) links.push(fullSearch);
     if (event.key === "Escape") clear();
-    if (event.key === "Enter" && event.target === search) links[0]?.click();
-    if (!links.length || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (event.key === "Enter" && event.target === search) {
+      event.preventDefault();
+      if (id("empty").hidden) links[0].click();
+      else fullSearch.focus();
+    }
+    if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
     event.preventDefault();
     const item = links.indexOf(event.target);
     const to = event.key === "ArrowDown" ? item + 1 : (item < 0 ? links.length : item) - 1;
@@ -217,7 +326,17 @@ function film() {
     trigger.focus({preventScroll:true});
   });
   id("stop").onclick = close;
-  dialog.querySelectorAll("[data-time]").forEach(button => {
+  const chapters = [...dialog.querySelectorAll("[data-time]")];
+  function highlight() {
+    const active = chapters.filter(button => Number(button.dataset.time) <= video.currentTime).pop();
+    if (!active || active.hasAttribute("aria-current")) return;
+    for (const button of chapters) button.removeAttribute("aria-current");
+    active.setAttribute("aria-current", "true");
+  }
+  video.addEventListener("timeupdate", highlight);
+  video.addEventListener("seeked", highlight);
+  highlight();
+  chapters.forEach(button => {
     button.addEventListener("click", () => {
       video.currentTime = Number(button.dataset.time);
       display(true);
@@ -227,7 +346,8 @@ function film() {
   sync();
 }
 
-languageMenu();
+menus();
+share();
 selection();
 capture();
 launcher();

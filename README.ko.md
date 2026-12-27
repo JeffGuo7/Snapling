@@ -5,19 +5,19 @@
 
 텍스트를 선택하고 마우스 가운데 버튼을 누르면 바로 번역됩니다. 화면 영역을 선택한 뒤 T를 누르면 원문 자리에 번역문이 표시됩니다.
 
-[Windows x64 다운로드](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [플러그인 목록](https://jeffguo7.github.io/Snapling-Plugins/?lang=ko-KR) · [릴리스](https://github.com/JeffGuo7/Snapling/releases)
+[Windows x64 다운로드](https://github.com/JeffGuo7/Snapling/releases/latest/download/Snapling-Setup-x64.exe) · [플러그인 목록](https://plugins.snapling.net/?lang=ko-KR) · [릴리스](https://github.com/JeffGuo7/Snapling/releases)
 
 <p align="center">
-  <a href="https://jeffguo7.github.io/Snapling/ko/#film">
+  <a href="https://snapling.net/ko/#film">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="previews/poster-ko.webp">
       <img src="previews/film-ko.webp" width="864" alt="Snapling 0.9.0 사용 예시. 텍스트를 선택하고 가운데 클릭한 뒤 승차권을 캡처해 T로 번역합니다. Alt + Q에서 LAN 파일 전송을 엽니다.">
     </picture>
   </a>
 </p>
-<p align="center"><a href="https://jeffguo7.github.io/Snapling/ko/">공식 사이트</a> · <strong><a href="https://jeffguo7.github.io/Snapling/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://jeffguo7.github.io/Snapling/media/ko.mp4">1080p MP4 다운로드</a></p>
+<p align="center"><a href="https://snapling.net/ko/">공식 사이트</a> · <strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
 
-> 이 문서는 **0.9.0 소스 버전**을 기준으로 합니다. 공개 설치 파일은 **0.8.0**이며 한국어 UI, 플러그인 페이지 이동, LAN 전송을 지원하지 않습니다. [0.8.0 호환 플러그인](https://github.com/JeffGuo7/Snapling-Plugins/tree/main/legacy) · [빌드 방법](CONTRIBUTING.md#english)
+> 이 문서는 **0.9.0 소스 버전**을 기준으로 합니다. 공개 설치 파일은 **0.8.0**이며 한국어 UI, 플러그인 페이지 이동, LAN 전송을 지원하지 않습니다. [0.8.0 호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8) · [빌드 방법](CONTRIBUTING.md#english)
 
 ## 시작하기
 
@@ -40,9 +40,9 @@
 
 ## 플러그인
 
-[목록](https://jeffguo7.github.io/Snapling-Plugins/?lang=ko-KR)에서 `.snapling` 파일을 받아 두 번 클릭하고 내용을 확인하세요. 플러그인 화면에서 Ctrl + I로 여러 파일 선택, Tab으로 분류 전환, Page Up / Down으로 페이지 이동, F1로 상세 정보 확인, Ctrl + D로 홈 고정이 가능합니다.
+[목록](https://plugins.snapling.net/?lang=ko-KR)에서 `.snapling` 파일을 받아 두 번 클릭하고 내용을 확인하세요. 플러그인 화면에서 Ctrl + I로 여러 파일 선택, Tab으로 분류 전환, Page Up / Down으로 페이지 이동, F1로 상세 정보 확인, Ctrl + D로 홈 고정이 가능합니다.
 
-[LAN 전송](https://jeffguo7.github.io/Snapling-Plugins/?lang=ko-KR#id=studio.lan-transfer)을 추가한 뒤 `lan` 을 검색하세요. 공유를 시작하면 같은 서브넷에서 링크를 가진 사람은 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰할 수 있는 네트워크에서만 사용하고 종료 전에 받은 파일을 저장하세요.
+[LAN 전송](https://plugins.snapling.net/?lang=ko-KR#id=studio.lan-transfer)을 추가한 뒤 `lan` 을 검색하세요. 공유를 시작하면 같은 서브넷에서 링크를 가진 사람은 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰할 수 있는 네트워크에서만 사용하고 종료 전에 받은 파일을 저장하세요.
 
 ## 데이터 처리
 

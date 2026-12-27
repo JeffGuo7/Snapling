@@ -4,10 +4,11 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "target" / "website"
-ORIGIN = "https://jeffguo7.github.io/Snapling/"
+ORIGIN = "https://snapling.net/"
 
 
 class Page(HTMLParser):
@@ -16,10 +17,13 @@ class Page(HTMLParser):
         self.ids = set()
         self.urls = set()
         self.installer = []
+        self.canonical = []
         self.feed(file.read_text(encoding="utf8"))
 
     def handle_starttag(self, tag, attrs):
         data = dict(attrs)
+        if tag == "link" and data.get("rel") == "canonical":
+            self.canonical.append(data["href"])
         if "id" in data:
             assert data["id"] not in self.ids, data["id"]
             self.ids.add(data["id"])
@@ -51,6 +55,7 @@ def animation(file):
 def check(lang):
     folder = SITE / lang
     page = Page(folder / "index.html")
+    assert page.canonical == [f"{ORIGIN}{lang}/"]
     assert {"film", "player", "versions", "plugins", "capture", "card"} <= page.ids
     assert len(page.installer) == 2 and len(set(page.installer)) == 1
     assert re.fullmatch(r"https://github.com/JeffGuo7/Snapling/releases/download/v[\d.]+/Snapling-Setup-x64.exe",
@@ -63,7 +68,7 @@ def check(lang):
             target = (folder / urlsplit(href).path).resolve()
             assert target.is_relative_to(SITE) and target.exists(), (lang, href)
         else:
-            assert url.scheme == "https" and url.netloc in {"github.com", "jeffguo7.github.io"}, href
+            assert url.scheme == "https" and url.netloc in {"github.com", "snapling.net", "plugins.snapling.net"}, href
     for other in ("zh", "en", "ja", "ko"):
         assert f"../{other}/" in page.urls
     assert f"../media/{lang}.mp4" in page.urls
@@ -81,6 +86,10 @@ def check(lang):
 
 
 if __name__ == "__main__":
-    for code in ("zh", "en", "ja", "ko"):
+    codes = ("zh", "en", "ja", "ko")
+    assert f"Sitemap: {ORIGIN}sitemap.xml" in (SITE / "robots.txt").read_text(encoding="utf8").splitlines()
+    urls = ElementTree.parse(SITE / "sitemap.xml").findall("{*}url/{*}loc")
+    assert sorted(node.text for node in urls) == sorted(f"{ORIGIN}{code}/" for code in codes)
+    for code in codes:
         check(code)
     print("All localized pages, internal links, MP4 containers and animated README previews passed.")

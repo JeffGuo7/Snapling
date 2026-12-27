@@ -1,6 +1,6 @@
 # 轻划使用短片 · Snapling in 22 seconds
 
-[简体中文](https://jeffguo7.github.io/Snapling/zh/#film) · [English](https://jeffguo7.github.io/Snapling/en/#film) · [日本語](https://jeffguo7.github.io/Snapling/ja/#film) · [한국어](https://jeffguo7.github.io/Snapling/ko/#film)
+[简体中文](https://snapling.net/zh/#film) · [English](https://snapling.net/en/#film) · [日本語](https://snapling.net/ja/#film) · [한국어](https://snapling.net/ko/#film)
 
 这支 22 秒短片演示 0.9.0 源码版。示例采用预先准备的文字、票面和窗口截图，动作和节奏经过编排。实际翻译速度与服务商和网络有关。公开安装包的版本见[发布记录](https://github.com/JeffGuo7/Snapling/releases)。
 

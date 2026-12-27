@@ -46,7 +46,9 @@
 :root:lang(zh) { --display: Manrope, NotoSC, "PingFang SC", "Microsoft YaHei", sans-serif }
 :root:lang(ja) { line-break: strict; --display: Manrope, NotoJP, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif }
 :root:lang(ko) { --display: Manrope, NotoKR, "Malgun Gothic", sans-serif; word-break: keep-all }
-*, *::after, *::before { box-sizing: border-box }
+*, *::after, *::before { box-sizing: border-box; scrollbar-color: #739b94 transparent }
+input { caret-color: var(--pine) }
+kbd { white-space: nowrap }
 body, h1, h2, h3, p, ul { margin: 0 }
 a { color: inherit; text-decoration: none }
 a, button, summary, input { -webkit-tap-highlight-color: #1c998d26 }
@@ -129,9 +131,14 @@ h1 em, h2 em { font-style: normal; color: var(--pine) }
 .brand span { font: 720 1.24rem/1 Manrope, sans-serif; letter-spacing: -.04em }
 nav { font-size: .96rem; gap: clamp(1.5rem, 2.55vw, 2.5rem); font-weight: 650 }
 nav a, nav summary { min-height: 42px }
-nav a { gap: .22em }
-#language { position: relative }
-#language summary { display: flex; gap: 8px }
+nav a { gap: .22em; white-space: nowrap }
+#more .catalog-more { display: none }
+.dropdown { position: relative }
+#more { display: none }
+#more summary { min-width: 38px }
+#more svg.i-menuIcon { width: 1.4rem; height: 1.4rem }
+#more a { white-space: nowrap }
+#language summary { display: flex; gap: 8px; white-space: nowrap }
 #language summary .i-down { width: 1em }
 details[open] > summary .i-down, .digest[open] .i-down { transform: rotate(180deg) }
 .languages {
@@ -169,13 +176,20 @@ details[open] > summary .i-down, .digest[open] .i-down { transform: rotate(180de
   width: 100%;
   margin-right: 4%;
   align-self: start;
-  margin-top: clamp(8px, 2vw, 30px);
+  margin-top: clamp(0px, .8vw, 12px);
 }
+.gesture {
+  display: flex; margin: 0 auto; min-height: 34px;
+  font-size: .88rem; color: #204f4b; font-weight: 620;
+  text-shadow: 0 1px 3px #edfff5;
+}
+.gesture svg { width: 1.28em; height: 1.28em }
+.gesture:hover, .share:hover { text-decoration: underline; text-underline-offset: .28em }
 .line { position: relative; display: flex; justify-content: center; min-height: 65px; align-items: center }
 #phrase {
   position: relative;
   max-width: 100%;
-  margin-right: 10px;
+  margin-right: 1em;
   color: var(--ink);
   font: italic 500 clamp(1.22rem, 1.79vw, 1.76rem)/1.5 Georgia, "Times New Roman", serif;
   letter-spacing: -.025em;
@@ -187,6 +201,7 @@ details[open] > summary .i-down, .digest[open] .i-down { transform: rotate(180de
   border-radius: 2px;
   text-wrap: balance;
 }
+#phrase mark:is(:lang(ja),:lang(ko)) { font: 600 .88em/1.65 var(--native); letter-spacing: 0 }
 #phrase mark:lang(zh) { font: 600 .88em/1.63 "Microsoft YaHei", sans-serif; letter-spacing: 0 }
 .pointer {
   position: absolute;
@@ -209,9 +224,12 @@ details[open] > summary .i-down, .digest[open] .i-down { transform: rotate(180de
 }
 #card { width: 100%; min-width: 0 }
 .toolbar { padding: 16px 14px 0 21px; gap: 7px; color: #4a6275 }
-.direction { gap: 10px; font-weight: 650; font-size: 1rem; color: var(--leaf); margin-right: auto }
+.direction { gap: .42em; font-weight: 650; font-size: 1rem; color: var(--leaf); margin-right: auto }
 .toolbar button, #clear { min-width: 33px; min-height: 34px; border-radius: 7px }
-.toolbar button:disabled { opacity: .45 }
+.toolbar .direction { border-radius: 7px; text-align: start; line-height: 1.24; min-height: 38px }
+.direction .i-swapIcon { width: 1.06em }
+.toolbar button:disabled:not(.direction) { opacity: .45 }
+#size { font-variant-numeric: tabular-nums }
 #reset { font-weight: 600 }
 #answer {
   padding: 20px 22px 24px;
@@ -238,6 +256,7 @@ details[open] > summary .i-down, .digest[open] .i-down { transform: rotate(180de
 #copy.done { background: #0a5247 }
 #reopen { border-radius: 14px; padding: 18px; min-height: 74px; background: #fff; font-weight: 650; color: var(--pine) }
 .no-js #card { padding-bottom: 12px }
+.no-js .ticket .original { visibility: hidden }
 
 .spread {
   display: grid;
@@ -268,6 +287,9 @@ kbd {
   width: 100%;
   position: relative;
   aspect-ratio: 1080 / 650;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
   color: var(--ink);
   text-align: left;
   outline-offset: 10px;
@@ -324,15 +346,33 @@ kbd {
   letter-spacing: -.04em;
 }
 .info span:first-child b { color: var(--leaf) }
-.side.translated { clip-path: inset(0 100% 0 0) }
-.show-translation .translated { clip-path: inset(0) }
-.ticket .original { visibility: visible }
+.side.translated { clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0) }
 .show-translation .original { visibility: hidden }
-.ticket:not(.show-translation) .translated { visibility: hidden }
-.no-js .ticket:not(.show-translation) .translated { visibility: visible }
-.no-js .ticket .translated { clip-path: inset(0) }
+.ticket:not(.show-translation,.between) .translated { visibility: hidden }
+.no-js #ticket .side.translated { clip-path: inset(0); visibility: visible }
+.ticket.between .translated::after {
+  content: ""; position: absolute; top: 0; bottom: 0; right: calc(100% - var(--progress)); width: 3px;
+  background: var(--pine); box-shadow: -2px 0 0 #fff;
+}
+.scrub { display: flex; align-items: center; gap: .95rem; margin-top: .7rem; color: #dcf9f0 }
+.scrub button { flex: none; font-size: .9rem; min-height: 44px; font-weight: 670 }
+#compare {
+  appearance: none; margin: 0; cursor: ew-resize; height: 44px;
+  min-width: 0; flex: 1; color: var(--mint); accent-color: var(--mint);
+  background: linear-gradient(to right, currentColor var(--progress), #587d80 var(--progress)) center / 100% 4px no-repeat;
+}
+#compare::-webkit-slider-thumb {
+  appearance: none; width: 19px; height: 19px; border-radius: 50%; background: var(--mint);
+  border: 3px solid #e9fff8; box-shadow: 0 3px 8px #0003;
+}
+#compare::-moz-range-thumb {
+  width: 13px; height: 13px; border-radius: 50%; background: var(--mint); border: 3px solid #e9fff8;
+}
+.scrubbing .ticket .side { transition: none }
+.scrubbing .ticket { cursor: ew-resize }
+.scrub button:hover { color: var(--mint) }
 
-/* The launcher uses the same assets as the plugin catalog. */
+/* Text search opens verified packages on the community site. */
 .plugins { grid-template-columns: 1.06fr .94fr }
 .plugins .description { grid-area: 1/2 }
 .plugins .description p { max-width: 25em }
@@ -348,20 +388,40 @@ kbd {
 #featured { list-style: none; padding: 9px 0 0 }
 #featured a { width: 100%; font-size: 1.08rem; padding: 14px 13px; justify-content: flex-start; gap: 1rem; border-radius: 12px; font-weight: 640 }
 #featured small { margin-left: auto; color: #4a6471; font-size: .87rem; font-weight: 450 }
+#featured .required { font-variant-numeric: tabular-nums; color: var(--pine); font-weight: 620; white-space: nowrap }
 #featured .i-external { color: var(--leaf); width: 1.25rem; height: 1.25rem }
 #empty { padding: 2.4rem 1.5rem; color: var(--muted) }
 #empty a { color: var(--pine) }
 .guide { background: #edf6f2 }
-.guide .spread { align-items: start }
+.guide .spread { align-items: start; gap: clamp(48px, 7vw, 112px) }
+.guide h3 { margin: 0; font-size: 1.38rem; line-height: 1.38; letter-spacing: -.02em }
+.install-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1.28rem }
+.share { color: var(--pine); font-size: .92rem; font-weight: 700; min-height: 42px; text-align: left }
+#share-status { color: var(--pine); font-size: .92rem; margin: .5rem 0 }
+#share-status:empty { display: none }
+#manual-url { display: block; width: 100%; background: #fff; border-radius: 6px; padding: .5em }
+#copy-hash { font-size: .86rem }
+#versions { padding-top: 1.8rem; border-top: 1px solid #bacfca; margin-top: 1.75rem }
+#versions:target h3 { text-decoration: underline; text-decoration-color: #63cebb; text-underline-offset: .36em }
+#versions p { margin: .82rem 0 1.1rem; font-size: 1rem }
+.steps { padding: 0; list-style: none; margin: 1.55rem 0 1.8rem; counter-reset: step }
+.steps li { position: relative; padding: 0 0 1.15rem 2.95rem; counter-increment: step }
+.steps li:last-child { padding-bottom: 0 }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: .04rem; z-index: 1; width: 1.95rem; height: 1.95rem;
+  display: grid; place-items: center; background: var(--pine); color: white; border-radius: 50%;
+  font-size: .9rem; font-weight: 730; font-variant-numeric: tabular-nums;
+}
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: .946rem; top: 1rem; bottom: 0; border-left: 1px solid #98beb7 }
+.steps strong { font-size: 1.065rem }
+.steps kbd { font-size: .86em; color: var(--ink) }
+.steps li p { margin: .23rem 0 0; line-height: 1.68 }
 .guide h2 { margin-bottom: .4em }
 .guide .description p { font-size: 1.02rem; margin: 0 0 1.5rem }
 .digest { font-size: .86rem; margin-top: 1rem; color: var(--muted) }
 .digest summary { min-height: 34px }
 code { display: block; word-break: break-all; max-width: 36ch; user-select: all; color: var(--ink) }
-#versions { padding-bottom: 1.8rem }
-#versions h3 { font-size: 1.32rem; line-height: 1.4 }
-.questions p { margin: .7rem 0 1.16rem }
-.questions .links { font-size: .96rem }
+.guide .links { font-size: .96rem }
 .questions details { border-top: 1px solid #bacfca }
 .questions details:last-child { border-bottom: 1px solid #bacfca }
 .questions summary { display: flex; text-align: left; font-size: 1.07rem; font-weight: 700; padding-block: 1.24rem; justify-content: space-between }
@@ -393,6 +453,7 @@ html:has(dialog[open]) { overflow: hidden }
 #stop { font-size: 1.2rem; width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0 }
 .chapters { display: flex; flex-wrap: wrap; padding: .9rem 1.25rem 0; gap: .5rem 1.75rem }
 .chapters button { text-align: left; font-weight: 650; font-size: .95rem; min-height: 34px }
+.chapters button[aria-current] { color: var(--pine); text-decoration: underline; text-underline-offset: .32em; text-decoration-thickness: 2px }
 .chapters b { color: var(--pine); font-size: .93em; margin-right: .2rem }
 .film-end { font-size: .86rem; color: var(--muted) }
 .film-end a { color: var(--pine); font-weight: 700; flex-shrink: 0; min-height: 35px }
@@ -409,7 +470,7 @@ html:has(dialog[open]) { overflow: hidden }
   a, button, summary { transition: color .18s, background-color .18s, transform .18s }
   .side.translated { transition: clip-path .56s cubic-bezier(.63,0,.25,1), visibility 0s }
   .show-translation .original { transition: visibility 0s .56s }
-  .ticket:not(.show-translation) .translated { transition-delay: 0s, .56s }
+  .ticket:not(.show-translation,.between) .translated { transition-delay: 0s, .56s }
   .translation { animation: enter .54s .06s cubic-bezier(.22,.75,.28,1) both }
   #phrase[aria-expanded="true"] mark { animation: select .55s .26s cubic-bezier(.26,.04,.24,1) both }
   .pointer { animation: point .55s .26s cubic-bezier(.26,.04,.24,1) both }
@@ -458,7 +519,8 @@ html:has(dialog[open]) { overflow: hidden }
   .brand img { width: 34px; height: 34px }
   .masthead { padding-block: 1.14rem }
   nav { gap: 1.3rem; font-size: .91rem }
-  .repo { display: none }
+  .repo, .capture-link, .start-link { display: none }
+  #more { display: block }
   .cover::before { display: none }
   .scenery {
     height: clamp(520px, 95vw, 645px);
@@ -474,6 +536,9 @@ html:has(dialog[open]) { overflow: hidden }
   .primary, .watch { font-size: 1rem }
   .version { max-width: none; margin-top: .95rem; font-size: .82rem }
   .translation { margin: 0 auto; max-width: 440px }
+  .gesture { min-height: 32px; font-size: .84rem }
+  .guide .spread { gap: 2.2rem }
+  #versions { margin-top: 1.2rem; padding-top: 1.4rem }
   #phrase { font-size: 1.43rem }
   .line { min-height: 51px }
   .stage { min-height: 0; margin-top: 19px }
@@ -494,9 +559,17 @@ html:has(dialog[open]) { overflow: hidden }
   :root { --gutters: max(5.6vw, 16px); --space: 4rem }
   .brand, nav { gap: 8px }
   .brand { font-size: 1.21rem }
-  .brand span { font-size: 1rem }
-  nav { gap: 1.1rem }
-  .start-link, #language summary .i-down { display: none }
+  #language summary .i-down { display: none }
+  .brand span { display: none }
+  nav { gap: .75rem }
+  .gesture { min-height: 30px; font-size: .81rem }
+  .scrub { margin-top: .38rem; gap: .72rem }
+  .scrub button { font-size: .82rem }
+  .steps li { padding-left: 2.6rem }
+  #compare:focus-visible { outline-offset: 0; border-radius: 4px }
+  .steps li p { font-size: .95rem }
+  .toolbar .direction { gap: .34em }
+  .guide .links { gap: .65rem 1.05rem }
   #language summary { gap: 5px; min-width: 40px }
   .line { min-height: 44px }
   .actions { gap: 1.1rem }
@@ -531,16 +604,22 @@ html:has(dialog[open]) { overflow: hidden }
   .film-head { padding: .6rem 1rem }
   .film-end { align-items: baseline; flex-wrap: wrap; gap: 5px }
 }
+@media (max-width: 440px) {
+  :root:lang(ja) #language summary span { display: none }
+  .catalog-link svg { display: none }
+}
 @media (max-width: 398px) {
   .masthead { padding-block: .88rem }
   .brand img { width: 30px; height: 30px }
-  .brand span { display: none }
   .primary, .watch { font-size: .84rem }
   .actions { gap: .8rem }
   .watch { gap: .35em }
   .primary { padding-inline: .94em; gap: .49em }
   .version { font-size: .77rem }
-  .hero { gap: 1.65rem }
+  .hero { gap: 1.2rem }
+  nav { gap: .56rem }
+  #more summary { min-width: 32px }
+  #more .languages { right: -6px }
   .lead:lang(zh) { white-space: normal }
   .hero h1 { font-size: 11.4vw }
   .lead { font-size: .91rem }
@@ -549,22 +628,34 @@ html:has(dialog[open]) { overflow: hidden }
   .toolbar { padding-inline: 13px 6px }
   .toolbar button { min-width: 28px }
   .card-actions button { font-size: .83rem }
-  #featured small { display: none }
+  #featured small:not(.required) { display: none }
+  #featured .required { font-size: .69rem }
+  #featured a { font-size: .91rem }
+  #featured a:has(.required) .i-external { margin-left: 0 }
   #featured svg { margin-left: auto }
   .search .magnifier { display: none }
 }
 @media (max-width: 359px) {
-  #language summary span { display: none }
+  #language summary span, .catalog-link { display: none }
+  #more .catalog-more { display: flex }
   .actions { gap: .5rem .78rem }
   .primary, .watch { font-size: .79rem }
   .primary { padding-inline: .7em }
-  .direction { max-width: 43%; line-height: 1.25 }
+  .toolbar .direction { gap: .35rem; line-height: 1.25 }
+  .direction:lang(en) img { display: none }
   .toolbar { padding-left: 10px }
   .toolbar button { min-width: 26px }
   .card-actions { flex-wrap: wrap }
   #copy-status:not(:empty) { order: 1; width: 100% }
 }
+@media (pointer: coarse) {
+  .toolbar button { min-height: 39px }
+  .card-actions button, .toolbar .direction { min-height: 42px }
+  .gesture { min-height: 36px }
+}
 @media (forced-colors: active) {
+  #compare { appearance: auto }
+  .steps li::before { border: 1px solid CanvasText }
   .scenery { display: none }
   .side, #card, .launcher, .languages { border: 1px solid CanvasText }
   .primary, .try, #copy { border: 1px solid ButtonText }

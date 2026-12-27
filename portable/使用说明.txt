@@ -19,7 +19,7 @@
   Tab 或 Shift + Tab 切换分类，Page Up / Page Down 翻页，Ctrl + Home / End 定位首尾。按 F1 查看详情，Ctrl + D 切换首页固定。
   双击 .snapling 文件，或在插件页按 Ctrl + I 多选、拖入、粘贴文件，核对插件用途后确认。Ctrl + S 导出自定义插件，Ctrl + Delete 移除。自定义插件支持本地文本处理、在线模型指令和指定的宿主功能。
   模型插件每次运行前提示发送指令和输入，确认后可能产生费用。速记使用明文文件。卸载保留程序目录中的 plugins.json 和 note.txt。
-  插件库 https://jeffguo7.github.io/Snapling-Plugins/
+  插件库 https://plugins.snapling.net/
   制作 Skill 和投稿说明 https://github.com/JeffGuo7/Snapling-Plugins
   导入「局域网传文件」后搜 lan 打开小窗，点「开始共享」后同一网段的设备可扫码收发文件。仅限可信网络，链接持有者均可访问，使用明文 HTTP。
 
