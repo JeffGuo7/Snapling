@@ -22,8 +22,8 @@
   <link rel="icon" href="${base}assets/swift.svg">
   <link rel="preload" as="image" href="${base}assets/railway.webp">
   <link rel="preload" as="font" href="${base}assets/$lang.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="${base}site.css?v=2">
-  <script type="module" src="${base}site.js?v=2"></script>
+  <link rel="stylesheet" href="${base}site.css?v=3">
+  <script type="module" src="${base}site.js?v=3"></script>
 </head>
 <body id="top">
   $icons
@@ -193,9 +193,13 @@
   <dialog id="player" aria-labelledby="film-title">
     <div class="film-head">
       <h2 id="film-title">$filmTitle</h2>
+      <select id="film-quality" aria-label="$filmQuality" title="$filmQuality">
+        <option value="hd">1080p</option>
+        <option value="lite">540p</option>
+      </select>
       <button id="stop" autofocus aria-label="$close" title="$close">$x</button>
     </div>
-    <video controls playsinline preload="none" data-poster="${base}media/poster-$lang.webp" aria-label="$filmTitle" aria-describedby="transcript"></video>
+    <video controls playsinline preload="none" data-lite="${base}media/$lang-lite.mp4" data-poster="${base}media/poster-$lang.webp" aria-label="$filmTitle" aria-describedby="transcript"></video>
     <div class="chapters">$chapters</div>
     <p class="sr" id="transcript">$filmAlt</p>
     <div class="film-end">

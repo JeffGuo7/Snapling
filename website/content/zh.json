@@ -84,7 +84,8 @@
   "filmBuffer": "正在缓冲短片…",
   "filmError": "短片暂时无法播放。",
   "filmRetry": "重试",
-  "saveFilm": "下载短片",
+  "filmQuality": "播放画质",
+  "saveFilm": "下载 1080p 短片",
   "chapters": ["划词后按中键", "框选车票按 T", "从插件打开局域网传文件"],
   "filmAlt": "选中英文后按中键，查看中文译文。按 Ctrl + Alt + S 框选车票，按 T 把车次信息换成中文。按 Alt + Q，在已导入的插件里打开局域网传文件。"
 }

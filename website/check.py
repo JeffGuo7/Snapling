@@ -27,7 +27,7 @@ class Page(HTMLParser):
         if "id" in data:
             assert data["id"] not in self.ids, data["id"]
             self.ids.add(data["id"])
-        for key in ("src", "href", "data-poster"):
+        for key in ("src", "href", "data-poster", "data-lite"):
             if key in data:
                 href = data[key]
                 self.urls.add(href)
@@ -56,7 +56,7 @@ def check(lang):
     folder = SITE / lang
     page = Page(folder / "index.html")
     assert page.canonical == [f"{ORIGIN}{lang}/"]
-    assert {"film", "player", "versions", "plugins", "capture", "card"} <= page.ids
+    assert {"film", "player", "versions", "plugins", "capture", "card", "film-quality", "film-retry"} <= page.ids
     assert len(page.installer) == 2 and len(set(page.installer)) == 1
     assert re.fullmatch(r"https://github.com/JeffGuo7/Snapling/releases/download/v[\d.]+/Snapling-Setup-x64.exe",
                         page.installer[0])
@@ -71,10 +71,13 @@ def check(lang):
             assert url.scheme == "https" and url.netloc in {"github.com", "snapling.net", "plugins.snapling.net"}, href
     for other in ("zh", "en", "ja", "ko"):
         assert f"../{other}/" in page.urls
-    assert f"../media/{lang}.mp4" in page.urls
-    mp4 = (SITE / "media" / f"{lang}.mp4").read_bytes()
-    assert 0 < mp4.find(b"moov") < mp4.find(b"mdat") and len(mp4) < 8_000_000
-    assert b"avc1" in mp4 and b"mp4a" in mp4
+    limit = 8_000_000
+    for movie in (f"{lang}.mp4", f"{lang}-lite.mp4"):
+        assert f"../media/{movie}" in page.urls
+        mp4 = (SITE / "media" / movie).read_bytes()
+        assert 0 < mp4.find(b"moov") < mp4.find(b"mdat") and len(mp4) < limit
+        assert b"avc1" in mp4 and b"mp4a" in mp4
+        limit = len(mp4)  # The low-bandwidth stream must be smaller.
     filename = "README.md" if lang == "zh" else f"README.{lang}.md"
     readme = (ROOT / filename).read_text(encoding="utf8")
     assert f'{ORIGIN}{lang}/#film' in readme and f'{ORIGIN}media/{lang}.mp4' in readme

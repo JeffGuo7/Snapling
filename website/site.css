@@ -450,6 +450,11 @@ html:has(dialog[open]) { overflow: hidden }
 #player video { width: 100%; aspect-ratio: 16/9; display: block; background: var(--ink) }
 .film-head, .film-end { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .76rem 1.25rem }
 #film-title { font: 700 1.2rem/1.4 Manrope, system-ui, sans-serif; letter-spacing: -.02em }
+#film-quality {
+  margin-left: auto; min-height: 36px; padding: 0 .4rem; flex: none; cursor: pointer;
+  background: #eef7f4; color: var(--pine); border: 1px solid #cadeda; border-radius: 8px;
+  font: 650 .86rem/1.1 Manrope, system-ui, sans-serif;
+}
 #stop { font-size: 1.2rem; width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0 }
 .chapters { display: flex; flex-wrap: wrap; padding: .9rem 1.25rem 0; gap: .5rem 1.75rem }
 .chapters button { text-align: left; font-weight: 650; font-size: .95rem; min-height: 34px }
@@ -603,7 +608,8 @@ html:has(dialog[open]) { overflow: hidden }
   .up { margin-left: auto }
   .chapters { display: grid; gap: 0 }
   .chapters button { justify-content: flex-start; font-size: .91rem }
-  .film-head { padding: .6rem 1rem }
+  .film-head { padding: .6rem 1rem; gap: .55rem }
+  #film-title { font-size: 1rem }
   .film-end { align-items: baseline; flex-wrap: wrap; gap: 5px }
 }
 @media (max-width: 440px) {

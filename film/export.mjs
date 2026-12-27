@@ -38,10 +38,13 @@ for (const locale of selected.length ? selected : languages) {
   transcode("-c:v", "libx264", "-preset", "slow", "-threads", "6", "-crf", "23",
     "-pix_fmt", "yuv420p", "-force_key_frames", "0,6,13", "-c:a", "copy",
     "-movflags", "+faststart", `../website/media/${locale}.mp4`);
+  transcode("-c:v", "libx264", "-preset", "slow", "-threads", "6", "-crf", "26",
+    "-pix_fmt", "yuv420p", "-force_key_frames", "0,6,13", "-vf", "scale=960:540:flags=lanczos",
+    "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", `../website/media/${locale}-lite.mp4`);
   transcode("-an", "-ss", "3.5", "-vf", "scale=1280:720:flags=lanczos",
     "-frames:v", "1", "-c:v", "libwebp", "-quality", "90", `../previews/poster-${locale}.webp`);
   transcode("-an", "-vf", "fps=15,scale=864:486:flags=lanczos", "-c:v", "libwebp_anim",
     "-pix_fmt", "yuv420p", "-compression_level", "5", "-quality", "82", "-loop", "0",
     `../previews/film-${locale}.webp`);
-  console.log(`Wrote MP4, poster and animated README for ${locale}`);
+  console.log(`Wrote both MP4s, poster and animated README for ${locale}`);
 }

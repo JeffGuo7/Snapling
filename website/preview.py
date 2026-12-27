@@ -22,7 +22,7 @@ class Handler(SimpleHTTPRequestHandler):
             pass  # The player stopped or started a different range.
 
     def respond(self):
-        movie = re.fullmatch(r"/media/(zh|en|ja|ko)\.mp4", self.path)
+        movie = re.fullmatch(r"/media/((?:zh|en|ja|ko)(?:-lite)?)\.mp4", self.path)
         match = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
         if not movie or not match:
             super().do_GET()

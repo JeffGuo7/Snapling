@@ -132,7 +132,8 @@ def build():
     }
     for lang in LANGS:
         files[f"{lang}/index.html"] = page(lang)
-        files[f"media/{lang}.mp4"] = SITE / "media" / f"{lang}.mp4"
+        for movie in (f"{lang}.mp4", f"{lang}-lite.mp4"):
+            files[f"media/{movie}"] = SITE / "media" / movie
         files[f"media/poster-{lang}.webp"] = ROOT / "previews" / f"poster-{lang}.webp"
         for name in [f"{lang}.woff2", f"OFL-{lang}.txt"]:
             files[f"assets/{name}"] = SITE / "assets" / name

@@ -25,7 +25,12 @@ def movie(page, direct):
         setTimeout(() => resolve(false), 20000);
     })"""), f"Movie did not load on {page.url}"
     w, h, duration = video.evaluate("v => [v.videoWidth, v.videoHeight, v.duration]")
-    assert w == 1920 and h == 1080 and abs(duration - 22) < .1, (w, h, duration)
+    quality = page.locator("#film-quality").input_value()
+    dimensions = {"hd": (1920, 1080), "lite": (960, 540)}
+    if direct:
+        assert quality == "lite"  # narrow viewport
+    assert (w, h) == dimensions[quality] and abs(duration - 22) < .1, (w, h, duration)
+    assert video.evaluate("v => v.currentSrc.endsWith('-lite.mp4')") == (quality == "lite")
     at = 13 if direct else 6
     page.locator(f'button[data-time="{at}"]').click()
     ok = video.evaluate("""(v, at) => new Promise(resolve => {
@@ -59,14 +64,14 @@ def movie_retry(browser, base):
     # use the actual file. The download option should stay usable throughout.
     page = browser.new_page(viewport={"width": 320, "height": 700})
     page.goto(base + "en/")
-    page.route("**/media/en.mp4", lambda route: route.abort())
+    page.route("**/media/en-lite.mp4", lambda route: route.abort())
     page.locator("#film").click()
     retry = page.locator("#film-retry")
     status = page.locator("#film-status")
     expect(retry).to_be_visible()
     expect(status).to_have_text(status.get_attribute("data-error"))
     expect(page.locator(".film-end a")).to_be_visible()
-    page.unroute("**/media/en.mp4")
+    page.unroute("**/media/en-lite.mp4")
     retry.click()
     expect(retry).to_be_hidden()
     expect(page.locator("video")).to_have_js_property("paused", False, timeout=15000)
@@ -81,6 +86,15 @@ def movie_retry(browser, base):
         setTimeout(() => resolve(false), 20000);
     })""")
     expect(status).not_to_have_text(status.get_attribute("data-error"))
+    video = page.locator("video")
+    expect(video).to_have_js_property("videoWidth", 960)
+    at = video.evaluate("v => { v.pause(); return v.currentTime; }")
+    page.locator("#film-quality").select_option("hd")
+    expect(video).to_have_js_property("videoWidth", 1920, timeout=20000)
+    expect(video).to_have_js_property("seeking", False, timeout=15000)
+    expect(video).to_have_js_property("paused", True)
+    assert abs(video.evaluate("v => v.currentTime") - at) < .15
+    assert page.locator(".film-end a").get_attribute("href").endswith("/en.mp4")
     expect(retry).to_be_hidden()
     page.keyboard.press("Escape")
     expect(page.locator("#player")).to_be_hidden()

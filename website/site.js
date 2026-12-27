@@ -287,6 +287,17 @@ function film() {
   const video = dialog.querySelector("video");
   const trigger = id("film");
   const url = trigger.href;
+  const quality = id("film-quality");
+  // A cache hit says little about bandwidth. Only use the timing of a real
+  // artwork download. No extra request or persistent speed measurement.
+  function preferLite() {
+    const link = navigator.connection;
+    if (matchMedia("(max-width: 600px)").matches || link?.saveData || link?.downlink < 1.6) return true;
+    const cover = performance.getEntriesByType("resource").find(r => r.name.endsWith("/assets/railway.webp"));
+    return cover?.transferSize > 0 && cover.duration > 0 && cover.transferSize / cover.duration < 200;
+  }
+  let chosen = false;
+  const source = () => quality.value === "lite" ? video.dataset.lite : url;
   const status = id("film-status");
   const retry = id("film-retry");
   const caption = status.textContent;
@@ -299,10 +310,14 @@ function film() {
   function buffering() {
     clearTimeout(pending);
     pending = setTimeout(() => {
-      if (dialog.open && !video.error && !video.paused) status.textContent = status.dataset.progress;
+      if (dialog.open && !video.error && !video.paused && video.readyState < 3) status.textContent = status.dataset.progress;
     }, 1200);
   }
   video.addEventListener("waiting", buffering);
+  video.addEventListener("seeking", buffering);
+  video.addEventListener("stalled", () => {
+    if (dialog.open && !video.paused && video.readyState < 3) retry.hidden = false;
+  });
   video.addEventListener("playing", ready);
   video.addEventListener("pause", () => { if (!video.error) ready(); });
   video.addEventListener("error", () => {
@@ -315,18 +330,26 @@ function film() {
     if (!dialog.open) {
       video.poster = video.dataset.poster;
       video.preload = "metadata";
-      video.src = url;
+      if (!chosen) quality.value = preferLite() ? "lite" : "hd";
+      video.src = source();
       dialog.showModal();
     }
     if (play) video.play().catch(() => { /* The native play button remains available. */ });
   }
-  retry.onclick = () => {
+  function reload(play) {
     const at = video.currentTime;
     ready();
-    video.load();
-    video.currentTime = at;
+    video.src = source();
+    if (at > 0) video.currentTime = at;
+    display(play);
+  }
+  quality.onchange = () => {
+    chosen = true;
+    reload(!video.paused || !!video.error);
+  };
+  retry.onclick = () => {
+    reload(true);
     video.focus();
-    display(true);
   };
   function sync() {
     if (location.hash === "#film") display(false);
@@ -367,7 +390,10 @@ function film() {
     active.setAttribute("aria-current", "true");
   }
   video.addEventListener("timeupdate", highlight);
-  video.addEventListener("seeked", highlight);
+  video.addEventListener("seeked", () => {
+    highlight();
+    if (!video.error && video.readyState >= 3) ready();
+  });
   highlight();
   chapters.forEach(button => {
     button.addEventListener("click", () => {
