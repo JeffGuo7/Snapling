@@ -49,6 +49,8 @@ def movie(page, direct):
     assert ok, f"Chapter {at} did not play on {page.url}"
     page.keyboard.press("Escape")
     expect(player).to_be_hidden()
+    if not direct:
+        page.wait_for_url("**/#contact")
     expect(page.locator("#film")).to_be_focused()
     expect(video).to_have_js_property("paused", True)
     assert video.evaluate("v => v.paused && !v.hasAttribute('src')")

@@ -397,15 +397,23 @@ function film() {
     reload(true);
     video.focus();
   };
+  let returning = false;
   function sync() {
+    returning = false;
     if (location.hash === "#film") display(false);
     else if (dialog.open) dialog.close();
   }
   function close() {
-    if (!dialog.open) return;
+    if (!dialog.open || returning) return;
+    if (history.state?.snaplingFilm) {
+      // Let hashchange close the dialog after the browser restores the old
+      // fragment. Otherwise that fragment can steal focus back from the trigger.
+      returning = true;
+      history.back();
+      return;
+    }
+    if (location.hash === "#film") history.replaceState(null, "", location.pathname + location.search);
     dialog.close();
-    if (history.state?.snaplingFilm) history.back();
-    else if (location.hash === "#film") history.replaceState(null, "", location.pathname + location.search);
   }
   trigger.addEventListener("click", e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -421,6 +429,7 @@ function film() {
     if (e.target === dialog) close();
   });
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     cancelJump();
     ready();
     video.pause();
