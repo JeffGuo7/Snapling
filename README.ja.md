@@ -19,9 +19,9 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://snapling.net/media/ja.mp4">1080p MP4 を保存</a></p>
 
-> **[Snapling 0.9.1 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.1)** · Windows x64 · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.1/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.9.2 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.2)** · Windows x64 · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.2/Snapling-Setup-x64.exe.sha256)
 >
-> Windows の一時フォルダーが利用できない場合のインストールを改善しました。インストーラーは未署名です。0.8 をお使いの方は[互換プラグイン](https://plugins.snapling.net/?lang=ja-JP#v=0.8)をご利用ください。
+> 「Snapling について」を追加しました。検索パネル左上のツバメをクリックするか、「Snapling について」と検索するか、トレイメニューから開けます。バージョンの確認、公式サイトやプラグイン一覧、GitHub への移動、メールの作成やアドレスのコピーができます。インストーラーは未署名です。0.8 をお使いの方は[互換プラグイン](https://plugins.snapling.net/?lang=ja-JP#v=0.8)をご利用ください。
 
 ## 最初の設定
 

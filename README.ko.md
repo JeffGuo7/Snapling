@@ -19,9 +19,9 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
 
-> **[Snapling 0.9.1 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.1)** · Windows x64 · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.1/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.9.2 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.9.2)** · Windows x64 · 24.9 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.9.2/Snapling-Setup-x64.exe.sha256)
 >
-> Windows 임시 폴더를 사용할 수 없을 때의 설치 문제를 해결했습니다. 설치 파일은 서명되지 않았습니다. 0.8 사용자는 [호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8)을 이용하세요.
+> 도구 검색창 왼쪽 위의 새 아이콘을 누르거나 “Snapling 정보”를 검색하세요. 트레이 메뉴에서도 열 수 있습니다. 버전을 확인하고 공식 사이트, 플러그인 목록, GitHub를 열거나 개발자에게 이메일을 보내고 주소를 복사할 수 있습니다. 설치 파일은 서명되지 않았습니다. 0.8 사용자는 [호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8)을 이용하세요.
 
 ## 시작하기
 

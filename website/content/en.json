@@ -49,7 +49,7 @@
   "network": "LAN",
   "start": "Get started",
   "release": "What’s new in {version}?",
-  "releaseDetail": "Setup uses a private working folder when the Windows temporary path is unavailable. It checks permissions, disk space and file integrity before installation. Existing 0.9.0 users can keep their current version.",
+  "releaseDetail": "Open About Snapling from the tray, click the swift in the launcher or search for “about”. Check your version, visit the website, plugin library or GitHub, and email the author or copy the address.",
   "notes": "Release notes",
   "legacy": "Plugins for 0.8",
   "signature": "This installer is unsigned. Compare the SHA-256 of your download with the value below.",
