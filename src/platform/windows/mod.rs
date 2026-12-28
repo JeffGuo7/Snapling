@@ -24,6 +24,7 @@ mod selection;
 mod sheet;
 mod smooth;
 mod startup;
+mod store;
 mod update;
 mod wake;
 mod worker;
@@ -233,6 +234,30 @@ unsafe fn menu(h: HWND, bindings: &wake::Bindings) -> i32 {
     AppendMenuW(m, MF_STRING, 4, wide(&bindings.label(2)).as_ptr());
     AppendMenuW(m, MF_SEPARATOR, 0, null());
     AppendMenuW(m, MF_STRING, 5, wide(t("使用说明")).as_ptr());
+    if store::packaged() {
+        let privacy = CreatePopupMenu();
+        if !privacy.is_null() {
+            AppendMenuW(privacy, MF_STRING, 17, wide(t("隐私政策")).as_ptr());
+            AppendMenuW(
+                privacy,
+                MF_STRING,
+                15,
+                wide(t("举报不当 AI 内容…")).as_ptr(),
+            );
+            let flags = if provider::current().is_some() {
+                MF_STRING
+            } else {
+                MF_GRAYED
+            };
+            AppendMenuW(privacy, flags, 16, wide(t("撤回在线处理授权")).as_ptr());
+            AppendMenuW(
+                m,
+                MF_POPUP,
+                privacy as usize,
+                wide(t("隐私与 AI 反馈")).as_ptr(),
+            );
+        }
+    }
     AppendMenuW(m, MF_STRING, 14, wide(t("关于轻划")).as_ptr());
     AppendMenuW(m, MF_STRING, 6, wide(t("退出轻划")).as_ptr());
     let p = cursor();
@@ -534,7 +559,7 @@ impl App {
     unsafe fn translate_crop(&mut self, crop: ocr::Crop, origin: POINT) {
         let crop = std::sync::Arc::new(crop);
         self.hide();
-        let choice = snapling::provider::Choice::read(&provider::config());
+        let choice = provider::current();
         let input = match choice {
             Some(c) if c.ocr == snapling::provider::OcrMode::Vision => {
                 if !c.supports_image(std::env::current_exe().unwrap().parent().unwrap()) {
@@ -778,20 +803,35 @@ impl App {
 
 unsafe fn run() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    let Ok(_runtime) = store::initialize() else {
+        notice("无法访问 Windows 应用数据。请在系统设置中修复轻划。");
+        return;
+    };
     languages::init();
-    update::cleanup_after_restart();
+    if !store::packaged() {
+        update::cleanup_after_restart();
+    }
     let class = wide("Snapling.Light.1");
-    let title = wide("轻划");
-    let installing = std::env::args_os()
-        .nth(1)
-        .is_some_and(|s| s == "--install-plugin");
-    if installing {
-        let Some(path) = std::env::args_os().nth(2) else {
-            return;
-        };
-        if !bar::install_file(std::path::Path::new(&path)) {
-            return;
+    let (own, other) = if store::packaged() {
+        ("轻划 · Microsoft Store", "轻划")
+    } else {
+        ("轻划", "轻划 · Microsoft Store")
+    };
+    let title = wide(own);
+    if !FindWindowW(class.as_ptr(), wide(other).as_ptr()).is_null() {
+        if !std::env::args_os().any(|s| s == "--background" || s == "--exit") {
+            notice("另一个版本的轻划正在运行，请先从托盘退出该版本。");
         }
+        return;
+    }
+    let Ok(plugin) = store::plugin_arg(std::env::args_os().skip(1), store::packaged()) else {
+        return;
+    };
+    let installing = plugin.is_some();
+    if let Some(path) = plugin
+        && !bar::install_file(&path)
+    {
+        return;
     }
     let previous = FindWindowW(class.as_ptr(), title.as_ptr());
     if !previous.is_null() {
@@ -893,6 +933,7 @@ unsafe fn run() {
         RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) as _,
         Ordering::Relaxed,
     );
+    startup::request(host, false);
     let mut bindings = wake::Bindings::load(host);
     let [hot_b, hot_t, hot_s] = bindings.active();
     let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(input::hook), inst, 0);
@@ -1050,6 +1091,15 @@ unsafe fn run() {
                     app.bar_action(hit)
                 }
             }
+            startup::CHANGED if h == host => {
+                if app.bar.visible {
+                    app.bar.startup = startup::enabled();
+                    app.bar.paint();
+                }
+                if w != 0 {
+                    notice("无法更新开机自启，请检查 Windows 启动应用设置。");
+                }
+            }
             RESTORE if h == host => {
                 tray_ok = tray(host, NIM_ADD, icon);
                 if !tray_ok {
@@ -1107,6 +1157,9 @@ unsafe fn run() {
                     8 => app.open_bar(),
                     10 => app.settings(),
                     12 => app.wake_settings(),
+                    17 if store::packaged() => about::privacy(host),
+                    15 if store::packaged() => about::report(host),
+                    16 if store::packaged() => provider::revoke(),
                     14 => {
                         about::show(host);
                     }
@@ -1115,7 +1168,7 @@ unsafe fn run() {
                         app.manage_plugins();
                     }
                     11 => {
-                        if let Err(e) = startup::toggle() {
+                        if let Err(e) = startup::toggle(host) {
                             notice(e)
                         }
                     }

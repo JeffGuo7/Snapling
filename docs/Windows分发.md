@@ -1,0 +1,37 @@
+# Windows 分发与签名
+
+轻划使用同一份桌面源码。进程启动时通过 Windows 包标识选择更新与存储方式。当前支持的打包目标为 Microsoft Store，未来如果提供商店外 MSIX，需要单独设计更新来源。
+
+| 项目 | 官网与 GitHub | Microsoft Store |
+| --- | --- | --- |
+| 下载 | 保留现有 Snapling-Setup-x64.exe 文件名，与旧版更新器兼容 | 通过认证并公开后链接商店产品页，官网可选商店 Web 安装程序 |
+| 签名 | 发布者自行安排受信任的代码签名。改为 MSI 仍要另行签名 | 微软免费重签商店分发的 MSIX。不会颁发可签其他文件的私钥 |
+| 更新 | 应用内检查版本与下载校验 | 由系统商店管理，关于页打开商店更新列表 |
+| 设置 | 程序目录，沿用现有布局 | ApplicationData.LocalFolder，内核仍从安装目录加载 |
+| Windows 凭据 | Snapling 命名空间 | SnaplingStore 命名空间。切换版本需重新配置，撤回授权与清除密钥分开 |
+| 登录启动 | 当前用户 Run 项 | 清单中默认关闭的 SnaplingStartup 任务，尊重用户与系统策略 |
+| 插件导入 | --install-plugin 参数 | .snapling 文件关联，复用导入预览和确认 |
+
+商店包内核与快捷键属于同一个应用。切换版本前请从托盘退出正在运行的版本。避免让两个版本同时开机启动。
+
+## 回归测试
+
+执行 cargo test --locked --release。准备好项目的测试内核后，在 Windows 上分别运行以下命令。界面测试仅在独立桌面和临时目录中使用模拟数据。
+
+```powershell
+$env:SNAPLING_QA_STORE = '0'
+python -I -X utf8 scripts/windows-smoke.py
+$env:SNAPLING_QA_STORE = '1'
+python -I -X utf8 scripts/windows-smoke.py
+Remove-Item Env:SNAPLING_QA_STORE
+```
+
+第二轮在测试程序内模拟包数据目录，验证商店更新入口、禁用官网更新器、授权拒绝、服务商切换隔离与撤回。正式程序没有环境变量切换分发渠道的入口。模拟测试无法证明真实包已安装或获得认证。
+
+## 送审前
+
+- 在干净的 Windows 测试机上验证包标识、安装升级、登录启动、文件关联、卸载、商店更新、热键、网络与凭据隔离。运行 Windows App Certification Kit。
+- 核实个人账号使用自带密钥的政策适用性，核对隐私政策、AI 内容处理与反馈流程，按实际行为提供审核资料。
+- 商店公开后再启用网站与 GitHub 中的商店入口。商店外发布单独签名。签名与时间戳完成后再计算发布文件的大小和 SHA-256。
+
+参考[官方签名说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)、[分发要求](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)和[微软商店 Web 安装程序](https://learn.microsoft.com/en-us/windows/apps/distribute-through-store/how-to-use-store-web-installer-for-distribution)。

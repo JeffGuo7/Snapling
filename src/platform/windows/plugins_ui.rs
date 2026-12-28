@@ -542,7 +542,7 @@ impl App {
         let result = match &p.kind {
             Kind::Notes => builtins::note(&note(), &src),
             Kind::Model(prompt) => {
-                let Some(choice) = snapling::provider::Choice::read(&provider::config()) else {
+                let Some(choice) = provider::current() else {
                     b.plugin_result(Err(t(provider::SETUP_TIP).into()));
                     return;
                 };

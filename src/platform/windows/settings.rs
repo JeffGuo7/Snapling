@@ -234,6 +234,9 @@ impl Form {
             return;
         }
         let choice = self.choice(h);
+        if !consent(h, &choice.provider, true) {
+            return;
+        }
         if self
             .tasks
             .get()
@@ -1170,7 +1173,8 @@ unsafe extern "system" fn dialog(h: HWND, m: u32, w: usize, l: isize) -> isize {
                 IDOK => {
                     form.cancel_test(h);
                     match save(h, form.choice(h)) {
-                        Ok(()) => {
+                        Ok(false) => {}
+                        Ok(true) => {
                             EndDialog(h, 1);
                         }
                         Err(msg) => {

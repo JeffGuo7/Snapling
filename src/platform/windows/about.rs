@@ -69,6 +69,9 @@ impl Page {
 
     fn update_labels(&self, lang: locale::Language) -> (String, &'static str) {
         let tr = |key| locale::message(lang, key);
+        if store::packaged() {
+            return ("Microsoft Store".into(), tr("打开商店更新"));
+        }
         let (text, button) = match &self.client.state {
             State::Idle => (format!("Windows x64  ·  {}", tr("稳定版")), "检查更新"),
             State::Checking => (tr("正在检查更新…").into(), "取消"),
@@ -195,11 +198,42 @@ impl Page {
 }
 
 pub(super) unsafe fn open(owner: HWND, link: Link) -> bool {
-    let url = link.url(locale::ui());
+    open_uri(owner, &link.url(locale::ui()), link == Link::Email)
+}
+
+pub(super) unsafe fn privacy(owner: HWND) {
+    open_uri(
+        owner,
+        &format!("{}privacy/", Link::Website.url(locale::ui())),
+        false,
+    );
+}
+
+pub(super) unsafe fn report(owner: HWND) {
+    let prompt = locale::render(
+        "将打开邮件应用，向 {} 举报不当 AI 内容。请描述问题并隐去个人信息。轻划不会自动附上原文、截图或密钥。继续吗？",
+        &[EMAIL],
+    );
+    if MessageBoxW(
+        owner,
+        wide(&prompt).as_ptr(),
+        wide(t("隐私与 AI 反馈")).as_ptr(),
+        MB_YESNO | MB_DEFBUTTON2 | MB_ICONINFORMATION,
+    ) == IDYES
+    {
+        open_uri(
+            owner,
+            &format!("mailto:{EMAIL}?subject=Snapling%20AI%20content%20report"),
+            true,
+        );
+    }
+}
+
+unsafe fn open_uri(owner: HWND, url: &str, email: bool) -> bool {
     if ShellExecuteW(
         owner,
         wide("open").as_ptr(),
-        wide(&url).as_ptr(),
+        wide(url).as_ptr(),
         null(),
         null(),
         SW_SHOWNORMAL,
@@ -208,10 +242,10 @@ pub(super) unsafe fn open(owner: HWND, link: Link) -> bool {
     {
         return true;
     }
-    let error = if link == Link::Email {
+    let error = if email {
         t("无法打开邮件应用，请复制邮箱地址。").to_owned()
     } else {
-        locale::render("无法打开链接。请访问 {}", &[&url])
+        locale::render("无法打开链接。请访问 {}", &[url])
     };
     MessageBoxW(
         owner,
@@ -235,7 +269,7 @@ pub(super) unsafe fn show(host: HWND) -> bool {
     let redraw = |page: &Page| {
         let lang = locale::ui();
         let mut title = t("关于轻划").to_owned();
-        if page.client.state != State::Idle {
+        if store::packaged() || page.client.state != State::Idle {
             let (status, action) = page.update_labels(lang);
             title.push_str(&format!(" · {status} · {action}"));
         }
@@ -323,6 +357,11 @@ pub(super) unsafe fn show(host: HWND) -> bool {
         };
         match item {
             Some(Item::Close) => break,
+            Some(Item::Update) if store::packaged() => {
+                if open_uri(h, "ms-windows-store://downloadsandupdates", false) {
+                    return true;
+                }
+            }
             Some(Item::Update) if page.client.state == State::Manual => {
                 if open(h, Link::Website) {
                     return true;

@@ -1,7 +1,7 @@
 //! One short-lived worker per settings dialog. No control handles or form
 //! pointers cross threads. The posted message just wakes the window so it can
 //! drain its own channel, even if Windows has reused the HWND since then.
-use super::{Choice, FINISHED, HWND, PROVIDERS, PostMessageW, base, key, read_credential};
+use super::{Choice, FINISHED, HWND, PROVIDERS, PostMessageW, base, read_credential, saved_key};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -50,7 +50,7 @@ impl Tasks {
                             if stale() {
                                 continue;
                             }
-                            let result = test_key(&choice, draft, key).and_then(|secret| {
+                            let result = test_key(&choice, draft, saved_key).and_then(|secret| {
                                 if stale() {
                                     return Err("已取消".into());
                                 }

@@ -231,7 +231,7 @@ pub struct Bar {
     viewport: i32,
     wheel: Wheel,
     top: Option<i32>,
-    startup: bool,
+    pub(super) startup: bool,
 }
 
 // Only retained on the stack while a modal settings window is open.
@@ -1239,7 +1239,7 @@ impl App {
             }
             Action::Dismiss => self.dismiss_bar(),
             Action::Settings | Action::Wake | Action::About => self.open_settings(action),
-            Action::Startup => match startup::toggle() {
+            Action::Startup => match startup::toggle(self.host) {
                 Ok(on) => {
                     self.bar.startup = on;
                     self.bar.paint();

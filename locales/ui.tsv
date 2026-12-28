@@ -634,3 +634,15 @@ Apple Vision 无法识别选区，请检查系统版本或安装本地 Tesseract
 无法打开窗口。	Could not open the window.	ウィンドウを開けません。	창을 열 수 없습니다.
 无法解析此工作簿，请另存为普通 XLSX 或粘贴表格。	Cannot read this workbook. Save as a standard XLSX or paste cells.	ブックを読み取れません。通常の XLSX で保存するか、セルを貼り付けてください。	통합 문서를 읽을 수 없습니다. 일반 XLSX로 저장하거나 셀을 붙여넣으세요.
 无法读取表格，请选 XLSX、UTF-8 CSV 或 TSV。	Choose an XLSX file or UTF-8 CSV or TSV.	XLSX または UTF-8 の CSV・TSV を選択してください。	XLSX 또는 UTF-8 CSV나 TSV를 선택하세요.
+打开商店更新	Store updates	ストアで更新	스토어 업데이트
+无法访问 Windows 应用数据。请在系统设置中修复轻划。	Cannot access Windows app data. Repair Snapling in Windows Settings.	アプリのデータにアクセスできません。Windows の設定から Snapling を修復してください。	앱 데이터에 액세스할 수 없습니다. Windows 설정에서 Snapling을 복구하세요.
+另一个版本的轻划正在运行，请先从托盘退出该版本。	Another version of Snapling is running. Quit it from the system tray first.	別のバージョンの Snapling が実行中です。先にタスクトレイから終了してください。	다른 버전의 Snapling이 실행 중입니다. 먼저 시스템 트레이에서 종료하세요.
+无法撤回授权，请检查应用数据目录权限。	Could not revoke consent. Check app data folder permissions.	同意を取り消せません。アプリデータのアクセス権を確認してください。	동의를 철회할 수 없습니다. 앱 데이터 폴더 권한을 확인하세요.
+仅本次向 {} 发送 Hello 和 API 密钥测试连接？服务商可能收费。	Send Hello and your API key to {} for this test only? Charges may apply.	今回の接続テストのみ、{} に Hello と API キーを送信しますか？料金が発生する場合があります。	이번 연결 테스트에 한해 {}에 Hello와 API 키를 보낼까요? 요금이 부과될 수 있습니다.
+允许轻划将你的选中文字、输入或识别结果直接发送给 {} 用于 AI 处理吗？服务商使用你的 API 密钥验证身份，可能留存内容并收费。密钥保存在 Windows 凭据管理器。图片和 AI 插件会另行确认。可在托盘菜单撤回授权。	Allow Snapling to send selections, input or recognized text directly to {} for AI processing? The provider authenticates with your API key, may retain content and may charge you. Windows Credential Manager stores the key. Images and AI plugins require separate confirmation. Withdraw consent in the tray menu.	選択・入力・認識したテキストを AI 処理のため {} に直接送信しますか？認証用の API キーは Windows 資格情報マネージャーに保存します。提供元が内容を保存したり、料金を請求したりする場合があります。画像と AI プラグインは別途確認します。トレイメニューで同意を取り消せます。	AI 처리를 위해 선택·입력·인식한 텍스트를 {}에 직접 보내도록 허용할까요? 서비스 제공업체는 API 키로 인증하며 내용을 보관하거나 요금을 부과할 수 있습니다. 키는 Windows 자격 증명 관리자에 저장됩니다. 이미지와 AI 플러그인은 별도로 확인합니다. 트레이 메뉴에서 동의를 철회할 수 있습니다.
+在线处理授权	Online processing consent	オンライン処理への同意	온라인 처리 동의
+举报不当 AI 内容…	Report inappropriate AI content…	不適切な AI 出力を報告…	부적절한 AI 콘텐츠 신고…
+撤回在线处理授权	Withdraw online processing consent	オンライン処理への同意を取り消す	온라인 처리 동의 철회
+隐私与 AI 反馈	Privacy and AI feedback	プライバシーと AI の報告	개인정보 및 AI 피드백
+将打开邮件应用，向 {} 举报不当 AI 内容。请描述问题并隐去个人信息。轻划不会自动附上原文、截图或密钥。继续吗？	Open your email app to report inappropriate AI content to {}? Describe the issue without personal information. Snapling does not attach text, screenshots or keys.	不適切な AI 出力を {} に報告するためメールアプリを開きますか？個人情報を除いて問題を説明してください。原文、画像、キーは自動添付されません。	부적절한 AI 콘텐츠를 {}에 신고하기 위해 메일 앱을 열까요? 개인정보를 제외하고 문제를 설명하세요. 원문, 스크린샷, 키는 자동으로 첨부되지 않습니다.
+隐私政策	Privacy policy	プライバシーポリシー	개인정보 처리방침

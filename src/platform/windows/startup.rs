@@ -59,16 +59,107 @@ fn write(key: &str, cmd: &[u16], on: bool) -> Result<(), &'static str> {
     }
 }
 
+// Read the manifest task once, off the input thread. Query its current state
+// on each menu open so a change in Windows Settings takes effect immediately.
+use windows::ApplicationModel::{StartupTask, StartupTaskState as State};
+static TASK: std::sync::OnceLock<StartupTask> = std::sync::OnceLock::new();
+static BUSY: AtomicBool = AtomicBool::new(false);
+pub const CHANGED: u32 = WM_APP + 72;
+
+fn on(state: State) -> bool {
+    matches!(state, State::Enabled | State::EnabledByPolicy)
+}
+
+fn apply(toggle: bool) -> Option<()> {
+    if TASK.get().is_none() {
+        let task = StartupTask::GetAsync(&"SnaplingStartup".into())
+            .ok()?
+            .join()
+            .ok()?;
+        let _ = TASK.set(task);
+    }
+    let task = TASK.get()?;
+    if toggle {
+        match task.State().ok()? {
+            State::Enabled => {
+                task.Disable().ok()?;
+                if on(task.State().ok()?) {
+                    return None;
+                }
+            }
+            State::Disabled => {
+                if !on(task.RequestEnableAsync().ok()?.join().ok()?) {
+                    return None;
+                }
+            }
+            // Windows owns a user or policy override.
+            _ => return None,
+        }
+    }
+    Some(())
+}
+
+pub fn request(host: HWND, toggle: bool) {
+    if !store::packaged() || BUSY.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let host = host as usize;
+    if std::thread::Builder::new()
+        .spawn(move || {
+            use windows::Win32::System::WinRT::{
+                RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize,
+            };
+            let ok = unsafe {
+                if RoInitialize(RO_INIT_MULTITHREADED).is_ok() {
+                    let result = apply(toggle);
+                    RoUninitialize();
+                    result.is_some()
+                } else {
+                    false
+                }
+            };
+            BUSY.store(false, Ordering::Release);
+            unsafe {
+                PostMessageW(host as HWND, CHANGED, usize::from(toggle && !ok), 0);
+            }
+        })
+        .is_err()
+    {
+        BUSY.store(false, Ordering::Release);
+        if toggle {
+            notice(ERROR)
+        }
+    }
+}
+
 pub fn enabled() -> bool {
+    if store::packaged() {
+        return TASK
+            .get()
+            .and_then(|task| task.State().ok())
+            .is_some_and(on);
+    }
     std::env::current_exe().is_ok_and(|path| matches_entry(RUN, &command(&path)))
 }
-pub fn toggle() -> Result<bool, &'static str> {
+pub fn toggle(host: HWND) -> Result<bool, &'static str> {
+    if store::packaged() {
+        request(host, true);
+        return Ok(enabled());
+    }
     let cmd = command(&std::env::current_exe().map_err(|_| t(ERROR))?);
     let on = !matches_entry(RUN, &cmd);
     write(RUN, &cmd, on)?;
     Ok(on)
 }
 
+#[test]
+fn system_startup_overrides() {
+    assert!(on(State::Enabled));
+    assert!(on(State::EnabledByPolicy));
+    assert!(!on(State::DisabledByPolicy));
+    assert!(!on(State::DisabledByUser));
+    assert!(!on(State::Disabled));
+}
 #[test]
 fn quoted_background_launch() {
     assert_eq!(

@@ -1,0 +1,7 @@
+{
+  "Name": "Snapling.Local.Preflight",
+  "Publisher": "CN=00000000-0000-0000-0000-000000000000",
+  "PublisherDisplayName": "Local preflight only",
+  "DisplayName": "Snapling",
+  "Version": "1.10.0.0"
+}

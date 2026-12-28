@@ -123,6 +123,9 @@ fn latest() -> Result<Release> {
 }
 
 pub fn installed() -> bool {
+    if super::store::packaged() {
+        return false;
+    }
     let Ok(base) = package::local_data() else {
         return false;
     };
@@ -240,6 +243,9 @@ impl Client {
         self.events.is_some()
     }
     pub fn click(&mut self) {
+        if super::store::packaged() {
+            return;
+        }
         if self.busy() {
             *self = Self::default();
             return;

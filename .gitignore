@@ -28,3 +28,9 @@ Desktop.ini
 /portable/shortcuts.json
 /portable/shortcuts.json.tmp
 .DS_Store
+*.msix
+*.msixupload
+*.pfx
+*.p12
+*.cer
+identity.local.json

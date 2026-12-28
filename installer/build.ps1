@@ -17,17 +17,7 @@ cargo build --locked --release
 if ($LASTEXITCODE) {throw 'Rust build failed'}
 Copy-Item target\release\snapling.exe portable\snapling.exe
 Copy-Item assets\snapling.ico target\redist\snapling-swift.ico
-$metadata=cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
-if ($LASTEXITCODE) {throw 'Cargo metadata failed'}
-$notices=foreach($dep in $metadata.packages){
-    if(!$dep.source){continue}
-    $folder=Split-Path $dep.manifest_path
-    $licenses=@(Get-ChildItem -LiteralPath $folder -File | Where-Object Name -Match '^(LICENSE(-MIT|-MIT0|-BOOST|-UNICODE)?(\.md)?|NOTICE(\.txt)?)$')
-    if (!$licenses) {throw "No license for $($dep.name)"}
-    "===== $($dep.name) $($dep.version) ====="
-    foreach($file in $licenses){ Get-Content -LiteralPath $file.FullName -Raw }
-}
-$notices | Set-Content target\redist\RustNotices.txt -Encoding utf8
+& ./installer/rust-notices.ps1
 npm --prefix kernel run build
 if ($LASTEXITCODE) {throw 'Run npm ci in kernel and check the Pi build'}
 

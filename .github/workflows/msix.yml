@@ -1,0 +1,39 @@
+name: MSIX verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/store/**'
+      - 'installer/rust-notices.ps1'
+      - 'src/platform/windows/**'
+      - '.github/check-msix.ps1'
+      - '.github/workflows/msix.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.repository == 'JeffGuo7/Snapling'
+    runs-on: windows-2025
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Build for a fictitious identity only
+        shell: pwsh
+        run: |
+          npm --prefix kernel ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { throw 'Cannot install kernel dependencies' }
+          ./installer/store/build.ps1 -Out target/first.msix
+          $id = Get-Content installer/store/identity.example.json -Raw | ConvertFrom-Json
+          $id.Version = '1.11.0.0'
+          $id | ConvertTo-Json | Set-Content target/next.json
+          python -I -X utf8 installer/store/build.py --identity target/next.json --out target/next.msix
+          if ($LASTEXITCODE) { throw 'Cannot build update' }
+      - name: Install, launch, update and remove the disposable test packages
+        shell: powershell
+        run: ./.github/check-msix.ps1

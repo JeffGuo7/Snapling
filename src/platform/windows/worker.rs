@@ -142,7 +142,7 @@ pub fn start(hwnd: usize) -> Worker {
                 missing: provider::SETUP_TIP,
                 key: provider::key,
             };
-            let current = || Choice::read(&provider::config());
+            let current = provider::current;
             let mut picture = None;
             let mut miss = None;
             let reply = match job.input {

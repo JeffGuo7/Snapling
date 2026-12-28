@@ -14,7 +14,10 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / 'target' / 'ui-smoke'
+# Only the isolated Rust test binary honors this flag. No app registration,
+# Store session, trust settings, or real package identity is involved.
+STORE = os.environ.get('SNAPLING_QA_STORE') == '1'
+OUT = ROOT / 'target' / ('store-smoke' if STORE else 'ui-smoke')
 LOCALES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
 
 
@@ -51,12 +54,14 @@ process.stdin.on('data', chunk => {
         (kernel / 'lan.cjs').write_text(f'import("{fixture}")', encoding='utf8')
     exe = folder / 'snapling-test.exe'
     shutil.copyfile(artifact, exe)
-    (folder / 'preferences.json').write_text(json.dumps({'language': language}))
+    settings_dir = folder / 'LocalState' if STORE else folder
+    settings_dir.mkdir(exist_ok=True)
+    (settings_dir / 'preferences.json').write_text(json.dumps({'language': language}))
     # Retired provider must never be promoted to a live account.
-    (folder / 'provider.json').write_text('{"provider":"offline","model":"old"}')
+    (settings_dir / 'provider.json').write_text('{"provider":"offline","model":"old"}')
     plugins = [json.loads(p.read_text('utf8')) for p in sorted(
         (ROOT / 'skills/snapling-plugin/assets').glob('*.snapling'))]
-    (folder / 'plugins.json').write_text(json.dumps({'schema': 1, 'home': [], 'plugins': plugins}))
+    (settings_dir / 'plugins.json').write_text(json.dumps({'schema': 1, 'home': [], 'plugins': plugins}))
     u = ct.windll.user32
     u.CreateDesktopW.restype = wt.HANDLE
 
@@ -126,7 +131,7 @@ process.stdin.on('data', chunk => {
 
     host = None
     try:
-        host = wait(lambda: locate('Snapling.Light.1', '轻划'))
+        host = wait(lambda: locate('Snapling.Light.1', '轻划 · Microsoft Store' if STORE else '轻划'))
         bar = wait(lambda: locate('Snapling.Light.1', '轻划输入栏'))
         edit = wait(lambda: g.FindWindowEx(bar, 0, 'Edit', None))
         assert ours(edit)
@@ -138,7 +143,7 @@ process.stdin.on('data', chunk => {
         def switch(index):
             # Only the test binary understands this private message.
             post(host, 0x80bf, 101 + index)
-            wait(lambda: json.loads((folder / 'preferences.json').read_text())['language'] == LOCALES[index])
+            wait(lambda: json.loads((settings_dir / 'preferences.json').read_text())['language'] == LOCALES[index])
 
         def enter(text):
             assert g.IsWindowVisible(bar) and ours(edit)
@@ -172,7 +177,7 @@ process.stdin.on('data', chunk => {
             wait(lambda: not g.IsWindow(dialog))
 
         home()
-        pref = folder / 'preferences.json'
+        pref = settings_dir / 'preferences.json'
         initial = pref.read_bytes()
         assert ours(host)
         g.PostMessage(host, 0x80bf, 125, 0)
@@ -193,7 +198,11 @@ process.stdin.on('data', chunk => {
         shot(bar, 'home')
         title = ['关于轻划', 'About Snapling', 'Snapling について', 'Snapling 정보'][LOCALES.index(language)]
         enter(title)
-        about = wait(lambda: locate('Snapling.Light.1', title))
+        about_title = title
+        if STORE:
+            label = ['打开商店更新', 'Store updates', 'ストアで更新', '스토어 업데이트'][LOCALES.index(language)]
+            about_title += f' · Microsoft Store · {label}'
+        about = wait(lambda: locate('Snapling.Light.1', about_title))
         initial = shot(about, 'about')
         post(about, 0x100, 9)  # Tab focuses Check for updates without contacting the site.
         assert shot(about, 'about-focus').tobytes() != initial.tobytes()
@@ -205,7 +214,7 @@ process.stdin.on('data', chunk => {
         # The logo stays within the first 45 logical pixels on every display.
         offset = round(30 * u.GetDpiForWindow(bar) / 96)
         post(bar, 0x201, 1, offset | (offset << 16))
-        about = wait(lambda: locate('Snapling.Light.1', title))
+        about = wait(lambda: locate('Snapling.Light.1', about_title))
         post(about, 0x100, 38)  # From no focus, Up selects Close.
         post(about, 0x100, 13)
         wait(lambda: not g.IsWindow(about) and g.IsWindowVisible(bar))
@@ -244,9 +253,16 @@ process.stdin.on('data', chunk => {
         form = wait(lambda: locate('#32770'))
         time.sleep(.45)
         shot(form, 'model')
+        if STORE:
+            post(form, 0x111, 119)  # Test connection with an empty key. Deny consent.
+            consent = ['在线处理授权', 'Online processing consent', 'オンライン処理への同意', '온라인 처리 동의'][LOCALES.index(language)]
+            dialog = wait(lambda: locate('#32770', consent))
+            post(dialog, 0x111, 7)
+            wait(lambda: not g.IsWindow(dialog))
+            assert not (settings_dir / 'online-consent-v1').exists()
         post(form, 0x111, 2)
         wait(lambda: not g.IsWindow(form))
-        assert json.loads((folder / 'provider.json').read_text())['provider'] == 'offline'
+        assert json.loads((settings_dir / 'provider.json').read_text())['provider'] == 'offline'
         home()
         enter('hotkey')
         title = ['轻划 · 唤醒与快捷键', 'Snapling · Shortcuts', 'Snapling · 起動とキー設定', 'Snapling · 호출 및 단축키'][LOCALES.index(language)]
@@ -273,7 +289,7 @@ process.stdin.on('data', chunk => {
 
         # Use a genuine DROPFILES handle scoped to our private desktop.
         # The last group must be confirmed before any change reaches disk.
-        catalog = folder / 'plugins.json'
+        catalog = settings_dir / 'plugins.json'
         baseline = catalog.read_bytes()
         drop = folder / 'drop'
         drop.mkdir()
@@ -390,7 +406,9 @@ process.stdin.on('data', chunk => {
             post(again, 0x10)
             wait(lambda: not g.IsWindow(again))
         time.sleep(.2)
-        assert json.loads((folder / 'plugins.json').read_text('utf8'))['plugins'] == plugins
+        assert json.loads((settings_dir / 'plugins.json').read_text('utf8'))['plugins'] == plugins
+        if STORE:
+            assert not list(folder.glob('*.json'))
     finally:
         if ours(host):
             if dialog := locate('#32770'):

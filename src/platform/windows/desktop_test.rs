@@ -15,6 +15,17 @@ unsafe extern "system" {
 #[ignore = "requires an isolated desktop and a scratch copy of the test executable"]
 fn isolated() {
     attach();
+    if std::env::var("SNAPLING_QA_STORE").as_deref() == Ok("1") {
+        let local = std::env::current_dir().unwrap().join("LocalState");
+        super::store::simulate(local.clone());
+        assert_eq!(super::provider::config(), local.join("provider.json"));
+        assert!(!super::update::installed());
+        let mut client = super::update::Client::default();
+        client.click();
+        assert!(!client.busy());
+        assert!(matches!(client.state, super::update::State::Idle));
+        super::provider::check_consent();
+    }
     super::main();
     // Only the dedicated single-test process is allowed here. Its test
     // worker cannot detach back to the interactive desktop after running
