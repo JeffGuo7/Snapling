@@ -11,6 +11,7 @@ mod inventory;
 mod lan;
 mod lan_files;
 mod languages;
+mod local;
 mod ocr;
 #[path = "../../windows_package.rs"]
 mod package;
@@ -120,13 +121,13 @@ unsafe extern "system" fn window(h: HWND, m: u32, w: usize, l: isize) -> isize {
             0
         }
         WM_ERASEBKGND => 1,
-        WM_CTLCOLOREDIT => {
+        WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
             SetBkColor(w as _, WHITE);
             SetTextColor(w as _, DARK);
             GetStockObject(WHITE_BRUSH) as _
         }
         WM_COMMAND if w >> 16 == EN_CHANGE as usize => {
-            PostMessageW(h, bar::CHANGED, 0, 0);
+            PostMessageW(h, bar::CHANGED, 0, l);
             0
         }
         WM_ACTIVATE

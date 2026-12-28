@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.10.0"
+!define VERSION "0.11.0"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://snapling.net/"

@@ -13,7 +13,7 @@ files={
     '来源与许可.txt':'portable/来源与许可.txt',
     'snapling-swift.ico':'assets/snapling.ico',
     'RustNotices.txt':'target/redist/RustNotices.txt',
-    **{f'kernel/{f}':f'target/pi/{f}' for f in ['node.exe','pi.cjs','lan.cjs','PiNotices.txt','models.json']}
+    **{f'kernel/{f}':f'target/pi/{f}' for f in ['node.exe','pi.cjs','lan.cjs','pdf.cjs','PiNotices.txt','models.json']}
 }
 def require(ok,msg):
     if not ok: raise ValueError(msg)

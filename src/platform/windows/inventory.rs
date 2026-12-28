@@ -1,6 +1,6 @@
 //! Windows-owned inventory window. A manifest can only open it; the host owns
 //! file selection, clipboard access, labels, comparison and explicit export.
-mod files;
+pub(super) mod files;
 mod view;
 use super::*;
 use core::{Book, Report, Result, Status};

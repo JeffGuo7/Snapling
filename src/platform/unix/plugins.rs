@@ -22,7 +22,7 @@ fn path() -> Result<PathBuf> {
 fn available(p: &Plugin) -> bool {
     !matches!(
         p.kind,
-        Kind::Picker | Kind::Model(_) | Kind::LanTransfer | Kind::Inventory
+        Kind::Picker | Kind::Model(_) | Kind::LanTransfer | Kind::Inventory | Kind::Window(_)
     )
 }
 
@@ -72,7 +72,9 @@ pub fn search(text: &str) {
 fn run(plugin: &Plugin, path: &Path) -> Result<String> {
     match plugin.kind {
         Kind::Picker => Err(MISSING.into()),
-        Kind::Model(_) | Kind::LanTransfer | Kind::Inventory => Err(WINDOWS_ONLY.into()),
+        Kind::Model(_) | Kind::LanTransfer | Kind::Inventory | Kind::Window(_) => {
+            Err(WINDOWS_ONLY.into())
+        }
         Kind::Extract => stdin_image(),
         Kind::Notes => {
             let text = stdin_text()?;
@@ -165,7 +167,9 @@ fn open(plugin: &Plugin, note: &Path) -> Result<()> {
             }
             _ => (),
         },
-        Kind::Model(_) | Kind::LanTransfer | Kind::Inventory => return Err(WINDOWS_ONLY.into()),
+        Kind::Model(_) | Kind::LanTransfer | Kind::Inventory | Kind::Window(_) => {
+            return Err(WINDOWS_ONLY.into());
+        }
         Kind::Picker => return Err(MISSING.into()),
         _ => {
             if let Some(text) = native::prompt(plugin.display_name(), plugin.summary(), t("运行"))?

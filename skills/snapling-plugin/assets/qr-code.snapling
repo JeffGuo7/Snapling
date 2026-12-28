@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "studio.qr-code",
+  "version": "1.0.0",
+  "name": "二维码生成",
+  "description": "将文字或链接生成二维码，预览并保存为 PNG",
+  "aliases": [
+    "qr",
+    "qrcode",
+    "二维码",
+    "erweima",
+    "QRコード",
+    "큐알"
+  ],
+  "icon": "qr-code",
+  "capability": "qr-code",
+  "locales": {
+    "en-US": {
+      "name": "QR code generator",
+      "description": "Turn text or a link into a QR code, preview it and save as PNG."
+    },
+    "ja-JP": {
+      "name": "QR コード作成",
+      "description": "テキストやリンクの QR コードをプレビューし、PNG で保存します。"
+    },
+    "ko-KR": {
+      "name": "QR 코드 생성",
+      "description": "글이나 링크를 QR 코드로 만들고 미리 본 뒤 PNG로 저장합니다."
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "studio.pdf-tools",
+  "version": "1.0.0",
+  "name": "PDF 工具箱",
+  "description": "合并 PDF，或按指定页码提取、重排页面并另存",
+  "aliases": [
+    "pdf",
+    "合并PDF",
+    "提取页面",
+    "拆分PDF",
+    "pdfmerge",
+    "PDF結合",
+    "PDF병합"
+  ],
+  "icon": "pdf-tools",
+  "capability": "pdf-tools",
+  "locales": {
+    "en-US": {
+      "name": "PDF toolkit",
+      "description": "Merge PDFs or extract and reorder pages into a new PDF."
+    },
+    "ja-JP": {
+      "name": "PDF ツール",
+      "description": "PDF を結合したり、ページを抽出・並べ替えて別名で保存します。"
+    },
+    "ko-KR": {
+      "name": "PDF 도구",
+      "description": "PDF를 병합하거나 페이지를 추출하고 순서를 바꿔 새 파일로 저장합니다."
+    }
+  }
+}

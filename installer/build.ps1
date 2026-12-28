@@ -29,7 +29,7 @@ $manifest=[ordered]@{
     'snapling-swift.ico'='target\redist\snapling-swift.ico'
     'RustNotices.txt'='target\redist\RustNotices.txt'
 }
-foreach ($name in 'pi.cjs','lan.cjs','node.exe','PiNotices.txt','models.json') {$manifest["kernel\$name"]="target\pi\$name"}
+foreach ($name in 'pi.cjs','lan.cjs','pdf.cjs','node.exe','PiNotices.txt','models.json') {$manifest["kernel\$name"]="target\pi\$name"}
 $bytes=0
 $install=foreach ($path in $manifest.Keys) {
     $file=$manifest[$path]

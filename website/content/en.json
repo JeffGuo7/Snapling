@@ -49,7 +49,7 @@
   "network": "LAN",
   "start": "Get started",
   "release": "What’s new in {version}?",
-  "releaseDetail": "Check for updates from About Snapling. Add the free Inventory check plugin, search for SKU and drop two tables to find missing items, duplicates and quantity changes. The comparison runs locally and can be saved to a new Excel workbook.",
+  "releaseDetail": "Add five optional tools for PDF pages, image resizing, batch renaming, QR codes and line comparisons. They run on your device without an API key.",
   "notes": "Release notes",
   "legacy": "Plugins for 0.8",
   "signature": "This installer is unsigned. Compare the SHA-256 of your download with the value below.",

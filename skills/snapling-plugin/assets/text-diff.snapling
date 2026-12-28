@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "studio.text-diff",
+  "version": "1.0.0",
+  "name": "文本差异对比",
+  "description": "粘贴两段文字，逐行查看新增和删除内容",
+  "aliases": [
+    "diff",
+    "文本对比",
+    "对比",
+    "差异",
+    "duibi",
+    "差分",
+    "비교"
+  ],
+  "icon": "text-diff",
+  "capability": "text-diff",
+  "locales": {
+    "en-US": {
+      "name": "Compare text",
+      "description": "Paste two texts to see added and removed lines."
+    },
+    "ja-JP": {
+      "name": "テキスト比較",
+      "description": "2 つの文章を貼り付け、追加行と削除行を確認します。"
+    },
+    "ko-KR": {
+      "name": "텍스트 비교",
+      "description": "두 텍스트를 붙여 넣어 추가된 줄과 삭제된 줄을 확인합니다."
+    }
+  }
+}

@@ -7,6 +7,13 @@ $notices=foreach($dep in $metadata.packages){
     if(!$dep.source){continue}
     $folder=Split-Path $dep.manifest_path
     $licenses=@(Get-ChildItem -LiteralPath $folder -File | Where-Object Name -Match '^(LICENSE(-MIT|-MIT0|-BOOST|-UNICODE)?(\.md)?|NOTICE(\.txt)?)$')
+    if ($dep.name -eq 'qrcodegen') {
+        $header=(Get-Content -LiteralPath (Join-Path $folder 'src/lib.rs') -Raw).Split('*/',2)[0]
+        if (!$header.Contains('Project Nayuki') -or !$header.Contains('Permission is hereby granted')) {throw 'Missing QR license'}
+        "===== qrcodegen $($dep.version) ====="
+        "$header*/"
+        continue
+    }
     if (!$licenses) {throw "No license for $($dep.name)"}
     "===== $($dep.name) $($dep.version) ====="
     foreach($file in $licenses){ Get-Content -LiteralPath $file.FullName -Raw }

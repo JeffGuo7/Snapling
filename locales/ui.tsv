@@ -646,3 +646,55 @@ Apple Vision 无法识别选区，请检查系统版本或安装本地 Tesseract
 隐私与 AI 反馈	Privacy and AI feedback	プライバシーと AI の報告	개인정보 및 AI 피드백
 将打开邮件应用，向 {} 举报不当 AI 内容。请描述问题并隐去个人信息。轻划不会自动附上原文、截图或密钥。继续吗？	Open your email app to report inappropriate AI content to {}? Describe the issue without personal information. Snapling does not attach text, screenshots or keys.	不適切な AI 出力を {} に報告するためメールアプリを開きますか？個人情報を除いて問題を説明してください。原文、画像、キーは自動添付されません。	부적절한 AI 콘텐츠를 {}에 신고하기 위해 메일 앱을 열까요? 개인정보를 제외하고 문제를 설명하세요. 원문, 스크린샷, 키는 자동으로 첨부되지 않습니다.
 隐私政策	Privacy policy	プライバシーポリシー	개인정보 처리방침
+PDF 工具箱	PDF toolkit	PDF ツール	PDF 도구
+图片批量处理	Batch images	画像の一括処理	이미지 일괄 처리
+批量重命名	Batch rename	一括リネーム	일괄 이름 변경
+二维码生成	QR code generator	QR コード作成	QR 코드 생성
+文本差异对比	Compare text	テキスト比較	텍스트 비교
+二维码预览	QR preview	QR プレビュー	QR 미리 보기
+交换	Swap	入れ替え	교환
+保存 PNG	Save PNG	PNG 保存	PNG 저장
+修改后	Revised	変更後	수정본
+原文	Original	変更前	원문
+另存 PDF	Save PDF as	PDF 保存	PDF 저장
+可拖入文件，最多 64 个	Drop up to 64 files	64 ファイルまでドロップ可能	최대 64개 파일을 놓으세요
+名称无效	Invalid name	無効な名前	잘못된 이름
+处理完成	Done	処理完了	처리 완료
+复制图片	Copy image	画像をコピー	이미지 복사
+对比	Compare	比較	비교
+导出图片	Export images	画像を書き出す	이미지 내보내기
+差异行 · − 删除 / + 新增	Line comparison · − Removed / + Added	行の比較 · − 削除 / + 追加	줄 비교 · − 삭제 / + 추가
+已导出	Exported	書き出し済み	내보냄
+已撤销	Undone	元に戻しました	실행 취소됨
+已改名，关闭窗口前可撤销	Renamed. Undo before closing.	変更済み。閉じる前に取り消せます	변경 완료. 창을 닫기 전에 취소할 수 있습니다
+拖入文件，或点击「添加文件」	Drop files here or click Add files	ここにドロップするか「追加」を選択	파일을 놓거나 파일 추가를 누르세요
+按列表顺序合并 · 页码按合并后计算，留空取全部	Merge in list order · Use combined page numbers or leave blank for all	一覧順に結合 · 結合後のページ番号を指定。空欄で全ページ	목록 순으로 병합 · 병합 후 페이지 번호를 입력하세요. 비우면 전체
+按预览更改文件名？仅保留最近一次撤销记录。	Rename as previewed? Only the most recent batch can be undone.	プレビュー通りに変更しますか？直前の変更のみ取り消せます。	미리 본 대로 바꿀까요? 마지막 작업만 취소할 수 있습니다.
+撤销改名	Undo rename	元に戻す	이름 복원
+文本相同	No changes	差分なし	변경 없음
+新文件后缀为 -snapling，原图不变	Copies use -snapling. Originals stay intact.	元の画像を残し、-snapling 付きで保存	원본은 유지하고 -snapling을 붙여 저장합니다
+最长边（像素）· 0 保留尺寸，另存到原目录	Longest edge in pixels · 0 keeps size. Save beside each original.	長辺のピクセル数 · 0 で原寸、元画像と同じ場所に保存	긴 변(픽셀) · 0은 원본 크기. 같은 폴더에 저장
+模板 · {name} 原名，{n} 三位序号，保留扩展名	Pattern · {name} original stem, {n} three digits. Extension stays.	書式 · {name} 元の名前、{n} 3 桁の連番。拡張子は維持	형식 · {name} 원래 이름, {n} 세 자리 번호. 확장자 유지
+添加文件	Add files	追加	파일 추가
+确认改名	Rename…	変更を確認	이름 변경
+示例  1-3,5,4	Example  1-3,5,4	例  1-3,5,4	예시  1-3,5,4
+移除末项	Drop last	末尾を外す	마지막 제외
+请先对比文本。	Compare text first.	先に比較してください。	먼저 비교하세요.
+请输入 0 到 32000 的整数。	Enter an integer from 0 to 32000.	0～32000 の整数を入力してください。	0~32000 정수를 입력하세요.
+请选择有效的本机文件。	Select a valid local file.	有効なローカルファイルを選択してください。	올바른 로컬 파일을 선택하세요.
+输入文字或链接	Enter text or a link	文字やリンクを入力	텍스트 또는 링크 입력
+还原上一次改名？	Undo the last rename?	直前の変更を取り消しますか？	마지막 이름 변경을 취소할까요?
+预览 · 可拖入文件	Preview · Drop files here	プレビュー · ドロップ可能	미리 보기 · 파일 놓기
+内容太长，无法生成二维码。	Text too long for a QR code.	QR コードに収まりません。	QR 코드로 만들기에는 너무 깁니다.
+图片无效或过大，请选择 PNG 或 JPEG。	Invalid or oversized image. Choose PNG or JPEG.	画像が無効か大きすぎます。PNG または JPEG を選択してください。	이미지가 잘못되었거나 너무 큽니다. PNG 또는 JPEG를 선택하세요.
+文件名无效，请检查模板或序号。	Invalid name. Check the pattern or number.	無効な名前です。書式や連番を確認してください。	잘못된 이름입니다. 형식과 번호를 확인하세요.
+文件名没有变化。	Names are unchanged.	名前に変更はありません。	이름이 바뀌지 않았습니다.
+文件已更改或无法访问，请重新检查。	File changed or unavailable. Check the files again.	ファイルが変更されたか、アクセスできません。	파일이 변경되었거나 접근할 수 없습니다.
+文本过长，请分段对比。	Text too long. Compare in sections.	文章を分割して比較してください。	텍스트를 나눠서 비교하세요.
+无法处理 PDF，请检查页数、大小或加密状态。	Check PDF size, page count and encryption.	PDF のサイズ、ページ数、暗号化を確認してください。	PDF 크기, 페이지 수와 암호화 여부를 확인하세요.
+目标已存在或重名，请更换名称。	Name already exists or is duplicated. Choose another name.	名前が重複しています。別の名前を選んでください。	이름이 중복됩니다. 다른 이름을 선택하세요.
+请先输入文字。	Enter text first.	文字を入力してください。	먼저 텍스트를 입력하세요.
+部分文件无法还原，请检查文件夹。	Some names could not be restored. Check the folder.	一部を復元できません。フォルダーを確認してください。	일부 이름을 복원하지 못했습니다. 폴더를 확인하세요.
+页码无效，请用 1-3,5 这样的格式。	Invalid page range. Try 1-3,5.	ページ指定が無効です。例 1-3,5	페이지 범위가 잘못되었습니다. 예 1-3,5
+仅处理你提供的本机内容，不上传，不覆盖原件。	Local inputs only. No uploads or overwriting originals.	端末内で処理し、送信や上書きはしません。	기기에서 처리하며 업로드하거나 원본을 덮어쓰지 않습니다.
+确认后会更改选中的本机文件名。关闭窗口前可撤销。	Renames selected files after confirmation. Undo before closing.	確認後にファイル名を変更。閉じる前に取り消せます。	확인 후 파일 이름을 바꿉니다. 창을 닫기 전 취소할 수 있습니다.

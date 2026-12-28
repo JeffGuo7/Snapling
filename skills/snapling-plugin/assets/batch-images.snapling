@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "studio.batch-images",
+  "version": "1.0.0",
+  "name": "图片批量处理",
+  "description": "批量缩小 PNG 和 JPEG，转换格式，原图保留",
+  "aliases": [
+    "图片压缩",
+    "图片缩放",
+    "图片转格式",
+    "png",
+    "jpg",
+    "resize",
+    "画像変換",
+    "이미지변환"
+  ],
+  "icon": "batch-images",
+  "capability": "batch-images",
+  "locales": {
+    "en-US": {
+      "name": "Batch images",
+      "description": "Resize PNG and JPEG files, convert formats and keep the originals."
+    },
+    "ja-JP": {
+      "name": "画像の一括処理",
+      "description": "PNG・JPEG を一括縮小、形式変換します。元画像は残ります。"
+    },
+    "ko-KR": {
+      "name": "이미지 일괄 처리",
+      "description": "PNG와 JPEG를 일괄 축소하고 형식을 바꿉니다. 원본은 보존합니다."
+    }
+  }
+}

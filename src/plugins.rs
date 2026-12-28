@@ -15,7 +15,7 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 const LIMIT: u64 = 32 * 1024;
 const MAX_CUSTOM: usize = 64;
-const ICONS: [&str; 18] = [
+const ICONS: [&str; 23] = [
     "calculator",
     "units",
     "notes",
@@ -34,6 +34,11 @@ const ICONS: [&str; 18] = [
     "summary",
     "proof",
     "inventory",
+    "pdf-tools",
+    "batch-images",
+    "batch-rename",
+    "qr-code",
+    "text-diff",
 ];
 const RESERVED: &[&str] = &[
     "插件",
@@ -126,6 +131,30 @@ fn reserved(key: &str, multilingual: bool) -> bool {
                 ))
 }
 
+/// Closed dispatch table. No parameters or code can come from the manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalTool {
+    Pdf,
+    Images,
+    Rename,
+    Qr,
+    Diff,
+}
+impl LocalTool {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Pdf => "PDF 工具箱",
+            Self::Images => "图片批量处理",
+            Self::Rename => "批量重命名",
+            Self::Qr => "二维码生成",
+            Self::Diff => "文本差异对比",
+        }
+    }
+    pub fn icon(self) -> u16 {
+        119 + self as u16
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Kind {
     Calculator,
@@ -137,6 +166,7 @@ pub enum Kind {
     Model(String),
     LanTransfer,
     Inventory,
+    Window(LocalTool),
 }
 
 #[derive(Clone, Debug)]
@@ -180,6 +210,7 @@ impl Plugin {
             Kind::Model(_) => "在线模型 · 每次确认",
             Kind::LanTransfer => "局域网传文件 · 手动开启共享",
             Kind::Inventory => "库存核对 · 仅本机",
+            Kind::Window(k) => k.title(),
             Kind::Local(_) => "本地文本处理",
             _ => "系统插件",
         })
@@ -337,6 +368,11 @@ impl Plugin {
             (None, None, Some(capability)) => match (capability.as_str(), raw.get("example")) {
                 (Some("lan-transfer"), None) => Kind::LanTransfer,
                 (Some("inventory-check"), None) => Kind::Inventory,
+                (Some("pdf-tools"), None) => Kind::Window(LocalTool::Pdf),
+                (Some("batch-images"), None) => Kind::Window(LocalTool::Images),
+                (Some("batch-rename"), None) => Kind::Window(LocalTool::Rename),
+                (Some("qr-code"), None) => Kind::Window(LocalTool::Qr),
+                (Some("text-diff"), None) => Kind::Window(LocalTool::Diff),
                 _ => return Err("不支持此宿主能力，或包含了本地测试。".into()),
             },
             _ => return Err("请在 steps、prompt 和 capability 中选择一种插件模式。".into()),

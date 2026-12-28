@@ -19,7 +19,7 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
 
-> **[Snapling 0.10.0 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.10.0)** · Windows x64 · 25.1 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.10.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.11.0 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.11.0)** · Windows x64 · 25.7 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe.sha256)
 >
 > Snapling 정보에서 업데이트를 확인할 수 있습니다. 0.9.2 이하 버전에서는 이번 EXE를 한 번 설치하세요. 다음 버전부터는 업데이트 후 재시작을 누르면 됩니다. 설치 파일은 서명되지 않았습니다. 0.8 사용자는 [호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8)을 이용하세요.
 
@@ -47,6 +47,8 @@
 ## 플러그인
 
 [목록](https://plugins.snapling.net/?lang=ko-KR)에서 `.snapling` 파일을 받아 두 번 클릭하고 내용을 확인하세요. 플러그인 화면에서 Ctrl + I로 여러 파일 선택, Tab으로 분류 전환, Page Up / Down으로 페이지 이동, F1로 상세 정보 확인, Ctrl + D로 홈 고정이 가능합니다.
+
+PDF 병합과 추출, 이미지 일괄 축소, 파일 이름 일괄 변경, QR 코드 생성, 텍스트 비교 도구를 추가했습니다. 필요한 도구만 설치하세요. API 키 없이 기기에서 실행됩니다.
 
 무료 [재고 대조](https://plugins.snapling.net/?lang=ko-KR#id=shopdesk.inventory-check)를 추가한 뒤 `SKU`를 검색해 예시를 불러오거나 표 두 개를 끌어 놓으세요. 상품 코드와 수량 열을 확인하고 변동, 누락, 중복을 검토한 뒤 Excel로 내보낼 수 있습니다. 비교는 기기 안에서만 진행됩니다.
 

@@ -13,6 +13,16 @@ description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling �
 - 摘要、润色等语义任务用 `prompt`。参考[中文润色](assets/polish.snapling)。说明目标、保留事项和输出格式。用户输入由宿主单独附上，不使用占位符。Windows 上每次执行前由用户确认，可能计费。插件不携带凭证、供应商或 URL，也不能替用户批准发出请求。不要自动进行真实在线测试。
 - 局域网互传文件用 `"capability":"lan-transfer"`。参考[局域网传文件](assets/lan-transfer.snapling)。需要 Windows 版轻划 0.9.0+。清单只声明入口，不设地址、端口、目录或命令。宿主负责选网卡、开启共享、展示二维码和收发文件。
 - 对比两份库存表使用 `"capability":"inventory-check"`，参考[库存核对](assets/inventory.snapling)。需要 Windows 轻划 0.10.0+，宿主提供原表、新表、货号列、数量列和结果导出。用户主动选择、拖入或粘贴表格，全程本机处理。清单不能指定输入路径、输出路径、公式或命令。
+- Windows 版 0.11.0 新增五个本机窗口。设 `capability` 和 `icon` 为下表相同的标识，其他字段参考对应示例。只能打开指定窗口，输入、输出和所有文件选择均由用户控制。没有任何参数，禁止传入文件、路径、指令或网址。
+
+| 入口 | 用途与验证 |
+| --- | --- |
+| [pdf-tools](assets/pdf-tools.snapling) | 合并 PDF，或按指定页码提取、重排页面并另存。用两个测试 PDF 试 2,1，检查页序。 |
+| [batch-images](assets/batch-images.snapling) | 批量缩小 PNG 和 JPEG，转换格式，原图保留。最长边 0 保持大小，输出在原目录，不覆盖同名文件。 |
+| [batch-rename](assets/batch-rename.snapling) | 按原名和序号预览新文件名，确认后改名，可在窗口内撤销。先用临时副本测试 {n}-{name}，确认后可撤销最近一批，关闭窗口后失效。 |
+| [qr-code](assets/qr-code.snapling) | 将文字或链接生成二维码，预览并保存为 PNG。用无敏感信息的短句试扫码。 |
+| [text-diff](assets/text-diff.snapling) | 粘贴两段文字，逐行查看新增和删除内容。粘贴两段多行文本，检查增删和行号。 |
+
 - 需要读磁盘、监听按键、执行任意代码、自绘窗口、调用指定网络接口、操作剪贴板或截图的需求，说明 v1 能力边界。若需要新能力，先讨论宿主扩展。不得把脚本塞进字段，或把本地任务擅自改成上传内容的任务。
 
 ## 单文件协议 v1
@@ -26,9 +36,9 @@ description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling �
 | `version` | 三段十进制版本号，如 `1.0.0`。更新时递增 |
 | `name`、`description` | 必填，分别 1–24、1–72 字。名称清晰，描述给出操作或示例 |
 | `aliases` | 必填数组，0–12 项，每项 1–32 字。与名称、系统指令和现有插件大小写不敏感去重。优先中文短词、拼音、英文名称 |
-| `icon` | 选一个内置图标。通用为 `calculator units notes ocr picker package text code spark link`，0.9.0+ 还支持 `transfer counter encode decode minify summary proof`，0.10.0+ 支持 `inventory`。无合适项用 `package` |
+| `icon` | 选一个内置图标。通用为 `calculator units notes ocr picker package text code spark link`，0.9.0+ 还支持 `transfer counter encode decode minify summary proof`，0.10.0+ 支持 `inventory`，0.11.0+ 支持上表五种图标。无合适项用 `package` |
 | `locales` | 0.9.0+ 可选。仅支持 `zh-CN en-US ja-JP ko-KR`。每项只含 `name` 1–32 字与 `description` 1–96 字，缺失语言回退到顶层文案 |
-| `steps`、`prompt` 或 `capability` | 三选一。`steps` 含 1–16 步。`prompt` 为 1–2048 字指令。`capability` 只接受字符串 `lan-transfer` 或 `inventory-check` |
+| `steps`、`prompt` 或 `capability` | 三选一。`steps` 含 1–16 步。`prompt` 为 1–2048 字指令。`capability` 仅接受字符串 `lan-transfer`、`inventory-check` 或上表中的一种本机窗口标识 |
 | `example` | 仅 `steps` 可用。对象仅含 `input` 与 `output` 字符串。提供可复测的普通样例，轻划导入会校验。不要放用户隐私或密钥 |
 
 ### 语言与兼容性

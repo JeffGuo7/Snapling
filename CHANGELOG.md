@@ -1,5 +1,19 @@
 # 轻划更新记录 · Snapling changelog
 
+## [0.11.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.11.0) · 2026-12-28
+
+[Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe) · 25.7 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe.sha256)
+
+从[插件库](https://plugins.snapling.net/?lang=zh-CN)选择需要的工具。升级轻划后双击下载的插件确认导入。五个工具均免费、本机处理，不默认安装，不需要模型或 API 密钥。
+
+- [PDF 工具箱](https://plugins.snapling.net/?lang=zh-CN#id=studio.pdf-tools) 支持合并、提取与重排页面，另存为新 PDF。不支持加密文档，不保留数字签名或交互表单。
+- [图片批量处理](https://plugins.snapling.net/?lang=zh-CN#id=studio.batch-images) 可缩小 PNG、JPEG 并转换格式，在原目录生成副本。
+- [批量重命名](https://plugins.snapling.net/?lang=zh-CN#id=studio.batch-rename) 支持模板、序号和预览。确认后直接修改文件名，在关闭窗口前可撤销最近一批。
+- [二维码生成](https://plugins.snapling.net/?lang=zh-CN#id=studio.qr-code) 可实时预览、复制图片、保存 PNG。
+- [文本差异对比](https://plugins.snapling.net/?lang=zh-CN#id=studio.text-diff) 提供多行输入、行号、增删统计和复制结果。
+
+Five optional [local Windows plugins](https://plugins.snapling.net/?lang=en-US) add PDF page selection, image resizing and conversion, batch renaming with preview and one-step undo, QR generation and line comparison. Install only the tools you need. No API key required. Before downgrading to 0.10.x, export and remove plugins using the new capabilities.
+
 ## [0.10.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.10.0) · 2026-12-27
 
 [Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.10.0/Snapling-Setup-x64.exe) · 25.1 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.10.0/Snapling-Setup-x64.exe.sha256)

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "studio.batch-rename",
+  "version": "1.0.0",
+  "name": "批量重命名",
+  "description": "按原名和序号预览新文件名，确认后改名，可在窗口内撤销",
+  "aliases": [
+    "batchrename",
+    "改名",
+    "文件改名",
+    "序号",
+    "chongmingming",
+    "連番",
+    "이름변경"
+  ],
+  "icon": "batch-rename",
+  "capability": "batch-rename",
+  "locales": {
+    "en-US": {
+      "name": "Batch rename",
+      "description": "Preview names with numbering, confirm changes and undo in the same window."
+    },
+    "ja-JP": {
+      "name": "一括リネーム",
+      "description": "元の名前と連番でプレビューし、確認して変更します。画面内で取り消せます。"
+    },
+    "ko-KR": {
+      "name": "일괄 이름 변경",
+      "description": "원래 이름과 번호로 미리 본 뒤 확인합니다. 창에서 실행 취소가 가능합니다."
+    }
+  }
+}

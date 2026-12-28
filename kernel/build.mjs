@@ -7,6 +7,8 @@ import { models, vision } from './translate.mjs'
 const dir = '../target/pi'
 mkdirSync(dir, {recursive:true})
 // Separate entry point, only loaded when the LAN plugin is opened.
+const pdf = await build({entryPoints:['pdf.mjs'], bundle:true, outfile:dir+'/pdf.cjs',
+    platform:'node', target:'node24', minify:true, metafile:true, legalComments:'inline'})
 const lan = await build({entryPoints:['lan.mjs'], bundle:true, outfile:dir+'/lan.cjs',
     define:{GUEST_PAGE:JSON.stringify(buildGuest())},
     platform:'node', target:'node24',
@@ -25,7 +27,7 @@ if (process.platform === 'win32') {
     copyFileSync(process.execPath,dir+'/node')
 }
 writeFileSync(dir+'/models.json', JSON.stringify({...models, vision}))
-const used = new Set([...Object.keys(output.metafile.inputs), ...Object.keys(lan.metafile.inputs)]
+const used = new Set([...Object.keys(output.metafile.inputs), ...Object.keys(lan.metafile.inputs), ...Object.keys(pdf.metafile.inputs)]
     .filter(i => i.startsWith('node_modules/')).map(i => i.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)/)[1]))
 const notices = []
 for (const pkg of used) {

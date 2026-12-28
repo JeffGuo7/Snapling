@@ -105,6 +105,10 @@ unsafe fn export(plugin: &Plugin) -> Result<(), String> {
 
 fn permissions(p: &Plugin) -> &'static str {
     match p.kind {
+        Kind::Window(snapling::plugins::LocalTool::Rename) => {
+            t("确认后会更改选中的本机文件名。关闭窗口前可撤销。")
+        }
+        Kind::Window(_) => t("仅处理你提供的本机内容，不上传，不覆盖原件。"),
         Kind::Inventory => t("仅读取你选择或粘贴的表格，在本机核对。不会上传或修改原表。"),
         Kind::LanTransfer => {
             t("手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。")
@@ -496,6 +500,11 @@ impl App {
         };
         let mut initial = String::new();
         match p.kind {
+            Kind::Window(tool) => {
+                self.hide();
+                local::show(self.host, tool);
+                return;
+            }
             Kind::Inventory => {
                 self.hide();
                 inventory::show(self.host);

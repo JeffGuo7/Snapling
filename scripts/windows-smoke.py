@@ -38,7 +38,7 @@ def launch(artifact, language):
     folder = OUT / name
     kernel = folder / 'kernel'
     kernel.mkdir(parents=True)
-    for item in ['models.json', 'node.exe']:
+    for item in ['models.json', 'node.exe', 'pdf.cjs']:
         shutil.copyfile(ROOT / 'target' / 'pi' / item, kernel / item)
     # This helper only reports a fictitious network. It cannot open a listener.
     (kernel / 'lan.cjs').write_text("""
@@ -293,6 +293,84 @@ process.stdin.on('data', chunk => {
         baseline = catalog.read_bytes()
         drop = folder / 'drop'
         drop.mkdir()
+        # Synthetic files and a private test desktop. No real clipboard or user data.
+        for capability, term in [('qr-code','qr'), ('text-diff','diff'), ('batch-rename','batchrename'),
+                                 ('batch-images','resize'), ('pdf-tools','pdf')]:
+            home()
+            enter(term)
+            plugin = next(p for p in plugins if p.get('capability') == capability)
+            title = plugin['locales'].get(language, plugin)['name']
+            hwnd = wait(lambda: locate('Snapling.Light.1', title))
+            wait(lambda: g.IsWindowVisible(hwnd))
+            _, _, width, height = g.GetClientRect(hwnd)
+            def press(x, y):
+                post(hwnd, 0x201, 1, round(x*width/732) | round(y*height/518) << 16)
+            inputs = []
+            g.EnumChildWindows(hwnd, lambda c, _: inputs.append(c) if g.GetClassName(c)=='Edit' else None, None)
+            inputs.sort(key=lambda c: g.GetWindowRect(c)[1::-1])
+            def put(i, text):
+                u.SendMessageW(inputs[i], 0xb1, 0, -1)  # EM_SETSEL
+                u.SendMessageW(inputs[i], 0xc2, 1, text)  # EM_REPLACESEL triggers real edit notifications
+                time.sleep(.16)
+            def output():
+                buf = ct.create_unicode_buffer(2000)
+                u.SendMessageW(inputs[-1], 13, len(buf), buf)
+                return buf.value
+            if term == 'qr':
+                put(0, 'https://snapling.net/zh/?q=轻划')
+                shot(hwnd, 'qr-preview')
+                press(622,476)
+                saved = folder/'qa.png'
+                wait(lambda: saved.exists() and saved.stat().st_size>0)
+                with Image.open(saved) as code:
+                    assert code.width == code.height and code.width > 800
+                shutil.copyfile(saved, OUT/f'{language}-code.png')
+            elif term == 'diff':
+                put(0,'Snapling\r\nRelease 0.10\r\nBeta')
+                put(1,'Snapling\r\nRelease 0.11\r\nReady')
+                press(620,475)
+                wait(lambda: '−' in output() and '+ ' in output() and 'Ready' in output())
+            elif term == 'batchrename':
+                item = drop/'Sample.txt'
+                item.write_text('safe')
+                post(hwnd,0x80c0)
+                wait(lambda: '001-Sample.txt' in output())
+                shot(hwnd, 'rename-preview')
+                press(620,476)
+                dismiss(6,'')
+                wait(lambda: (drop/'001-Sample.txt').is_file())
+                press(480,476)
+                dismiss(6,'')
+                wait(item.exists)
+                assert item.read_text()=='safe'
+                item.unlink()
+            elif term == 'resize':
+                src = drop/'Test.png'
+                Image.new('RGB',(1100,550),'orange').save(src)
+                post(hwnd,0x80c0)
+                put(0,'480')
+                press(620,476)
+                wait(lambda: '✓' in output())
+                dst = drop/'Test-snapling.jpg'
+                with Image.open(dst) as converted:
+                    assert converted.size==(480,240)
+                dst.unlink()
+                src.unlink()
+            else:
+                for n in (1,2):
+                    Image.new('RGB',(50*n,50),'navy').save(drop/f'{n}.pdf')
+                post(hwnd,0x80c0)
+                put(0,'2,1')
+                press(620,476)
+                dest = folder/'qa.pdf'
+                wait(lambda: dest.exists() and dest.stat().st_size>0)
+                shutil.copyfile(dest, OUT/f'{language}-merged.pdf')
+                for n in (1,2):
+                    (drop/f'{n}.pdf').unlink()
+            shot(hwnd, capability)
+            post(hwnd,0x100,27)
+            wait(lambda: not g.IsWindow(hwnd))
+        print(language,'five local tools passed',flush=True)
         # Same drag/drop route as Explorer. Only the native Save As dialog is
         # replaced by a fixed scratch path in the private test binary.
         home()

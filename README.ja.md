@@ -19,7 +19,7 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://snapling.net/media/ja.mp4">1080p MP4 を保存</a></p>
 
-> **[Snapling 0.10.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.10.0)** · Windows x64 · 25.1 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.10.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.11.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.11.0)** · Windows x64 · 25.7 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe.sha256)
 >
 > 「Snapling について」から更新を確認できます。0.9.2 以前からは今回の EXE で上書きしてください。次回からは「更新して再起動」で更新できます。インストーラーは未署名です。0.8 をお使いの方は[互換プラグイン](https://plugins.snapling.net/?lang=ja-JP#v=0.8)をご利用ください。
 
@@ -47,6 +47,8 @@
 ## プラグイン
 
 [一覧](https://plugins.snapling.net/?lang=ja-JP)から `.snapling` をダウンロードし、ダブルクリックして内容を確認します。「拡張」では Ctrl + I で複数選択、Tab で絞り込み、Page Up / Down でページ切り替え、F1 で詳細表示、Ctrl + D でホームへの固定ができます。
+
+PDF の結合と抽出、画像の一括縮小、連番リネーム、QR コード作成、テキスト比較を追加。必要なものだけ選べます。すべて端末内で動作し、API キーは不要です。
 
 無料の[在庫照合](https://plugins.snapling.net/?lang=ja-JP#id=shopdesk.inventory-check)を追加し、`SKU` を検索してサンプルを試すか、2つの表をドロップします。品番と数量の列を確認し、差分、欠落、重複を確認して Excel に保存できます。照合は端末内で完結します。
 
