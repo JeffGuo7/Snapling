@@ -48,3 +48,13 @@ npm --prefix kernel ci --ignore-scripts --no-audit --no-fund
 脚本拒绝覆盖已有文件，使用清单中的载荷重新封装、解包、比对哈希，在解包目录测试模拟模型请求。若要准备提交，请传入 -Identity 指向正式标识并选择新的 -Out 文件名。生成的 MSIX 未签名，仅供提交前检查。报告文件只在本地留存。
 
 [MSIX verification](../.github/workflows/msix.yml) 在一次性 Windows 主机上用虚拟身份生成两个包，为临时测试证书设置短期有效期，测试安装、启动、升级、卸载并清理证书。已安装的应用通过 --check-msix 检查包身份、应用数据目录和实际内核管道。该检查不会读取用户密钥或访问外部模型。Windows Server 上的认证工具仅用于提前发现问题。Windows 客户端与商店认证结果需要单独核实。
+
+## 认证工具结果
+
+CI 检查 WACK 的 XML 和退出码。完整报告必须包含测试结果，整体失败、部分运行、未知单项失败或高分屏声明异常都应复核。原生清单声明 PerMonitorV2，并保留 Windows Common Controls 依赖。
+
+微软将桌面桥的 [Blocked executables](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-desktop-bridge-app-tests) 列为可选的 Windows S 模式兼容性检查。只有 XML 明确标记为可选且命中这一名称时，CI 才会记录警告并继续。每次都应检查具体文件和调用目标。
+
+- 内置 Node 运行时处理翻译请求与可选的局域网传输。模型输入通过管道发送。插件只描述宿主支持的操作。
+- 轻划通过系统接口打开网站、商店、邮件和语言设置。商店版禁用官网更新器。
+- 可选的 Tesseract 需要系统另行安装，在受限环境可能不可用。尚未验证 S 模式兼容性。

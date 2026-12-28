@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'installer/store/**'
+      - 'assets/snapling.manifest'
+      - 'assets/provider.rc'
+      - 'build.rs'
       - 'installer/rust-notices.ps1'
       - 'src/platform/windows/**'
       - '.github/check-msix.ps1'

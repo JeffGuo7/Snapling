@@ -94,7 +94,12 @@ fn main() {
         );
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    for name in ["snapling.ico", "translate.ico", "capture.ico"] {
+    for name in [
+        "snapling.ico",
+        "translate.ico",
+        "capture.ico",
+        "snapling.manifest",
+    ] {
         println!("cargo:rerun-if-changed=assets/{name}");
         fs::copy(format!("assets/{name}"), out.join(name)).unwrap();
     }
@@ -141,6 +146,14 @@ fn main() {
             .unwrap()
             .success()
     );
+    // MSVC already embeds the Common Controls dependency. Merge the DPI
+    // settings with that manifest instead of adding a second resource #1.
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!(
+            "cargo:rustc-link-arg-bin=snapling=/MANIFESTINPUT:{}",
+            out.join("snapling.manifest").display()
+        );
+    }
     // The setup entry point has its own icon, manifest and version resource.
     println!(
         "cargo:rustc-link-arg-bin=snapling={}",
