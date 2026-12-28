@@ -36,6 +36,13 @@ try {
         $app = Get-AppxPackage -Name $name
         if (!$app -or $app.Version -ne $report.version -or $app.Status -ne 'Ok') { throw 'Registration failed' }
         Write-Host "Installed $($app.PackageFullName)"
+        $manifest = Get-AppxPackageManifest -Package $app.PackageFullName
+        $startup = $manifest.SelectSingleNode("//*[local-name()='StartupTask' and @TaskId='SnaplingStartup']")
+        $ext = $manifest.SelectSingleNode("//*[local-name()='FileType' and text()='.snapling']")
+        if (!$startup -or $startup.GetAttribute('Enabled') -ne 'false' -or !$ext) {
+            throw 'Installed manifest is missing startup defaults or the .snapling extension'
+        }
+        Write-Host 'Installed startup defaults and document association verified'
         $exe = Join-Path $app.InstallLocation 'snapling.exe'
         if ((Get-FileHash $exe).Hash -ne $report.payloadSHA256.'snapling.exe') { throw 'Invalid installed binary' }
         if ($sentinel -and (Get-Content -LiteralPath $sentinel) -ne 'persist') { throw 'Upgrade lost local state' }
@@ -62,21 +69,34 @@ try {
         Write-Host "Running WACK. Windows client OS: $client"
         $xml = Join-Path $env:RUNNER_TEMP 'wack.xml'
         $run = Start-Process -FilePath $wack -ArgumentList "test -packagefullname $($app.PackageFullName) -reportoutputpath ""$xml""" -WindowStyle Hidden -PassThru
-        if (!$run.WaitForExit(300000)) { $run.Kill(); Write-Warning 'WACK timed out' }
+        if (!$run.WaitForExit(300000)) { $run.Kill(); throw 'WACK timed out' }
         Write-Host "WACK exit code $($run.ExitCode)"
-        if (Test-Path $xml) {
-            [xml]$reportXml = Get-Content -Raw -LiteralPath $xml
-            $root = $reportXml.DocumentElement
-            $root.ChildNodes | ForEach-Object { Write-Host $_.Name $_.GetAttribute('RESULT') }
-            $failed = $reportXml.SelectNodes("//*[@RESULT='FAIL' or @RESULT='FAILED']")
-            foreach ($item in $failed) {Write-Host 'Review' $item.Name $item.GetAttribute('NAME')}
-            if ($failed.Count) {throw 'WACK reported failures'}
-        } else {
-            Write-Warning 'No WACK report on runner. A separate client check is required.'
+        if (!(Test-Path $xml)) { throw 'No WACK XML report' }
+        [xml]$reportXml = Get-Content -Raw -LiteralPath $xml
+        $root = $reportXml.DocumentElement
+        Write-Host "WACK report SHA256 $((Get-FileHash $xml).Hash)"
+        $root.Attributes | ForEach-Object {Write-Host 'Report' $_.Name $_.Value}
+        $results = @()
+        foreach ($node in $reportXml.SelectNodes('//*')) {
+            foreach ($field in $node.Attributes) {
+                if ($field.Name -match 'result|status|outcome' -and $field.Value.Length -le 32) {
+                    $results += $field.Value
+                    Write-Host $node.Name $node.GetAttribute('NAME') $field.Name $field.Value
+                }
+            }
+            if ($node.Name -match 'result|status|outcome' -and $node.InnerText.Length -le 32) {
+                $results += $node.InnerText
+                Write-Host $node.Name $node.InnerText
+            }
         }
+        $results | Group-Object | ForEach-Object {Write-Host 'WACK summary' $_.Name $_.Count}
+        if ($run.ExitCode -ne 0 -or ($results -match '^(fail(ed|ure)?|error)$')) {
+            throw 'WACK reported a failure'
+        }
+        if (!($results -match '^pass(ed)?$')) { throw 'No explicit pass found in the WACK report' }
         if (!$client) { Write-Host '::notice::Server results are diagnostic only. Verify on a Windows client.' }
     } else {
-        Write-Host '::notice::Run the Windows App Certification Kit separately on a Windows client.'
+        throw 'Windows App Certification Kit missing from the CI image'
     }
 } finally {
     try {

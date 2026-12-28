@@ -35,3 +35,16 @@ Remove-Item Env:SNAPLING_QA_STORE
 - 商店公开后再启用网站与 GitHub 中的商店入口。商店外发布单独签名。签名与时间戳完成后再计算发布文件的大小和 SHA-256。
 
 参考[官方签名说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)、[分发要求](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)和[微软商店 Web 安装程序](https://learn.microsoft.com/en-us/windows/apps/distribute-through-store/how-to-use-store-web-installer-for-distribution)。
+
+## 构建与隔离验证
+
+需要 Windows x64、PowerShell 7、Windows SDK、Rust、Node.js、npm 和 Python 3。测试身份只用于校验布局。正式产品标识文件放在仓库外，字段见 [示例](../installer/store/identity.example.json)。安装包使用独立的四段递增版本，最后一段为零。包构建不会更改官网版本号。
+
+```powershell
+npm --prefix kernel ci --ignore-scripts --no-audit --no-fund
+./installer/store/build.ps1 -Out target/test.msix
+```
+
+脚本拒绝覆盖已有文件，使用清单中的载荷重新封装、解包、比对哈希，在解包目录测试模拟模型请求。若要准备提交，请传入 -Identity 指向正式标识并选择新的 -Out 文件名。生成的 MSIX 未签名，仅供提交前检查。报告文件只在本地留存。
+
+[MSIX verification](../.github/workflows/msix.yml) 在一次性 Windows 主机上用虚拟身份生成两个包，为临时测试证书设置短期有效期，测试安装、启动、升级、卸载并清理证书。已安装的应用通过 --check-msix 检查包身份、应用数据目录和实际内核管道。该检查不会读取用户密钥或访问外部模型。Windows Server 上的认证工具仅用于提前发现问题。Windows 客户端与商店认证结果需要单独核实。
