@@ -1,0 +1,146 @@
+{
+  "zh-CN": {
+    "label": "隐私政策",
+    "title": "轻划隐私政策",
+    "date": "2026 年 12 月 28 日生效",
+    "intro": "轻划由独立开发者维护。你可以不注册轻划账号使用本地工具。轻划不内置广告或使用分析服务。以下内容说明在什么操作下，你的数据会离开本机。",
+    "sections": [
+      [
+        "划词、剪贴板和截图",
+        "启用中键后，轻划会监听中键操作。触发划词功能时，它会尝试读取当前选区，某些应用可能需要通过复制操作读取文字。剪贴板翻译读取剪贴板中的文字。截图会读取屏幕内容，复制或保存时会将结果写入剪贴板或你指定的文件。系统剪贴板历史、同步和其他软件可能保留副本。可以在唤醒与快捷键设置中关闭中键。"
+      ],
+      [
+        "AI 翻译、模型插件和密钥",
+        "翻译时，轻划会把待译文字、提示词及必要上下文发送到你选择的模型服务商。默认先在本机识别截图，再发送识别出的文字。视觉模式仅在你确认后发送所选区域的图像。运行模型插件会先询问。测试连接会发送示例内容。请求通过 HTTPS 直接发往所选服务，使用你的 API 密钥认证，服务商也会收到 IP 地址等网络信息。项目方没有代理转发这些请求。服务商的计费、处理地点、留存和删除规则由其政策决定。请先查看对应条款，避免发送敏感信息和未经许可的他人数据。"
+      ],
+      [
+        "Microsoft Store 版的在线授权",
+        "商店版在你首次为服务商保存设置时征求授权。未授权的连接测试只在你单独确认后发送示例。可在托盘的「隐私与 AI 反馈」中撤回授权或举报不当输出。撤回会停止后续在线处理，不会清除已保存的密钥。举报会打开邮件草稿，由你决定发送内容，轻划不会自动附上原文或图片。"
+      ],
+      [
+        "本机保存与清除",
+        "保存的 API 密钥由 Windows 凭据管理器维护。你可以在模型设置里逐个选择服务商并清除密钥。测试时输入的密钥可在不保存的情况下用于认证。偏好、快捷键、已导入插件及保存的速记保存在本机，直至更改或删除。清空速记并回车可删除内容。插件管理中可移除导入的插件。导出的文件需自行删除。不要依赖卸载操作清除所有凭据、备份或文件。"
+      ],
+      [
+        "可选插件与局域网",
+        "本地插件处理你提供的数据。库存核对在本机读取选定的表格，按你的操作写出结果。只有主动开始局域网传输才会建立共享。网络内能访问共享地址并持有链接的人可收发文件。此通道使用未加密的 HTTP，请仅在可信网络使用，勿分享敏感文件。停止共享可阻止后续访问，但不会撤回已接收的文件。"
+      ],
+      [
+        "更新、网站与联系",
+        "官网安装版在你检查更新时访问官网和 GitHub 发布服务。访问官网、插件库、源码或外部网站会让相应站点及托管方收到网络请求信息。应用商店的下载和更新适用微软的条款。主动联系时，你提供的邮箱和说明用于回复与排查。公开问题中的内容任何人都可看到，请只用虚构示例。 官网托管在 GitHub Pages。访问网页时，GitHub 会为安全目的记录并存储 IP 地址。联系开发者时，邮件由 Gmail 接收。请仅提供排查所需的最少信息。"
+      ],
+      [
+        "选择与反馈",
+        "可以只使用本地工具，停止在线请求并清除密钥。清除本机数据无法删除第三方服务商已收到的资料。如需向开发者查询、更正或删除你提供的信息，或反馈不恰当的 AI 输出，请用下方邮箱联系。请勿附上密钥、私人原文或未脱敏截图。"
+      ]
+    ]
+  },
+  "en-US": {
+    "label": "Privacy policy",
+    "title": "Snapling privacy policy",
+    "date": "Effective December 28, 2026",
+    "intro": "Snapling is maintained by an independent developer. Local tools work without a Snapling account. There are no built-in ads or usage analytics. These are the actions that can send data off your device.",
+    "sections": [
+      [
+        "Selections, clipboard and screen",
+        "With middle click enabled, Snapling listens for that mouse action. Invoking selection tools reads the current selection and may use a copy operation in some apps. Clipboard translation reads clipboard text. Capture reads screen content. Copy and save put results on the clipboard or in a file you choose. Clipboard history, sync and other software may retain copies. You can disable middle click in the shortcut settings."
+      ],
+      [
+        "AI translation, model plugins and keys",
+        "Translation sends text, instructions and necessary context to the model provider you select. By default, OCR runs locally and the recognized text is sent. Vision mode sends the selected image only after confirmation. A model plugin asks before running. Testing a connection sends sample content. Requests go directly to the selected service over HTTPS, authenticated with your API key. Providers receive network information such as your IP address. The developer does not relay these requests. Provider terms control charges, processing locations, retention and deletion. Check those terms first and avoid sensitive material or other people's data without permission."
+      ],
+      [
+        "Online consent in the Microsoft Store edition",
+        "The Store edition asks for consent when you first save settings for a provider. Without consent, testing sends a sample only after separate confirmation. Use Privacy and AI feedback in the tray to withdraw consent or report inappropriate output. Withdrawal stops future online processing and leaves saved keys intact. Reporting opens an email draft. You choose what to send. Snapling attaches no source text or images."
+      ],
+      [
+        "Local storage and deletion",
+        "Windows Credential Manager stores saved keys. Select each provider in model settings to clear its key. A test can authenticate with an unsaved key. Preferences, shortcuts, imported plugins and saved notes stay on your device until changed or removed. Empty a note and press Enter to delete it. Remove imports in the plugin manager. Delete exported files yourself. Uninstalling may leave credentials, backups or files behind."
+      ],
+      [
+        "Optional plugins and the local network",
+        "Local plugins process your input. Inventory check reads selected tables locally and exports on request. Starting LAN transfer opens a share. Anyone with the link and network access can exchange files. Traffic uses unencrypted HTTP. Use a trusted network and avoid sensitive files. Stopping a share does not revoke files already received."
+      ],
+      [
+        "Updates, sites and support",
+        "Checking for updates in the website edition contacts the project website and GitHub release services. Browsing the site, plugin directory, source or external links sends connection information to those sites and hosts. Microsoft terms apply to Store downloads and updates. If you contact us, your email address and message help us reply and investigate. Public issues are visible to anyone. Use fictional examples. GitHub Pages hosts this site. GitHub records and stores IP addresses for security. Contact emails arrive through Gmail. Please provide only the details necessary for support."
+      ],
+      [
+        "Your choices",
+        "You can use local tools only, stop online requests and clear keys. Local deletion cannot remove information already received by a provider. To request access, correction or deletion of information you sent to the developer, or report inappropriate AI output, use the email below. Omit secrets, private source text and unredacted screenshots."
+      ]
+    ]
+  },
+  "ja-JP": {
+    "label": "プライバシーポリシー",
+    "title": "Snapling プライバシーポリシー",
+    "date": "2026年12月28日施行",
+    "intro": "Snapling は個人開発者が運営しています。ローカル機能には Snapling アカウントは不要です。広告や利用状況解析の機能は組み込んでいません。以下にデータが端末の外へ送られる操作を説明します。",
+    "sections": [
+      [
+        "選択範囲、クリップボード、画面",
+        "中ボタンを有効にすると、その操作を検出します。選択した文章を取得する際、一部のアプリではコピー操作を使います。クリップボード翻訳は中の文字を読み取ります。画面の切り取りでは画面を読み、コピーまたは保存するとクリップボードや指定ファイルに結果を書き込みます。履歴、同期、他のソフトにコピーが残る場合があります。中ボタンはショートカット設定で無効にできます。"
+      ],
+      [
+        "AI 翻訳と API キー",
+        "翻訳時に文章、指示、必要な文脈が選択したモデル提供元に送られます。既定では端末で文字を認識し、その文字を送ります。画像対応モードでは毎回確認した後に選択範囲の画像を送ります。モデルを使うプラグインは実行前に確認します。接続テストでは例文を送ります。通信は提供元へ直接 HTTPS で行い、API キーで認証します。提供元は IP アドレスなども受け取ります。開発者は通信を中継しません。料金、処理場所、保存や削除は提供元の規約に従います。規約を確認し、機密情報や許可のない第三者の情報は送らないでください。"
+      ],
+      [
+        "Microsoft Store 版のオンライン処理への同意",
+        "ストア版では、提供元の設定を初めて保存するときに同意を求めます。未同意の場合、接続テストには別途確認した後にのみサンプルを送ります。トレイの「プライバシーと AI の報告」で同意を取り消したり、不適切な出力を報告したりできます。取り消すと今後の送信は止まりますが、保存したキーは残ります。報告時にメールの下書きが開き、送信内容は自分で選べます。原文や画像は自動添付されません。"
+      ],
+      [
+        "保存と削除",
+        "保存したキーは Windows 資格情報マネージャーが管理します。モデル設定で提供元ごとに削除できます。未保存のキーでも接続テストが可能です。設定、ショートカット、追加したプラグイン、メモは変更や削除まで端末に保存されます。メモは空にして Enter を押すと削除できます。追加したプラグインは管理画面で削除できます。出力ファイルはご自身で削除してください。アンインストール後も資格情報、バックアップやファイルが残る場合があります。"
+      ],
+      [
+        "プラグインと LAN",
+        "ローカルプラグインは端末で入力を処理します。在庫照合は選択した表を読み込み、指示に応じて出力します。LAN 転送を開始するとリンクを持ちネットワークからアクセスできる人とファイルを交換できます。暗号化されていない HTTP を使うため、信頼できるネットワークに限定し、機密ファイルは扱わないでください。共有を停止しても転送済みのファイルは回収できません。"
+      ],
+      [
+        "更新、サイト、お問い合わせ",
+        "公式サイト版の更新確認は公式サイトと GitHub に接続します。サイト、プラグイン一覧、ソースや外部リンクの閲覧時に各サイトやホストへ接続情報が送られます。ストアでのダウンロードや更新には Microsoft の規約が適用されます。お問い合わせのメールアドレスや本文は回答と調査に使用します。公開の投稿には架空の例をお使いください。 当サイトは GitHub Pages でホストされています。GitHub は安全のため IP アドレスを記録し保存します。お問い合わせは Gmail で受信します。必要な情報のみお送りください。"
+      ],
+      [
+        "選択と報告",
+        "ローカル機能だけを使い、外部への送信を停止してキーを削除できます。端末で削除しても提供元が受け取った情報は消えません。開発者へ送った情報の開示、訂正、削除のご依頼や不適切な AI 出力の報告は下記メールへお寄せください。秘密鍵、個人情報、未加工の画面は送らないでください。"
+      ]
+    ]
+  },
+  "ko-KR": {
+    "label": "개인정보 처리방침",
+    "title": "Snapling 개인정보 처리방침",
+    "date": "2026년 12월 28일 시행",
+    "intro": "Snapling은 개인 개발자가 관리합니다. 로컬 도구는 Snapling 계정 없이 사용할 수 있습니다. 앱에 광고나 사용 분석 기능을 넣지 않았습니다. 아래에서 어떤 동작으로 데이터가 기기 밖으로 전송되는지 설명합니다.",
+    "sections": [
+      [
+        "선택 영역, 클립보드 및 화면",
+        "가운데 버튼을 활성화하면 해당 마우스 동작을 감지합니다. 선택한 텍스트를 읽을 때 일부 앱에서는 복사 동작을 사용합니다. 클립보드 번역은 클립보드 텍스트를 읽습니다. 캡처 시 화면을 읽고 복사 또는 저장 시 결과를 클립보드나 지정 파일에 씁니다. 클립보드 기록, 동기화 및 다른 프로그램에 사본이 남을 수 있습니다. 단축키 설정에서 가운데 버튼을 끌 수 있습니다."
+      ],
+      [
+        "AI 번역과 API 키",
+        "번역할 때 원문과 지시문, 필요한 문맥을 선택한 모델 서비스로 보냅니다. 기본적으로 기기에서 인식한 글자를 전송합니다. 이미지 모드에서는 매번 확인을 받은 뒤 선택 영역 이미지를 전송합니다. 모델 플러그인은 실행 전에 확인합니다. 연결 테스트에서는 예문을 전송합니다. 요청은 API 키로 인증하며 HTTPS를 통해 제공업체로 직접 전송됩니다. 제공업체는 IP 주소 등의 네트워크 정보도 받습니다. 개발자는 이 요청을 중계하지 않습니다. 요금, 처리 장소, 보관 및 삭제는 제공업체 약관을 따릅니다. 약관을 확인하고 민감한 정보나 동의받지 않은 다른 사람의 자료는 보내지 마세요."
+      ],
+      [
+        "Microsoft Store 버전의 온라인 처리 동의",
+        "스토어 버전에서는 제공업체 설정을 처음 저장할 때 동의를 요청합니다. 동의하지 않은 상태에서는 별도로 확인한 경우에만 연결 테스트용 예문을 보냅니다. 트레이의 개인정보 및 AI 피드백 메뉴에서 동의를 철회하거나 부적절한 출력을 신고할 수 있습니다. 철회하면 이후 전송이 중지되며 저장된 키는 유지됩니다. 신고 시 메일 초안이 열리고 보낼 내용을 직접 선택합니다. 원문이나 이미지는 자동으로 첨부되지 않습니다."
+      ],
+      [
+        "로컬 저장 및 삭제",
+        "저장한 키는 Windows 자격 증명 관리자에서 관리합니다. 모델 설정에서 서비스별로 지울 수 있습니다. 저장하지 않은 키로 연결을 테스트할 수도 있습니다. 기본 설정, 단축키, 추가한 플러그인과 메모는 변경하거나 삭제할 때까지 기기에 저장됩니다. 메모를 비우고 Enter를 누르면 삭제됩니다. 추가한 플러그인은 관리 화면에서 삭제할 수 있습니다. 내보낸 파일은 직접 삭제하세요. 앱을 제거해도 자격 증명, 백업 또는 파일은 남을 수 있습니다."
+      ],
+      [
+        "플러그인과 LAN",
+        "로컬 플러그인은 입력을 기기에서 처리합니다. 재고 대조는 선택한 표를 읽고 요청할 때 결과를 저장합니다. LAN 전송을 시작하면 네트워크에서 공유 주소에 접근할 수 있고 링크를 가진 사람이 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰하는 네트워크에서만 사용하고 민감한 파일은 전송하지 마세요. 공유를 중지해도 이미 전송한 파일은 회수되지 않습니다."
+      ],
+      [
+        "업데이트, 웹사이트 및 문의",
+        "공식 사이트 버전의 업데이트 확인은 공식 사이트와 GitHub에 연결합니다. 사이트, 플러그인 목록, 소스 코드 또는 외부 링크를 열면 각 사이트와 호스팅 업체에 접속 정보가 전달됩니다. 스토어 다운로드 및 업데이트에는 Microsoft 약관이 적용됩니다. 문의 이메일 주소와 내용은 답변과 조사에 사용합니다. 공개 게시물에는 가상 예시를 사용하세요. 이 사이트는 GitHub Pages에서 호스팅합니다. GitHub는 보안을 위해 IP 주소를 기록하고 저장합니다. 문의 메일은 Gmail로 수신합니다. 지원에 필요한 최소한의 정보만 보내 주세요."
+      ],
+      [
+        "선택과 신고",
+        "로컬 도구만 사용하고 온라인 전송을 중지하거나 키를 지울 수 있습니다. 기기에서 삭제해도 제공업체가 이미 받은 정보는 제거되지 않습니다. 개발자에게 제공한 정보의 열람, 정정, 삭제 요청이나 부적절한 AI 출력 신고는 아래 이메일로 보내 주세요. 키, 개인 원문, 민감한 정보가 드러난 화면은 첨부하지 마세요."
+      ]
+    ]
+  }
+}

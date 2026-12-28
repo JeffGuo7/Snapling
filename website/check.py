@@ -130,7 +130,15 @@ if __name__ == "__main__":
     codes = ("zh", "en", "ja", "ko")
     assert f"Sitemap: {ORIGIN}sitemap.xml" in (SITE / "robots.txt").read_text(encoding="utf8").splitlines()
     urls = ElementTree.parse(SITE / "sitemap.xml").findall("{*}url/{*}loc")
-    assert sorted(node.text for node in urls) == sorted(f"{ORIGIN}{code}/" for code in codes)
+    assert sorted(node.text for node in urls) == sorted(f"{ORIGIN}{code}/{suffix}" for code in codes for suffix in ("", "privacy/"))
     for code in codes:
         check(code)
+        assert f"../{code}/privacy/" in Page(SITE / code / "index.html").urls
+        file = SITE / code / "privacy/index.html"
+        policy = Page(file)
+        assert policy.canonical == [f"{ORIGIN}{code}/privacy/"]
+        assert all(f"../../{key}/privacy/" in policy.urls for key in codes)
+        html = file.read_text(encoding="utf8")
+        assert "<script" not in html and html.count("<section>") == 7
+        assert "mailto:guojeff7@gmail.com" in html and "Microsoft Store" in html
     print("All localized pages, internal links, MP4 containers and animated README previews passed.")

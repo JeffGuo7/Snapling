@@ -365,6 +365,22 @@ def check(browser, base, code, language):
     ctx.close()
 
 
+def privacy(browser, base, code, tag):
+    page = browser.new_page(java_script_enabled=False)
+    page.goto(base + code + "/")
+    page.locator(f'footer a[href="../{code}/privacy/"]').click()
+    expect(page).to_have_url(base + code + "/privacy/")
+    expect(page.locator("html")).to_have_attribute("lang", tag)
+    expect(page.locator('a[aria-current="page"]')).to_have_count(1)
+    expect(page.locator("section")).to_have_count(7)
+    expect(page.locator("a.email")).to_have_text("guojeff7@gmail.com")
+    assert page.locator("img").evaluate("img => img.complete && img.naturalWidth > 0")
+    for width in (320, 390, 1024, 1440):
+        page.set_viewport_size({"width": width, "height": 810})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--channel", choices=["chrome", "msedge"], default="chrome")
@@ -373,6 +389,7 @@ def main():
     with (nullcontext(ORIGIN) if args.live else serve()) as base, sync_playwright() as pw:
         browser = pw.chromium.launch(channel=args.channel, headless=True)
         for code, tag in LANGS.items():
+            privacy(browser, base, code, tag)
             check(browser, base, code, tag)
         if not args.live:
             movie_slow(browser, base)

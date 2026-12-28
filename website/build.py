@@ -114,6 +114,7 @@ def page(lang, *, home=False):
         languages="".join(f'<a lang="{l}" href="{base}{k}/"'
                           + (' aria-current="page"' if k == lang else '') + f'>{name}</a>'
                           for k, (l, name) in LANGS.items()),
+        privacyLabel=text(read("privacy")[tag]["label"]),
         installer=INSTALLER, checksum=RELEASE["sha256"], plugins=catalog,
         startLead=f"Windows x64 · v{VERSION} · {SIZE}", releaseURL=f"{GITHUB}/releases/tag/v{VERSION}",
         docsURL=f"{GITHUB}/blob/main/README{'' if lang == 'zh' else '.' + lang}.md",
@@ -130,10 +131,30 @@ def page(lang, *, home=False):
     )
 
 
+def privacy(lang):
+    tag = LANGS[lang][0]
+    record = read("privacy")[tag]
+    template = Template((SITE / "privacy.html").read_text(encoding="utf-8"))
+    return template.substitute(
+        tag=tag, title=text(record["title"]), date=text(record["date"]),
+        intro=text(record["intro"]), contact=text(read(lang)["contact"]), email=CONTACT,
+        canonical=f"{ORIGIN}{lang}/privacy/",
+        alternate="\n  ".join(f'<link rel="alternate" hreflang="{code}" href="{ORIGIN}{key}/privacy/">'
+                               for key, (code, _) in LANGS.items()),
+        languages="".join(f'<a lang="{code}" href="../../{key}/privacy/"'
+                          + (' aria-current="page"' if key == lang else '') + f'>{name}</a>'
+                          for key, (code, name) in LANGS.items()),
+        sections="".join(f'<section><h2>{text(h)}</h2><p>{text(p)}</p></section>'
+                         for h, p in record["sections"]),
+    )
+
+
 def build():
     # Never expose the workspace, the film renderer or a local installation to Pages.
     entries = "".join(f"  <url><loc>{ORIGIN}{code}/</loc></url>\n" for code in LANGS)
+    entries += "".join(f"  <url><loc>{ORIGIN}{code}/privacy/</loc></url>\n" for code in LANGS)
     files = {
+        "privacy.css": SITE / "privacy.css",
         "index.html": page("zh", home=True),
         "release.json": SITE / "release.json",
         "robots.txt": f"User-agent: *\nAllow: /\nSitemap: {ORIGIN}sitemap.xml\n",
@@ -151,6 +172,7 @@ def build():
     }
     for lang in LANGS:
         files[f"{lang}/index.html"] = page(lang)
+        files[f"{lang}/privacy/index.html"] = privacy(lang)
         for movie in (f"{lang}.mp4", f"{lang}-lite.mp4"):
             files[f"media/{movie}"] = SITE / "media" / movie
         files[f"media/poster-{lang}.webp"] = ROOT / "previews" / f"poster-{lang}.webp"
