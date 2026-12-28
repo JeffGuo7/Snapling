@@ -26,6 +26,8 @@ process.stdin.on('data', async data => {
     remaining -= data.length
     if (remaining) return
     busy = true
+    // Installed-package diagnostics use the real stdin/stdout path, without a provider.
+    if (request.task === 'health') return reply({result:'ready'})
     if (request.task === 'vision') request.png = Buffer.concat(chunks)
     reply(await translate(request))
   } catch {

@@ -306,6 +306,18 @@ fn parse_vision(answer: &str) -> Result<(String, String), String> {
     }
     Ok((source.into(), text.into()))
 }
+/// Verify the packaged runtime and pipe without loading user settings or contacting a service.
+#[cfg(windows)]
+pub fn check_runtime(base: &Path) -> bool {
+    invoke(
+        &base.join("kernel"),
+        json!({"task":"health"}),
+        Vec::new(),
+        || false,
+    )
+    .is_ok_and(|reply| reply == "ready")
+}
+
 fn invoke(
     folder: &Path,
     request: Value,

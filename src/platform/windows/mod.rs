@@ -803,10 +803,29 @@ impl App {
 
 unsafe fn run() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    let check_package = std::env::args_os()
+        .nth(1)
+        .is_some_and(|s| s == "--check-msix");
     let Ok(_runtime) = store::initialize() else {
+        if check_package {
+            std::process::exit(10);
+        }
         notice("无法访问 Windows 应用数据。请在系统设置中修复轻划。");
         return;
     };
+    if check_package {
+        if !store::packaged() {
+            std::process::exit(11);
+        }
+        if !std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(snapling::provider::check_runtime))
+            .unwrap_or(false)
+        {
+            std::process::exit(12);
+        }
+        return;
+    }
     languages::init();
     if !store::packaged() {
         update::cleanup_after_restart();

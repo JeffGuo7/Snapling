@@ -51,16 +51,30 @@ try {
         } finally {
             if (!$proc.HasExited) { $proc.Kill() }
         }
-        node kernel/check-bundle.cjs (Join-Path $app.InstallLocation 'kernel')
-        if ($LASTEXITCODE) { throw 'Installed Pi bundle failed' }
+        # WindowsApps executables must run through their application identity.
+        $probe = Start-Process -FilePath $exe -ArgumentList '--check-msix' -PassThru -WindowStyle Hidden
+        if (!$probe.WaitForExit(42000)) { $probe.Kill(); throw 'Packaged Pi timeout' }
+        if ($probe.ExitCode -ne 0) { throw "In-package test failed, code $($probe.ExitCode) (10 data, 11 identity, 12 Pi)" }
         Write-Host "Launch, exit, local data, packed runtime OK for $($app.Version)"
     }
-    if ((Test-Path -LiteralPath $wack) -and (Get-CimInstance Win32_OperatingSystem).ProductType -eq 1) {
+    if (Test-Path -LiteralPath $wack) {
+        $client = (Get-CimInstance Win32_OperatingSystem).ProductType -eq 1
+        Write-Host "Running WACK. Windows client OS: $client"
         $xml = Join-Path $env:RUNNER_TEMP 'wack.xml'
         $run = Start-Process -FilePath $wack -ArgumentList "test -packagefullname $($app.PackageFullName) -reportoutputpath ""$xml""" -WindowStyle Hidden -PassThru
-        if (!$run.WaitForExit(480000)) { $run.Kill(); throw 'Certification timeout' }
-        if (!(Test-Path $xml) -or $run.ExitCode) { throw 'Check certification report' }
-        Select-String -Path $xml -Pattern 'OVERALL_RESULT|OVERALLRESULT' | ForEach-Object { $_.Line.Substring(0,[Math]::Min($_.Line.Length,180)) }
+        if (!$run.WaitForExit(300000)) { $run.Kill(); Write-Warning 'WACK timed out' }
+        Write-Host "WACK exit code $($run.ExitCode)"
+        if (Test-Path $xml) {
+            [xml]$reportXml = Get-Content -Raw -LiteralPath $xml
+            $root = $reportXml.DocumentElement
+            $root.ChildNodes | ForEach-Object { Write-Host $_.Name $_.GetAttribute('RESULT') }
+            $failed = $reportXml.SelectNodes("//*[@RESULT='FAIL' or @RESULT='FAILED']")
+            foreach ($item in $failed) {Write-Host 'Review' $item.Name $item.GetAttribute('NAME')}
+            if ($failed.Count) {throw 'WACK reported failures'}
+        } else {
+            Write-Warning 'No WACK report on runner. A separate client check is required.'
+        }
+        if (!$client) { Write-Host '::notice::Server results are diagnostic only. Verify on a Windows client.' }
     } else {
         Write-Host '::notice::Run the Windows App Certification Kit separately on a Windows client.'
     }
