@@ -75,25 +75,26 @@ try {
         [xml]$reportXml = Get-Content -Raw -LiteralPath $xml
         $root = $reportXml.DocumentElement
         Write-Host "WACK report SHA256 $((Get-FileHash $xml).Hash)"
-        $root.Attributes | ForEach-Object {Write-Host 'Report' $_.Name $_.Value}
-        $results = @()
-        foreach ($node in $reportXml.SelectNodes('//*')) {
-            foreach ($field in $node.Attributes) {
-                if ($field.Name -match 'result|status|outcome' -and $field.Value.Length -le 32) {
-                    $results += $field.Value
-                    Write-Host $node.Name $node.GetAttribute('NAME') $field.Name $field.Value
-                }
-            }
-            if ($node.Name -match 'result|status|outcome' -and $node.InnerText.Length -le 32) {
-                $results += $node.InnerText
-                Write-Host $node.Name $node.InnerText
+        $overall = $root.GetAttribute('OVERALL_RESULT')
+        Write-Host "WACK overall $overall, partial $($root.GetAttribute('PARTIAL_RUN')), version $($root.GetAttribute('VERSION'))"
+        $tests = @($reportXml.SelectNodes("//*[local-name()='RESULT']"))
+        foreach ($test in $tests) {
+            $parent = $test.ParentNode
+            $result = $test.InnerText.Trim()
+            $title = $parent.SelectSingleNode('./NAME|./TITLE|./TEST_NAME')
+            Write-Host "WACK $result $($parent.LocalName) $($parent.GetAttribute('NAME')) $($title.InnerText)"
+            if ($result -notmatch '^PASS(ED)?$') {
+                $snippet = $parent.OuterXml
+                $snippet = $snippet.Replace($env:USERPROFILE, '[runner]').Replace($env:GITHUB_WORKSPACE, '[repo]')
+                Write-Host ('Diagnostic: ' + $snippet.Substring(0,[Math]::Min(3500,$snippet.Length)))
             }
         }
-        $results | Group-Object | ForEach-Object {Write-Host 'WACK summary' $_.Name $_.Count}
-        if ($run.ExitCode -ne 0 -or ($results -match '^(fail(ed|ure)?|error)$')) {
-            throw 'WACK reported a failure'
+        $tests | Group-Object InnerText | ForEach-Object {Write-Host 'WACK summary' $_.Name $_.Count}
+        if ($run.ExitCode -ne 0 -or !$tests.Count -or $root.GetAttribute('PARTIAL_RUN') -ne 'FALSE' -or
+            $overall -notin 'PASS','WARNING' -or @($tests | Where-Object { $_.InnerText -match '^FAIL(ED)?$' }).Count) {
+            throw 'Check WACK findings'
         }
-        if (!($results -match '^pass(ed)?$')) { throw 'No explicit pass found in the WACK report' }
+        if ($overall -eq 'WARNING') { Write-Warning 'WACK has advisories, review the diagnostics before submission' }
         if (!$client) { Write-Host '::notice::Server results are diagnostic only. Verify on a Windows client.' }
     } else {
         throw 'Windows App Certification Kit missing from the CI image'
