@@ -46,7 +46,7 @@ def stats(processes):
     }
 
 
-def trial(exe, args):
+def trial(exe, args, long_pause=False):
     windows = []
     env = os.environ.copy()
     for name in list(env):
@@ -101,16 +101,32 @@ def trial(exe, args):
         time.sleep(3)
         assert win32gui.IsIconic(windows[0])
         minimized = stats(process_family(root))
+        parked = None
+        if long_pause:
+            assert len(root.children()) > 0
+            time.sleep(46)
+            assert win32gui.IsIconic(windows[0])
+            parked = stats(process_family(root))
+            assert parked["processCount"] == 1, parked
+            print(
+                "45 s idle window, only native worker remains",
+                parked["privateMiB"],
+                parked["uniqueMiB"],
+                flush=True,
+            )
         win32gui.ShowWindow(windows[0], win32con.SW_RESTORE)
-        time.sleep(0.6)
+        time.sleep(1.8 if long_pause else 0.6)
+        assert root.children(), "WebView failed to reappear"
         assert win32gui.IsWindowVisible(windows[0]) and not win32gui.IsIconic(
             windows[0]
         )
         family = process_family(root)
         win32gui.PostMessage(windows[0], win32con.WM_CLOSE, 0, 0)
-        assert p.wait(timeout=8) == 0
+        assert p.wait(timeout=12) == 0
         _, alive = psutil.wait_procs(family, timeout=7)
+        assert not alive
         return {
+            "parked": parked,
             "initialScreen": args,
             "visibleMs": startup,
             "host": host,
@@ -138,7 +154,7 @@ if __name__ == "__main__":
         "runs": [],
     }
     for args in ([], ["--demo"], []):
-        r = trial(exe, args)
+        r = trial(exe, args, long_pause=bool(args) and "--park" in sys.argv)
         report["runs"].append(r)
         print(
             r["visibleMs"],

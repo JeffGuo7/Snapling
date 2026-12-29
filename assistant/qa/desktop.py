@@ -45,7 +45,7 @@ def synth(file="task-2.wav"):
 
 
 @contextmanager
-def native(args=(), exe=EXE, pcm=None):
+def native(args=(), exe=EXE, pcm=None, *, reconnect=False):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -69,39 +69,47 @@ def native(args=(), exe=EXE, pcm=None):
             stderr=log,
         )
         try:
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            for j in range(200):
-                assert p.poll() is None, ("unexpected exit", p.returncode)
+
+            def connect():
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                for j in range(200):
+                    assert p.poll() is None, ("unexpected exit", p.returncode)
+                    try:
+                        pages = json.load(opener.open(conn + "/json/list", timeout=0.2))
+                        if any(t.get("type") == "page" for t in pages):
+                            break
+                    except OSError:
+                        pass
+                    time.sleep(0.05)
+                else:
+                    raise RuntimeError("WebView2 debug endpoint not available")
+                browser = pw.chromium.connect_over_cdp(conn, timeout=7000)
+                page = browser.contexts[0].pages[0]
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.set_default_timeout(5800)
                 try:
-                    pages = json.load(opener.open(conn + "/json/list", timeout=0.2))
-                    if any(t.get("type") == "page" for t in pages):
-                        break
-                except OSError:
-                    pass
-                time.sleep(0.05)
-            else:
-                raise RuntimeError("WebView2 debug endpoint not available")
-            browser = pw.chromium.connect_over_cdp(conn, timeout=7000)
-            page = browser.contexts[0].pages[0]
-            page.on("pageerror", lambda e: errors.append(str(e)))
-            page.set_default_timeout(5800)
-            try:
-                until(page, "!!window.receive && !pending && state.voice !== undefined")
-            except Exception:
+                    until(
+                        page,
+                        "!!window.receive && !pending && state.voice !== undefined",
+                    )
+                except Exception:
+                    print(
+                        "INIT",
+                        page.url[:65],
+                        page.locator("body").inner_text()[:140],
+                        page.evaluate("typeof window.receive"),
+                        errors,
+                    )
+                    raise
                 print(
-                    "INIT",
-                    page.url[:65],
-                    page.locator("body").inner_text()[:140],
-                    page.evaluate("typeof window.receive"),
-                    errors,
+                    "connected",
+                    round(time.monotonic() - started, 2),
+                    page.evaluate("[innerWidth,innerHeight,devicePixelRatio]"),
                 )
-                raise
-            print(
-                "connected",
-                round(time.monotonic() - started, 2),
-                page.evaluate("[innerWidth,innerHeight,devicePixelRatio]"),
-            )
-            yield page, p
+                return page
+
+            page = connect()
+            yield (page, p, connect) if reconnect else (page, p)
             assert not errors, errors
         finally:
             if p.poll() is None:

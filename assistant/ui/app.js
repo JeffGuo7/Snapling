@@ -131,7 +131,7 @@ function busy(request) {
   if (request)
     delay = setTimeout(() => {
       hide('loading', false);
-      $('stop').hidden = ['copy', 'replace', 'open', 'init', 'plugin'].includes(request.kind);
+      $('stop').hidden = ['copy', 'copyLinked', 'replace', 'open', 'init', 'plugin'].includes(request.kind);
     }, 400);
   fit();
 }
@@ -298,8 +298,10 @@ function help() {
     make('p', '', t('help1')),
     make('p', '', t('help2')),
     make('p', '', t('help3')),
+    make('p', '', t('formulaHint')),
     make('div', 'example', t('sampleCommands')),
     make('p', '', t('deskHelp')),
+    make('p', '', t('voiceSave')),
     make('div', 'review', t('shortcuts').replaceAll('Ctrl', keyName)),
     make('small', '', 'SenseVoiceSmall · FunAudioLLM / Alibaba Group · sherpa-onnx'),
   ]);
@@ -344,6 +346,7 @@ function setup() {
   $('saveMenu').onclick = () =>
     menu($('saveMenu'), [
       ['save', t('copy'), () => request('copy'), keyName + '+S'],
+      !!doc?.formulaColumns && ['formula', t('copyLinked'), () => request('copyLinked')],
       ['compare', t('review'), doc?.changed ? review : null],
       ['change', t('replace'), doc?.canReplace && doc.changed ? () => request('replace') : null],
     ]);
@@ -470,10 +473,13 @@ function localService() {
   field.oninput();
 }
 function showMode() {
-  const name = mcpPort ? 'MCP · ' + mcpPort : online ? state.provider || t('online') : t('local');
+  // Numeric replies are resolved against the pending local plan. They do
+  // not open a second connection or send the answer back to the planner.
+  const remote = online && !state.question;
+  const name = !remote ? t('local') : mcpPort ? 'MCP · ' + mcpPort : state.provider || t('online');
   text('modeName', name);
-  $('modelIcon').replaceChildren(icon(online ? 'online' : 'local'));
-  $('model').classList.toggle('online', online);
+  $('modelIcon').replaceChildren(icon(remote ? 'online' : 'local'));
+  $('model').classList.toggle('online', remote);
   tip($('model'), name);
 }
 function submit() {
@@ -483,7 +489,7 @@ function submit() {
     return;
   }
   if (
-    /^(?:(?:请|请你|你|轻划|打开|帮我|替我|处理|把|将|看看|检查|在|给我|[，, ])*(?:桌面|デスクトップ|바탕\s*화면)|(?:please )?(?:open |use |check )?(?:the )?desktop\b)/iu.test(
+    /^(?:(?:请|请你|你|轻划|打开|帮我|替我|处理|把|将|看一下|看看|看下|检查|在|给我|[，, ])*(?:桌面|デスクトップ|바탕\s*화면)|(?:please )?(?:open |use |check )?(?:(?:the |a )?(?:sheet|table|spreadsheet|file) on )?(?:the |my )?desktop\b)/iu.test(
       cmd.value.trim(),
     )
   ) {
@@ -657,6 +663,7 @@ function reviewPage(data) {
   }
   if (view.hidden) nodes.push(make('small', '', t('hidden')));
   if (view.locked) nodes.push(make('small', '', t('locked')));
+  if (view.cached) nodes.push(make('small', '', t('cachedHint')));
   for (const [i, s] of doc.sheets.entries())
     if (i !== doc.sheet && s.changed) {
       nodes.push(
@@ -680,6 +687,14 @@ function reviewPage(data) {
   $('dlgBody').scrollTop = 0;
 }
 function extensions() {
+  if (doc?.sample) request('examples');
+  else showExtensions([]);
+}
+function runExtension(item) {
+  if (item.kind === 'wasm') editStep('extension', item);
+  else request('pluginStep', { id: item.id });
+}
+function showExtensions(examples) {
   const body = [make('p', '', t('aboutExt'))];
   for (const item of state.plugins) {
     const row = make('div', 'row');
@@ -696,6 +711,24 @@ function extensions() {
       ),
     );
     body.push(row);
+  }
+  const choices = examples
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => !state.plugins.some((p) => p.id === item.id));
+  if (choices.length) body.push(make('small', '', t('sampleTools')));
+  for (const { item, index } of choices) {
+    const b = button(
+      '',
+      () => {
+        if (request('chooseExample', { index })) dlg.close();
+      },
+      'exampleTool',
+    );
+    b.dataset.kind = item.kind;
+    const details = make('div');
+    details.append(make('strong', '', item.title), make('small', '', t(item.kind) + ' · ' + item.id));
+    b.append(icon('extension'), details, icon('right'));
+    body.push(b);
   }
   dialog(t('extensions'), body, t('addExt'), () => request('plugin'));
 }
@@ -714,9 +747,43 @@ function changeHeader() {
     notify(t('dirty'), true);
     return;
   }
-  const sel = make('select');
-  for (const n of view.headers) sel.add(new Option(t('row', n), String(n), false, n === view.header));
-  dialog(t('header'), [sel], t('done'), () => request('header', { row: Number(sel.value) }), sel);
+  request('headerChoices');
+}
+function headerPicker(rows) {
+  if (!rows.length) return notify(t('noRows'), true);
+  const sel = make('select'),
+    preview = make('div', 'headerPreview');
+  for (const { row, fields } of rows) {
+    const hint = fields
+      .slice(0, 3)
+      .map((f) => f.text)
+      .join('  ·  ');
+    sel.add(
+      new Option(t('row', row) + (hint ? '    ' + hint : ''), String(row), false, row === view.header),
+    );
+  }
+  preview.setAttribute('aria-live', 'polite');
+  sel.onchange = () => {
+    const fields = rows[sel.selectedIndex].fields;
+    preview.replaceChildren(
+      ...fields.map(({ key, text }) => {
+        const chip = make('span');
+        chip.append(make('small', '', key), document.createTextNode(text));
+        return chip;
+      }),
+    );
+    preview.hidden = !fields.length;
+  };
+  sel.onchange();
+  dialog(
+    t('header'),
+    [fieldLabel(t('firstRows'), sel), preview],
+    t('done'),
+    () => {
+      if (Number(sel.value) !== view.header) return request('header', { row: Number(sel.value) });
+    },
+    sel,
+  );
 }
 function chooseEncoding(options, ctx) {
   const sel = make('select'),
@@ -737,12 +804,20 @@ function chooseEncoding(options, ctx) {
     sel,
   );
 }
-function chooseDesktop(files, ctx) {
+function chooseDesktop(files, ctx, taskHint) {
   const matched = files.some((f) => f.matched);
   const task = make('input');
   task.maxLength = 1400;
-  task.value = matched ? files[0].task || '' : ctx.spokenFile ? '' : cmd.value;
-  const note = t(ctx.spokenFile && !matched ? 'deskNone' : 'deskPick');
+  task.value = matched ? files[0].task || '' : ctx.spokenFile ? taskHint || '' : cmd.value;
+  const note = t(
+    !files.length
+      ? 'noDesktopFiles'
+      : ctx.spokenFile && !matched
+        ? task.value
+          ? 'deskKeep'
+          : 'deskNone'
+        : 'deskPick',
+  );
   const opts = files.map((file, index) => {
     const entry = button(
       '',
@@ -771,7 +846,7 @@ function chooseDesktop(files, ctx) {
   pickerDialog(
     t('desktop'),
     [make('p', '', note), fieldLabel(t(online ? 'deskTask' : 'deskApply'), task), ...opts, manual],
-    opts[0],
+    opts[0] || manual,
   );
 }
 function chooseExcel(titles, ctx) {
@@ -869,11 +944,7 @@ function actions() {
         ['formula', t('calculate'), () => editStep('calculate')],
         ['change', t('substitute'), () => editStep('replace')],
         ['duplicates', t('duplicates'), () => editStep('duplicates')],
-        ...state.plugins.map((p) => [
-          'extension',
-          p.title,
-          () => (p.kind === 'wasm' ? editStep('extension', p) : request('pluginStep', { id: p.id })),
-        ]),
+        ...state.plugins.map((p) => ['extension', p.title, () => runExtension(p)]),
         null,
       ]
     : [
@@ -1013,6 +1084,13 @@ function resetSelection() {
 }
 function describeCell(td) {
   const c = td._value;
+  if (c.cached) {
+    activity();
+    text('activityTitle', td.dataset.address + '   ·   ' + t('cachedHint'));
+    tip($('activityText'), t('cachedHint'));
+    $('activityIcon').replaceChildren(icon('formula'));
+    return;
+  }
   if (c.before != null) {
     text(
       'activityTitle',
@@ -1052,7 +1130,10 @@ function moveFrom(td, dx, dy, wrap = false) {
 function editCell(td, initial) {
   if (pending || voice || currentCell) return;
   if (td._value.locked) {
-    notify(t(view.cols[td.cellIndex - 1].computed ? 'computed' : 'locked'), true);
+    notify(
+      t(td._value.cached ? 'cachedHint' : view.cols[td.cellIndex - 1].computed ? 'computed' : 'locked'),
+      true,
+    );
     return;
   }
   const input = make('input');
@@ -1198,7 +1279,8 @@ function renderGrid(ctx) {
         td.classList.add('fresh');
         changed = td;
       }
-      if (v.locked && !c.computed) td.append(icon('locked'));
+      if (v.cached) td.append(icon('formula'));
+      else if (v.locked && !c.computed) td.append(icon('locked'));
       td.append(document.createTextNode(v.text));
       td.tabIndex = first ? 0 : -1;
       first = false;
@@ -1217,8 +1299,8 @@ function renderGrid(ctx) {
             '　' +
             (v.text || t('emptyCell'))
           : v.text;
-      td.title = tooltip || (v.locked ? t('locked') : '');
-      td.setAttribute('aria-label', address + ' ' + tooltip);
+      td.title = v.cached ? tooltip + '  ·  ' + t('cachedHint') : tooltip || (v.locked ? t('locked') : '');
+      td.setAttribute('aria-label', address + ' ' + td.title);
       if (ctx.after === address) after = td;
       tr.append(td);
     });
@@ -1281,7 +1363,13 @@ function activity() {
     'activity',
     !!state.question ||
       !view ||
-      (!doc.copyOnly && !view.changed && !view.hidden && !view.locked && !savedLabel && !view.steps.length),
+      (!doc.copyOnly &&
+        !view.cached &&
+        !view.changed &&
+        !view.hidden &&
+        !view.locked &&
+        !savedLabel &&
+        !view.steps.length),
   );
   hide('activityAction');
   if (!view) return;
@@ -1296,10 +1384,20 @@ function activity() {
             ? t('excelSnapshot')
             : view.hidden
               ? t('hidden')
-              : t('changedHint')
+              : view.cached
+                ? t('cachedHint')
+                : t('changedHint')
           : steps.map(stepTitle).join('   ·   '));
   $('activityIcon').replaceChildren(
-    icon(savedLabel ? 'check' : view.hidden || view.locked ? 'info' : 'clock'),
+    icon(
+      savedLabel
+        ? 'check'
+        : view.hidden || view.locked
+          ? 'info'
+          : view.cached && !steps.length
+            ? 'formula'
+            : 'clock',
+    ),
   );
   text('activityTitle', title);
   tip($('activityText'), title);
@@ -1316,17 +1414,43 @@ function activity() {
 function suggest() {
   const list = $('suggestions');
   list.replaceChildren();
+  const matching = state.plugins.filter((p) => p.matches).slice(0, 2);
+  const offerExamples = doc?.sample && !state.plugins.length;
+  list.classList.toggle('hasTools', !!matching.length || !!offerExamples);
   hide(
     'suggestions',
-    !!state.question || !doc || view.locked || view.rows.length === 0 || !doc.suggestions.length,
+    !!state.question ||
+      !doc ||
+      view.locked ||
+      view.rows.length === 0 ||
+      (!doc.suggestions.length && !matching.length && !offerExamples),
   );
   if (list.hidden) return;
+  for (const p of matching) {
+    const b = button('', () => runExtension(p), 'toolSuggestion');
+    b.dataset.id = p.id;
+    b.append(icon('extension'), make('span', '', p.title));
+    tip(b, t('operateLocal') + ' · ' + p.title);
+    list.append(b);
+  }
+  if (offerExamples) {
+    const b = button('', extensions, 'tryTools');
+    b.append(icon('extension'), make('span', '', t('tryTools')));
+    list.append(b);
+  }
+  if (doc.formulaColumns && doc.unsaved) {
+    const b = button('', () => setDraft(t('copyLinked')), 'copyFormula');
+    b.append(icon('formula'), make('span', '', t('copyLinked')));
+    tip(b, t('formulaHint'));
+    list.append(b);
+  }
   for (const prompt of doc.suggestions) {
     const b = button('', () => setDraft(prompt));
     b.append(icon('add'), make('span', '', prompt));
     tip(b, prompt);
     list.append(b);
   }
+  list.scrollLeft = 0;
 }
 function showQuestion(question) {
   const asking = !!question;
@@ -1354,7 +1478,14 @@ function render(ctx, extra) {
     savedLabel = '';
   if (extra?.saved) savedLabel = t('saved', extra.saved);
   if (extra?.backup) savedLabel = t('backed', extra.backup);
-  if (extra?.demo || (ctx.kind === 'init' && doc && !doc.name)) lastType = 'sample';
+  if (extra?.resume) {
+    const snapshot = extra.resume;
+    lastType = snapshot.lastType;
+    savedLabel = snapshot.savedLabel;
+    mcpPort = snapshot.mcpPort;
+    online = snapshot.online;
+    ctx.after = snapshot.cell;
+  } else if (extra?.demo || (ctx.kind === 'init' && doc && !doc.name)) lastType = 'sample';
   else if (extra?.loaded) lastType = 'pasted';
   text('filename', doc?.name || t(doc ? lastType || 'pasted' : 'new'));
   $('fileIcon').replaceChildren(icon(doc ? 'sheet' : 'folder'));
@@ -1379,9 +1510,9 @@ function render(ctx, extra) {
   showQuestion(state.question);
   activity();
   suggest();
-  if (active?.isConnected) describeCell(active);
-  if (extra?.asked) setDraft('');
-  else if (extra?.restore) setDraft(extra.restore);
+  if (active?.isConnected && !savedLabel) describeCell(active);
+  if (extra?.asked || extra?.clearCommand) setDraft('');
+  else if (extra?.restore != null) setDraft(extra.restore);
   else if (ctx.kind === 'init') setDraft(extra?.initial || (extra.demo ? doc.suggestions[0] || '' : ''));
   else if (extra?.applied && !ctx.fromCell) {
     setDraft('');
@@ -1392,14 +1523,32 @@ function render(ctx, extra) {
   else if (ctx.kind === 'acceptPlugin') {
     notify(t('added'));
     cmd.focus();
+    if (doc?.sample && cmd.value === doc.suggestions[0]) cmd.select();
   } else if (!ctx.fromCell && ctx.kind !== 'page') cmd.focus({ preventScroll: true });
+  if (extra?.resume) {
+    const saved = extra.resume;
+    setDraft(saved.draft);
+    cmd.setSelectionRange(saved.from, saved.to, saved.direction);
+    headHint = saved.hint;
+    if (saved.onGrid && active?.isConnected) active.focus({ preventScroll: true });
+    $('scroll').scrollLeft = saved.left;
+    $('scroll').scrollTop = saved.top;
+  }
   if (extra?.demo && !extra.initial && cmd.value === doc?.suggestions?.[0]) cmd.select();
   if (extra?.warning) notify(message(extra.warning), true);
-  needsDismiss = !!(extra?.desktop || extra?.encodings || extra?.windows || extra?.share || extra?.review);
+  needsDismiss = !!(
+    extra?.examples ||
+    extra?.desktop ||
+    extra?.encodings ||
+    extra?.windows ||
+    extra?.share ||
+    extra?.review
+  );
   if (extra?.encodings) chooseEncoding(extra.encodings, ctx);
-  if (extra?.desktop) chooseDesktop(extra.desktop, ctx);
+  if (extra?.desktop) chooseDesktop(extra.desktop, ctx, extra.desktopTask);
   if (extra?.windows) chooseExcel(extra.windows, ctx);
   if (extra?.share) openShare(extra);
+  if (extra?.examples) showExtensions(extra.examples);
   if (extra?.review) approve(extra.review);
   fit();
 }
@@ -1413,11 +1562,13 @@ function reply(msg) {
       const fix =
         msg.error === 'noDesktopFiles' || msg.error === 'excelNone'
           ? [t('open'), () => request('open')]
-          : msg.error === 'unknown'
-            ? [t('actions'), actions]
-            : msg.error === 'missingValue'
-              ? [t('fill'), () => editStep('fill')]
-              : null;
+          : msg.error === 'formulaInput' || msg.error === 'manualCalc'
+            ? [t('copy'), () => request('copy')]
+            : msg.error === 'unknown'
+              ? [t('actions'), actions]
+              : msg.error === 'missingValue'
+                ? [t('fill'), () => editStep('fill')]
+                : null;
       notify(at + message(msg.error), true, fix);
       if (msg.cell)
         $('grid')
@@ -1428,6 +1579,10 @@ function reply(msg) {
     return;
   }
   if (msg.extra?.dismissed) return;
+  if (msg.extra?.headers) {
+    headerPicker(msg.extra.headers);
+    return;
+  }
   if (msg.extra?.diff) {
     if (msg.extra.command) setDraft('', false);
     reviewPage(msg.extra.diff);
@@ -1536,6 +1691,29 @@ $('finishVoice').onclick = stopVoice;
 $('cancelVoice').onclick = cancelVoice;
 window.receive = (msg) => {
   switch (msg.type) {
+    case 'checkpoint':
+      if (!pending && !voice && !dlg.open && !compositing && !currentCell && !needsDismiss) {
+        post({
+          kind: 'checkpoint',
+          snapshot: {
+            revision: state.revision,
+            draft: cmd.value,
+            from: cmd.selectionStart,
+            to: cmd.selectionEnd,
+            direction: cmd.selectionDirection,
+            cell: active?.dataset.address,
+            onGrid: active === document.activeElement,
+            left: $('scroll').scrollLeft,
+            top: $('scroll').scrollTop,
+            lastType,
+            online,
+            mcpPort,
+            savedLabel,
+            hint: headHint,
+          },
+        });
+      }
+      break;
     case 'reply':
       reply(msg);
       break;

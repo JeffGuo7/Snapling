@@ -74,16 +74,28 @@ fn corrected(previous: &[Step], text: &str, fill_only: bool) -> Result<Plan> {
     Ok(plan)
 }
 
-fn route(session: &Session, input: &str, focus: Option<&str>) -> Result<Turn> {
-    if !visible(input, 2048) || input.trim().is_empty() {
-        return Err("invalid");
+/// Exact desktop controls bypass model planning. Neither a planner's
+/// returned steps nor an MCP input can invoke the native file chooser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shortcut {
+    Copy,
+    FormulaCopy,
+    Undo,
+    Redo,
+    Inspect,
+    Review,
+}
+
+pub fn shortcut(input: &str) -> Option<Shortcut> {
+    if input.trim().is_empty() || !visible(input, 2048) {
+        return None;
     }
-    let b = session.document()?;
-    let g = b.grid();
-    let normalized = normalize(input);
-    let text = simplify(&normalized).trim();
-    let compact = text.replace(' ', "").to_ascii_lowercase();
-    match compact.as_str() {
+    let text = normalize(input);
+    let compact = simplify(&text).replace(' ', "").to_ascii_lowercase();
+    short(&compact)
+}
+fn short(compact: &str) -> Option<Shortcut> {
+    match compact {
         "撤销"
         | "撤回"
         | "撤销上一步"
@@ -95,17 +107,17 @@ fn route(session: &Session, input: &str, focus: Option<&str>) -> Result<Turn> {
         | "undothat"
         | "元に戻す"
         | "取り消し"
-        | "실행취소" => return Ok(Turn::History(true)),
+        | "실행취소" => Some(Shortcut::Undo),
         "重做"
         | "恢复上一步"
         | "恢复刚才的操作"
         | "redo"
         | "やり直す"
         | "やり直し"
-        | "다시실행" => return Ok(Turn::History(false)),
+        | "다시실행" => Some(Shortcut::Redo),
         "改了什么" | "哪里改了" | "看看改动" | "显示改动" | "查看改动" | "查看修改"
         | "showchanges" | "reviewchanges" | "変更を確認" | "변경내용보기" => {
-            return Ok(Turn::Review);
+            Some(Shortcut::Review)
         }
         "检查"
         | "检查表格"
@@ -145,8 +157,63 @@ fn route(session: &Session, input: &str, focus: Option<&str>) -> Result<Turn> {
         | "表を確認"
         | "空欄を確認"
         | "표검사"
-        | "빈칸찾기" => return Ok(Turn::Check),
-        _ => (),
+        | "빈칸찾기" => Some(Shortcut::Inspect),
+        "另存含公式副本"
+        | "保存含公式副本"
+        | "保存公式副本"
+        | "保留公式另存"
+        | "saveacopywithformulas"
+        | "savewithformulas"
+        | "数式付きで保存"
+        | "수식포함저장" => Some(Shortcut::FormulaCopy),
+        "保存"
+        | "保存表格"
+        | "保存文件"
+        | "保存副本"
+        | "保存成副本"
+        | "另存"
+        | "另存为"
+        | "另存一份"
+        | "另存副本"
+        | "导出"
+        | "导出表格"
+        | "导出副本"
+        | "导出excel"
+        | "保存一份副本"
+        | "另存为副本"
+        | "save"
+        | "saveas"
+        | "saveacopy"
+        | "savecopy"
+        | "export"
+        | "exportexcel"
+        | "保存する"
+        | "コピーを保存"
+        | "名前を付けて保存"
+        | "別名で保存"
+        | "저장"
+        | "사본저장"
+        | "다른이름으로저장" => Some(Shortcut::Copy),
+        _ => None,
+    }
+}
+fn route(session: &Session, input: &str, focus: Option<&str>) -> Result<Turn> {
+    if !visible(input, 2048) || input.trim().is_empty() {
+        return Err("invalid");
+    }
+    let b = session.document()?;
+    let g = b.grid();
+    let normalized = normalize(input);
+    let text = simplify(&normalized).trim();
+    let compact = text.replace(' ', "").to_ascii_lowercase();
+    match short(&compact) {
+        Some(Shortcut::Inspect) => return Ok(Turn::Check),
+        Some(Shortcut::Undo) => return Ok(Turn::History(true)),
+        Some(Shortcut::Redo) => return Ok(Turn::History(false)),
+        Some(Shortcut::Review) => return Ok(Turn::Review),
+        // Saving can only open a native picker from a desktop user turn.
+        Some(Shortcut::Copy | Shortcut::FormulaCopy) => return Err("unknown"),
+        None => (),
     }
     if let Some(c)=pattern!(r"(?i)^(?:切换到|换到|转到|打开工作表|go to sheet |switch to |シートに移動 |시트 이동 )(.+)$").captures(text){
         let target=c[1].trim();

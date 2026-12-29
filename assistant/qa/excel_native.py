@@ -69,6 +69,7 @@ def opened(excel, path, readonly=False):
         UpdateLinks=0,
         ReadOnly=readonly,
         AddToMru=False,
+        CorruptLoad=0,  # xlNormalLoad. Do not attempt repair or data recovery.
         IgnoreReadOnlyRecommended=True,
     )
     try:
@@ -108,6 +109,9 @@ def verify_book(excel, path):
         assert orders.Range("A4").EntireRow.Hidden
         assert orders.Range("C3").Validation.Type == 1
         assert orders.AutoFilterMode
+        assert orders.AutoFilter.Range.Columns.Count == 7
+        assert orders.Range("G1").Interior.Color == orders.Range("A1").Interior.Color
+        assert orders.Range("G2").NumberFormat == orders.Range("D2").NumberFormat
         assert result.Worksheets("说明").ChartObjects().Count == 1
         assert str(result.Worksheets("说明").Range("B2").Formula).endswith("B2*2")
         assert not result.FullName.lower().endswith(".xlsm")

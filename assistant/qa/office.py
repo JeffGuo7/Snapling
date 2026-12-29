@@ -59,6 +59,7 @@ def verify(folder: Path) -> None:
             if name not in ["xl/worksheets/sheet1.xml", "xl/workbook.xml"]:
                 assert before.read(name) == after.read(name), name
         assert after.testzip() is None
+        assert b"!$A$1:$G$5" in after.read("xl/workbook.xml")
     book = openpyxl.load_workbook(folder / "result.xlsx")
     assert book.sheetnames == ["订单", "说明"]
     s = book.worksheets[0]
@@ -66,9 +67,13 @@ def verify(folder: Path) -> None:
     assert s["D2"].value == 6 and s["D2"].number_format == "¥#,##0.00"
     assert s["E2"].value == "=文字" and s["E2"].data_type == "s"
     assert s["F2"].value == "=B2*C2"
+    assert s["G1"].style_id == s["F1"].style_id != 0
+    assert s["G2"].number_format == s["D2"].number_format
+    assert s.column_dimensions["G"].width >= 13
     assert [s[f"G{i}"].value for i in range(1, 6)] == ["实付", 45.9, 17, None, 36]
     assert s.row_dimensions[4].hidden and s["D4"].value is None
     assert s.freeze_panes == "B2"
+    assert s.auto_filter.ref == "A1:G5"
     assert len(s.data_validations.dataValidation) == 1
     assert len(book.worksheets[1]._charts) == 1
     assert book.calculation.fullCalcOnLoad

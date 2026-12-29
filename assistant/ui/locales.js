@@ -6,6 +6,7 @@ new|新任务|New task|新しいタスク|새 작업
 drop|想处理哪张表？|Which spreadsheet are we working on?|どの表を編集しますか？|어떤 표를 편집할까요?
 intro|拖入 XLSX、CSV 或 TSV。改动先放在草稿里。|Drop an XLSX, CSV or TSV file. Changes stay in a draft.|XLSX、CSV、TSV をドロップ。変更はまず下書きに保存されます。|XLSX, CSV, TSV를 놓으세요. 변경 사항은 초안에만 적용돼요.
 desktop|桌面上的表格|Desktop spreadsheets|デスクトップの表|바탕 화면의 표
+deskKeep|已保留你的指令。选一份表格继续，也可以先改指令。|Your request is ready to edit. Choose a spreadsheet to continue.|指示を確認し、必要に応じて修正してから表を選んでください。|요청을 확인하고 필요한 경우 수정한 다음 표를 선택하세요.
 deskNone|没有匹配的文件。请选择下方的桌面表格，或手动打开其他文件。|No exact match. Pick a desktop file or open another file.|一致するファイルがありません。下の一覧から選ぶか、別のファイルを開いてください。|일치하는 파일이 없어요. 목록에서 선택하거나 다른 파일을 여세요.
 noDesktopFiles|桌面上没找到可用的本地表格。请手动选择文件。|No local spreadsheets were found on the desktop. Open a file instead.|デスクトップにローカルの表が見つかりません。ファイルを選んでください。|바탕 화면에 로컬 표가 없어요. 파일을 직접 선택하세요.
 deskPick|只列出本机桌面上的表格，点击文件名才会读取。|Local desktop files only. Nothing is read until you choose a file.|デスクトップ上のローカルの表だけを表示します。名前を選ぶと読み込みます。|바탕 화면의 로컬 표만 표시합니다. 이름을 눌러야 내용을 읽습니다.
@@ -37,6 +38,10 @@ more|更多选项|More options|その他|더 보기
 undo|撤销|Undo|元に戻す|실행 취소
 redo|重做|Redo|やり直す|다시 실행
 copy|另存副本|Save a copy|コピーを保存|사본 저장
+copyLinked|另存含公式副本|Save a copy with formulas|数式付きで保存|수식 포함 저장
+formulaHint|默认将计算结果存为数值。只有四则运算或运费规则时，可从保存菜单另存含公式副本，回到 Excel 后继续联动。|New calculations are saved as values. For arithmetic and shipping rules, choose Save a copy with formulas to keep them live in Excel.|新しい計算結果は通常は値で保存します。四則演算と送料計算のみの場合、保存メニューの「数式付きで保存」で Excel でも再計算できます。|새 계산 결과는 기본적으로 값으로 저장됩니다. 사칙연산과 배송비 규칙만 있다면 ‘수식 포함 저장’으로 Excel에서도 자동으로 계산할 수 있어요.
+formulaInput|公式副本需要纯数字输入，且只支持四则运算和运费规则。可改存数值副本。|Formula copies require numeric inputs and support only arithmetic and shipping rules. Save values instead.|数式付きの保存には数値入力が必要で、四則演算と送料計算のみ対応します。値として保存できます。|수식 사본은 숫자 입력과 사칙연산 및 배송비 규칙만 지원합니다. 값으로 저장할 수 있어요.
+manualCalc|此工作簿使用手动计算，可另存数值副本。|This workbook uses manual calculation. Save a copy with values.|このブックは手動計算のため、値として保存できます。|수동 계산 통합 문서입니다. 값으로 저장해 주세요.
 saveMenu|其他保存方式|Save options|保存オプション|저장 옵션
 replace|备份并写回原表|Back up and replace original|バックアップして上書き|백업 후 원본에 반영
 review|查看改动|Review changes|変更を確認|변경 내용 보기
@@ -50,11 +55,13 @@ prev|上一页|Previous page|前のページ|이전 페이지
 next|下一页|Next page|次のページ|다음 페이지
 rows|{0} 行|{0} rows|{0} 行|{0}행
 row|第 {0} 行|Row {0}|{0} 行目|{0}행
+firstRows|选中列名所在的行。轻划只处理下方的数据。|Choose the row with column names. Only the data below it will be edited.|列名の行を選択してください。その下のデータだけを編集します。|열 이름이 있는 행을 선택하세요. 그 아래의 데이터만 편집합니다.
 header|选择表头行|Choose header row|見出し行を選択|머리글 행 선택
 chooseSheet|切换工作表|Switch sheet|シートを切り替える|시트 전환
 before|原值|Original|変更前|원래 값
 after|新值|New|変更後|새 값
 emptyCell|空白|Blank|空白|빈칸
+cachedHint|原有公式显示上次保存的值，请在 Excel 里重算。|Existing formulas show saved values. Recalculate them in Excel.|既存の数式は保存時の値を表示します。Excel で再計算してください。|기존 수식은 저장된 값을 표시합니다. Excel에서 다시 계산하세요.
 computedCell|随来源列重算|Recalculated from source columns|元の列から再計算|원본 열에 따라 다시 계산
 applicable|载入成功，尚未改动原表|Loaded. Original unchanged.|読み込みました。元の表は変更されていません。|표를 불러왔어요. 원본은 그대로입니다.
 enter|回车预览|Enter to preview|Enter でプレビュー|Enter로 미리 보기
@@ -76,6 +83,9 @@ show|打开文件夹|Show folder|フォルダを開く|폴더 열기
 language|界面语言|Language|表示言語|표시 언어
 guide|使用帮助|Quick guide|使い方|사용 방법
 close|关闭这份表格|Close spreadsheet|この表を閉じる|이 표 닫기
+tryTools|试用扩展|Try extensions|拡張を試す|확장 기능 체험
+sampleTools|适用于示例订单，点开可查看步骤|Review an example for the sample orders|サンプル注文用の手順を確認できます|샘플 주문용 확장 기능을 눌러 단계를 확인하세요
+operateLocal|在本机运行|Run on this device|端末で実行|이 기기에서 실행
 extensions|本地扩展|Local extensions|ローカル拡張|로컬 확장
 addExt|载入扩展|Load extension|拡張を読み込む|확장 불러오기
 remove|移除|Remove|削除|제거
@@ -93,6 +103,7 @@ help1|拖入表格，或在 Excel、WPS 里复制数据后粘贴。轻划读取�
 help2|单击单元格直接输入，按回车确认。点表格左上角可改表头行。浅绿色表示已改动，点改动数量可筛选。|Select a cell and type. Enter confirms. Choose the header in the top left. Mint cells have changed. Filter with the change count.|セルを選び、入力後 Enter で確定。表の左上から見出し行を変更できます。薄緑は変更箇所です。変更件数で絞り込めます。|셀을 선택해 입력하고 Enter로 확인하세요. 왼쪽 위에서 머리글을 설정하고 변경 개수를 눌러 연녹색 셀을 찾을 수 있어요.
 help3|本机支持清理、补空白、标记重复、替换和列计算。语音只转成可编辑文字。现有公式不会在轻划中执行。|Local commands trim, fill blanks, flag duplicates, replace text and calculate columns. Speech produces editable text. Existing formulas are never executed here.|端末上で空白除去、空欄補完、重複確認、置換、列計算ができます。音声は編集可能な文字になります。元の数式は実行しません。|공백 정리, 빈칸 채우기, 중복 표시, 바꾸기, 열 계산을 지원합니다. 음성은 수정 가능한 텍스트로 바뀝니다. 기존 수식은 실행하지 않습니다.
 sampleCommands|清理首尾空格；把空白运费填成 8\n实付 = 单价 × 数量 + 运费\n运费 6 元，满 100 包邮|Trim spaces; Fill blank Shipping with 8\nTotal = Price * Qty + Shipping\nShipping 6, free from 100|前後の空白を削除、送料の空欄を8で埋める\n支払額 = 単価 × 数量 + 送料\n送料6、100以上で無料|앞뒤 공백 제거; 배송비 빈칸을 8로 채우기\n결제액 = 단가 × 수량 + 배송비\n배송비 6, 100 이상 무료
+voiceSave|还可以说「撤销」「查看改动」或「保存副本」。保存时由你选择文件位置。|Try “Undo”, “Show changes” or “Save a copy”. You always choose the destination.|「元に戻す」「変更を確認」「コピーを保存」も使えます。保存先は自分で選択します。|“실행 취소”, “변경 내용 보기”, “사본 저장”도 가능합니다. 저장 위치는 직접 선택하세요.
 shortcuts|打开　Ctrl + O　　保存副本　Ctrl + S\n麦克风　Alt + M　　停止　Esc|Open　Ctrl + O　　Save copy　Ctrl + S\nMicrophone　Alt + M　　Cancel　Esc|開く　Ctrl + O　　コピーを保存　Ctrl + S\nマイク　Alt + M　　中止　Esc|열기　Ctrl + O　　사본 저장　Ctrl + S\n마이크　Alt + M　　중지　Esc
 trim|清理首尾空格|Trim whitespace|前後の空白を削除|앞뒤 공백 제거
 fill|填补空白|Fill blanks|空欄を埋める|빈칸 채우기

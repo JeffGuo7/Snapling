@@ -449,6 +449,7 @@ fn worksheet(
                             numeric: matches!(kind.as_str(), "" | "n") && !text.is_empty(),
                             text,
                             suspect,
+                            formula,
                         });
                     }
                 }
@@ -652,7 +653,8 @@ mod editor_styles {
                 cells[0].text,
                 if editor { "9.8" } else { "9.800000000000001" }
             );
-            assert!(cells[1].suspect);
+            assert!(cells[1].suspect && cells[1].formula);
+            assert!(!cells[0].formula);
             assert_eq!(cells[1].text, "9.800000000000001");
             assert_eq!(cells[2].text, "9.800000000000001");
         }

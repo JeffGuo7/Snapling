@@ -112,10 +112,7 @@ impl<'a, F: Fn() -> bool> Evaluator<'a, F> {
                     .filter(|&c| !g.hidden_cols[c] && !d.derived(c))
                     .collect(),
                 Some(target) if matches!(step, Step::AddColumn { .. }) => {
-                    if g.lookup(d, target) != Err("column") || target.starts_with('@') {
-                        return Err("existing");
-                    }
-                    vec![g.target(d, target, true)?]
+                    vec![g.new_column(d, target)?]
                 }
                 Some(target) => vec![g.lookup(d, target)?],
             };

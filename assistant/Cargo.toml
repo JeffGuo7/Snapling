@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = ["desktop"]
-desktop = ["dep:dirs","dep:ureq","dep:windows","dep:webview2-com","dep:wry", "dep:tao", "dep:rfd", "dep:gtk", "dep:cpal", "dep:png"]
+desktop = ["dep:objc2-av-foundation", "dep:block2", "dep:objc2", "dep:dirs","dep:ureq","dep:windows","dep:wry", "dep:tao", "dep:rfd", "dep:gtk", "dep:cpal", "dep:png"]
 
 [dependencies]
 dirs = {version = "7", optional = true}
@@ -32,11 +32,15 @@ rfd = { version = "0.15", optional = true }
 cpal = { version = "0.18.2", optional = true }
 png = { version = "0.18", optional = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"], optional = true }
+objc2 = { version = "0.6", optional = true }
+block2 = { version = "0.6", optional = true }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.19", optional = true }
 
 [target.'cfg(windows)'.dependencies]
-webview2-com = { version = "0.39.1", optional = true }
 windows = {version = "0.62.2", optional = true, features = ["Win32_System_Com","Win32_System_Com_StructuredStorage","Win32_System_Variant","Win32_System_Ole","Win32_UI_Accessibility","Win32_UI_WindowsAndMessaging"]}
 windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Storage_FileSystem","Win32_Security_Credentials","Win32_UI_WindowsAndMessaging","Win32_System_Threading"] }
 

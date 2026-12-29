@@ -185,6 +185,27 @@ impl Expression {
             Ok(p.expr)
         }
     }
+    /// Render the validated postfix tree, without copying expressions,
+    /// names, or user text into a spreadsheet formula. # is a row slot.
+    pub(crate) fn row_template(&self) -> Result<String> {
+        let mut stack: Vec<String> = Vec::with_capacity(8);
+        for term in &self.terms {
+            let item = match *term {
+                Term::Column(c) => format!("{}#", crate::grid::letters(c)),
+                Term::Number(n) => n.normalize().to_string(),
+                Term::Negate => format!("(-{})", stack.pop().ok_or(BAD)?),
+                Term::Percent => format!("({}/100)", stack.pop().ok_or(BAD)?),
+                Term::Binary(op @ ('+' | '-' | '*' | '/')) => {
+                    let right = stack.pop().ok_or(BAD)?;
+                    let left = stack.pop().ok_or(BAD)?;
+                    format!("({left}{op}{right})")
+                }
+                _ => return Err(BAD),
+            };
+            stack.push(item)
+        }
+        stack.pop().ok_or(BAD)
+    }
     pub fn eval(&self, read: impl Fn(usize) -> Result<Decimal>) -> Result<Decimal> {
         let mut stack: Vec<Decimal> = Vec::with_capacity(8);
         for part in &self.terms {

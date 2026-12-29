@@ -186,13 +186,13 @@ impl Session {
         let doc=self.book.as_ref().map(|b|{
             let g=b.grid();
             let info=g.snapshot(self.page,self.changes_only);
-            json!({"name":b.name,"sheet":b.index,"changed":b.changed(),"unsaved":self.unsaved(),
-                "copySaved":self.copied && !self.unsaved(),"canReplace":b.can_replace(),"copyOnly":b.copy_only(),
+            json!({"name":b.name,"sample":b.is_sample(),"sheet":b.index,"changed":b.changed(),"unsaved":self.unsaved(),
+                "copySaved":self.copied && !self.unsaved(),"canReplace":b.can_replace(),"formulaColumns":b.formula_columns(),"copyOnly":b.copy_only(),
                 "changesOnly":self.changes_only,
                 "sheets":b.sheets.iter().map(|s|json!({"name":s.name,"changed":s.draft.changes.len()})).collect::<Vec<_>>(),
                 "view":info,"suggestions":intent::suggestions(g,self.language,b.sample)})
         });
-        json!({"question":self.question.as_ref().map(|q|q.display()),"target":self.target,"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.list(self.language)})
+        json!({"question":self.question.as_ref().map(|q|q.display()),"target":self.target,"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.contextual(self.language,self.book.as_ref().map(Book::grid))})
     }
 }
 

@@ -95,6 +95,54 @@ fn after_marker(input: &str) -> &str {
     }
     ""
 }
+/// If a speaker pointed to "that sheet" or dictated an inexact file
+/// name, keep the explicitly separated instruction in the editable picker.
+/// Never guess a file or strip a negative condition from the request.
+pub(super) fn unbound_task(command: &str) -> &str {
+    let raw = after_marker(command);
+    let Some((subject, task)) = [
+        raw.split_once(['，', ',', '、', '：', ':', '。', '；', ';']),
+        raw.strip_prefix("and ").map(|s| ("", s)),
+        raw.split_once(" and "),
+        raw.split_once("然后"),
+        raw.split_once("열고 "),
+    ]
+    .into_iter()
+    .flatten()
+    .min_by_key(|(subject, _)| subject.len()) else {
+        return "";
+    };
+    let subject = subject.to_ascii_lowercase();
+    if subject.chars().count() > 128
+        || [
+            "不",
+            "别",
+            "勿",
+            "禁止",
+            "never",
+            "without",
+            "not ",
+            "n't",
+            "しない",
+            "하지 마",
+        ]
+        .iter()
+        .any(|s| subject.contains(s))
+    {
+        return "";
+    }
+    let task = task.trim();
+    let task = task.strip_prefix("and ").unwrap_or(task).trim();
+    if task.is_empty()
+        || task
+            .chars()
+            .all(|c| c.is_ascii_punctuation() || c.is_numeric())
+    {
+        return "";
+    }
+    task
+}
+
 fn match_command(raw: &str, name: &str, stem: &str) -> Option<String> {
     let tail = [name, stem].iter().find_map(|n| {
         if n.trim().is_empty() {
@@ -104,8 +152,14 @@ fn match_command(raw: &str, name: &str, stem: &str) -> Option<String> {
             .filter(|v| v.eq_ignore_ascii_case(n))
             .map(|_| &raw[n.len()..])
     })?;
+    // "Orders" must not match "Orders2027" or the wrong extension.
+    if tail.starts_with(|c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+        && tail != "."
+    {
+        return None;
+    }
     let mut tail = tail.trim_start_matches([
-        '”', '」', '》', '"', '，', ',', ' ', '。', ':', '：', ';', '；', '、',
+        '”', '」', '》', '"', '，', ',', ' ', '。', ':', '：', ';', '；', '、', '.',
     ]);
     for word in [
         "这张表格",
@@ -255,6 +309,34 @@ mod tests {
         .unwrap();
         assert_eq!(choices.len(), 1);
         assert_eq!(choices[0].summary()["task"], "把空白运费填成六元")
+    }
+    #[test]
+    fn a_spoken_reference_can_omit_a_file_but_not_a_condition() {
+        for (input, task) in [
+            ("打开桌面上那个表，帮我计算实付", "帮我计算实付"),
+            (
+                "轻划，帮我看看桌面上的表格，然后把运费改成六元。",
+                "然后把运费改成六元。",
+            ),
+            (
+                "Open the spreadsheet on my desktop and check table",
+                "check table",
+            ),
+            ("デスクトップのシートを開いて、表を確認", "表を確認"),
+            ("바탕 화면의 시트를 열고 표 검사", "표 검사"),
+            ("桌面上的表不要改，把金额填成8", ""),
+            ("打开桌面上的文件", ""),
+            (
+                "打开桌面上那个表然后清理首尾空格，再计算实付",
+                "清理首尾空格，再计算实付",
+            ),
+            ("桌面上的订单，", ""),
+        ] {
+            assert_eq!(unbound_task(input), task, "{input}");
+        }
+        for raw in ["Orders2", "orders-archive", "orders.csv", "orders_test"] {
+            assert!(match_command(raw, "Orders.xlsx", "Orders").is_none());
+        }
     }
     #[test]
     fn multilingual_commands() {

@@ -51,6 +51,18 @@ jobs:
       - name: Exercise the native host and integrations
         run: cargo +stable test --locked --all-targets
       - run: cargo +stable build --locked
+      - name: Check macOS desktop and speech purpose strings
+        if: runner.os == 'macOS'
+        run: |
+          python3 - <<'PY'
+          import pathlib, plistlib, subprocess
+          app = pathlib.Path("target/debug/snapling-assistant")
+          raw = pathlib.Path("mac/Info.plist").read_bytes()
+          link = subprocess.check_output(["otool", "-l", app], text=True)
+          assert "sectname __info_plist" in link and raw in app.read_bytes()
+          info = plistlib.loads(raw)
+          assert all(info[key].strip() for key in ("NSDesktopFolderUsageDescription", "NSMicrophoneUsageDescription"))
+          PY
       - name: Test metadata and stateless protocol with no PATH
         shell: bash
         run: python3 qa/stateless.py

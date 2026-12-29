@@ -51,6 +51,16 @@ def service(use_json=False):
             calls.append((instruction, headers, headerRow, operators, locale))
             if instruction == "unsafe":
                 return Plan(steps=[{"op": "save", "path": "invalid"}])
+            if instruction == "with question":
+                return Plan(
+                    steps=[
+                        {
+                            "op": "calculate",
+                            "column": "实付",
+                            "expression": "[单价]*[数量]+[运费]",
+                        }
+                    ]
+                )
             if instruction == "delayed":
                 time.sleep(1.1)
             return Plan(
@@ -116,6 +126,23 @@ def test(use_json):
         ], (calls, messages, page.locator("#notice").inner_text())
         assert messages == ["POST"] * 5 + ["DELETE"]
         assert float(val(page, "F2")) == 79.8
+        enter(page, "with question")
+        click(page, "#dlgActions button.primary")
+        assert len(calls) == 2 and page.evaluate("state.question?.count===3&&mcpPort>0")
+        assert page.evaluate(
+            "document.querySelector('#modeName').textContent===t('local')"
+        )
+        sent = len(messages)
+        enter(page, "用8元")
+        assert val(page, "G2") == "87.8" and page.evaluate("!state.question")
+        assert "MCP" in page.inner_text("#modeName")
+        enter(page, "撤销")
+        assert page.evaluate("view.cols.length===6&&view.redo")
+        enter(page, "查看改动")
+        assert page.evaluate("dlg.open&&!!document.querySelector('.changeLine')")
+        page.keyboard.press("Escape")
+        wait(page)
+        assert len(calls) == 2 and len(messages) == sent
         rev = page.evaluate("state.revision")
         enter(page, "unsafe")
         click(page, "#dlgActions button.primary")
@@ -137,7 +164,7 @@ def test(use_json):
         print(
             "PASS: MCP client",
             "JSON" if use_json else "SSE",
-            "approval, minimal fields, session teardown, rejection and cancellation",
+            "approval, minimal fields, local-only reply/undo/review, session teardown, rejection and cancellation",
         )
 
 

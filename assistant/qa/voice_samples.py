@@ -106,7 +106,17 @@ def run():
 if __name__ == "__main__":
     import sys
 
-    if "--answer" in sys.argv:
+    if "--plugin" in sys.argv:
+        for file in voices(
+            QA / "synthesis-plugin", "Huihui", ["运行满三件打九折。", "满三件打九折。"]
+        ):
+            print(recognize(file), flush=True)
+    elif "--copy" in sys.argv:
+        for file in voices(
+            QA / "synthesis-copy", "Huihui", ["请帮我保存副本。", "另存一份。"]
+        ):
+            print(recognize(file), flush=True)
+    elif "--answer" in sys.argv:
         for file in voices(
             QA / "synthesis-answer", "Huihui", ["统一填八元。", "八元。"]
         ):

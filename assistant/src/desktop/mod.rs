@@ -1,5 +1,6 @@
 //! Private in-process WebView IPC. No loopback port, browser tab, external
 //! navigation, remote scripts, or untrusted executable paths.
+mod examples;
 #[cfg(windows)]
 pub(crate) mod excel;
 mod host;
@@ -18,6 +19,7 @@ use std::{
         mpsc,
     },
     thread,
+    time::{Duration, Instant},
 };
 use tao::{
     dpi::LogicalSize,
@@ -29,12 +31,13 @@ use tao::{
 use wry::{WebView, WebViewBuilder};
 
 enum Ui {
-    Message(String),
-    File(PathBuf),
+    Message(u64, String),
+    File(u64, PathBuf),
     Out(Value),
     Reply {
         body: Value,
         dirty: bool,
+        revision: u64,
         language: usize,
     },
     Event(&'static str),
@@ -86,6 +89,7 @@ impl Dispatcher {
                     .send_event(Ui::Reply {
                         body,
                         dirty: app.session.unsaved(),
+                        revision: app.session.revision,
                         language: app.session.language,
                     })
                     .is_err()
@@ -139,36 +143,108 @@ impl Drop for Dispatcher {
     }
 }
 
-/// A minimized top-level Win32 window does not hide Wry's child
-/// controller. WebView2 only accepts suspension while that child is hidden.
-/// Never block the event loop waiting for suspend to succeed.
-#[cfg(windows)]
-fn minimize(view: &WebView, hidden: bool) {
-    use webview2_com::{
-        Microsoft::Web::WebView2::Win32::ICoreWebView2_3, TrySuspendCompletedHandler,
+// Drop the WebView before its context. A parked window keeps the document
+// on the Rust worker and only a small input/cursor snapshot on the UI thread.
+struct Surface {
+    view: WebView,
+    _context: wry::WebContext,
+}
+
+fn build_surface(
+    window: &tao::window::Window,
+    profile: &std::path::Path,
+    proxy: &EventLoopProxy<Ui>,
+    html: &str,
+    epoch: u64,
+) -> std::result::Result<Surface, Box<dyn std::error::Error>> {
+    let ipc = proxy.clone();
+    let drag = proxy.clone();
+    let mut context = wry::WebContext::new(Some(profile.to_path_buf()));
+    let first = std::cell::Cell::new(true);
+    let builder = WebViewBuilder::new_with_web_context(&mut context)
+        .with_html(html)
+        .with_focused(true)
+        .with_incognito(true)
+        .with_background_color((251, 253, 251, 255))
+        .with_devtools(cfg!(debug_assertions))
+        .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+        .with_navigation_handler(move |u| {
+            let local = u == "about:blank" || u.starts_with("data:text/html") || u.is_empty();
+            local && first.replace(false)
+        })
+        .with_permission_handler(|_| wry::PermissionResponse::Deny)
+        .with_ipc_handler(move |message| {
+            let raw = message.into_body();
+            if raw.len() <= 1_048_576 {
+                let _ = ipc.send_event(Ui::Message(epoch, raw));
+            } else {
+                let _ = ipc.send_event(Ui::Out(json!({"type":"reply","error":"tooBig"})));
+            }
+        })
+        .with_drag_drop_handler(move |ev| {
+            use wry::DragDropEvent;
+            match ev {
+                DragDropEvent::Enter { .. } => {
+                    let _ = drag.send_event(Ui::Event("drag"));
+                }
+                DragDropEvent::Leave => {
+                    let _ = drag.send_event(Ui::Event("leave"));
+                }
+                DragDropEvent::Drop { mut paths, .. } => {
+                    let _ = drag.send_event(Ui::Event("leave"));
+                    if paths.len() == 1 {
+                        let _ = drag.send_event(Ui::File(epoch, paths.remove(0)));
+                    } else {
+                        let _ = drag.send_event(Ui::Event("oneFile"));
+                    }
+                }
+                _ => (),
+            }
+            true
+        });
+    #[cfg(windows)]
+    let builder = {
+        use wry::WebViewBuilderExtWindows;
+        builder
+            .with_default_context_menus(false)
+            .with_browser_accelerator_keys(false)
     };
-    use windows::core::Interface;
-    use wry::{MemoryUsageLevel, WebViewExtWindows};
-    let core = view.webview().cast::<ICoreWebView2_3>();
-    if hidden {
-        let _ = view.set_memory_usage_level(MemoryUsageLevel::Low);
-        if view.set_visible(false).is_ok()
-            && let Ok(core) = core
-        {
-            let complete = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
-            // SAFETY: COM calls run on the UI thread owning this controller.
-            // The callback owns no window references and cannot outlive any borrows.
-            let _ = unsafe { core.TrySuspend(&complete) };
-        }
-    } else {
-        if let Ok(core) = core {
-            // SAFETY: the original controller and apartment are still alive here.
-            let _ = unsafe { core.Resume() };
-        }
-        // Visibility also auto-resumes if the asynchronous request raced a restore.
-        let _ = view.set_visible(true);
-        let _ = view.set_memory_usage_level(MemoryUsageLevel::Normal);
+    #[cfg(any(windows, target_os = "macos"))]
+    let view = builder.build(window)?;
+    #[cfg(target_os = "linux")]
+    let view = {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        builder.build_gtk(window.default_vbox().ok_or("gtk")?)?
+    };
+    Ok(Surface {
+        view,
+        _context: context,
+    })
+}
+
+const LOAD_LIMIT: Duration = Duration::from_secs(12);
+fn idle_delay() -> Duration {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("SNAPLING_QA_EARLY_PARK").is_some() {
+        return Duration::from_millis(420);
     }
+    Duration::from_secs(45)
+}
+
+fn failed_restore(window: &tao::window::Window, lang: usize) {
+    // Never discard the Rust session on a temporary WebView startup error.
+    window.set_minimized(true);
+    let retry = [
+        "窗口暂时无法恢复。草稿仍保留在内存中，请从任务栏重新打开窗口。",
+        "The view could not reload. The draft is still in memory. Restore this window to try again.",
+        "画面を復元できませんでした。下書きはメモリ内に残っています。タスクバーからもう一度開いてください。",
+        "화면을 다시 열 수 없습니다. 초안은 메모리에 남아 있습니다. 작업 표시줄에서 다시 열어 주세요.",
+    ];
+    rfd::MessageDialog::new()
+        .set_title(TITLE[lang])
+        .set_description(retry[lang])
+        .show();
 }
 
 pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -212,114 +288,106 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .with_visible(false)
         .build(&event_loop)?;
     let proxy = event_loop.create_proxy();
-    let ipc = proxy.clone();
-    let drag = proxy.clone();
     let mut dispatcher = Dispatcher::start(app, proxy.clone());
     let profile = tempfile::Builder::new()
         .prefix("Snapling-View-")
         .tempdir()?;
-    let mut context = wry::WebContext::new(Some(profile.path().to_path_buf()));
-    let first = std::cell::Cell::new(true);
-    let builder = WebViewBuilder::new_with_web_context(&mut context)
-        .with_html(html)
-        .with_focused(true)
-        .with_incognito(true)
-        .with_background_color((251, 253, 251, 255))
-        .with_devtools(cfg!(debug_assertions))
-        .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
-        .with_navigation_handler(move |u| {
-            let local = u == "about:blank" || u.starts_with("data:text/html") || u.is_empty();
-            local && first.replace(false)
-        })
-        .with_permission_handler(|_| wry::PermissionResponse::Deny)
-        .with_ipc_handler(move |message| {
-            let raw = message.into_body();
-            if raw.len() <= 1_048_576 {
-                let _ = ipc.send_event(Ui::Message(raw));
-            } else {
-                let _ = ipc.send_event(Ui::Out(json!({"type":"reply","error":"tooBig"})));
-            }
-        })
-        .with_drag_drop_handler(move |ev| {
-            use wry::DragDropEvent;
-            match ev {
-                DragDropEvent::Enter { .. } => {
-                    let _ = drag.send_event(Ui::Event("drag"));
-                }
-                DragDropEvent::Leave => {
-                    let _ = drag.send_event(Ui::Event("leave"));
-                }
-                DragDropEvent::Drop { mut paths, .. } => {
-                    let _ = drag.send_event(Ui::Event("leave"));
-                    if paths.len() == 1 {
-                        let _ = drag.send_event(Ui::File(paths.remove(0)));
-                    } else {
-                        let _ = drag.send_event(Ui::Event("oneFile"));
-                    }
-                }
-                _ => (),
-            }
-            true
-        });
-    #[cfg(windows)]
-    let builder = {
-        use wry::WebViewBuilderExtWindows;
-        builder
-            .with_default_context_menus(false)
-            .with_browser_accelerator_keys(false)
-    };
-    #[cfg(any(windows, target_os = "macos"))]
-    let view = builder.build(&window)?;
-    #[cfg(target_os = "linux")]
-    let view = {
-        use tao::platform::unix::WindowExtUnix;
-        use wry::WebViewBuilderExtUnix;
-        builder.build_gtk(window.default_vbox().ok_or("gtk")?)?
-    };
+    let mut epoch = 0;
+    let mut surface = Some(build_surface(
+        &window,
+        profile.path(),
+        &proxy,
+        &html,
+        epoch,
+    )?);
+    let mut checkpoint = None;
+    let mut revision = 0;
     let (mut ready, mut dirty, mut pinned) = (false, false, false);
-    #[cfg(windows)]
-    let mut sleeping = false;
     let mut editing = false;
     let mut modal = false;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+    let mut load_by = Instant::now() + LOAD_LIMIT;
+    let mut park_at = None;
     event_loop.run_return(|event, _, flow| {
-        if !ready && std::time::Instant::now() >= deadline {
-            *flow = ControlFlow::Exit;
-            return;
-        }
-        *flow = if ready {
-            ControlFlow::Wait
-        } else {
-            ControlFlow::WaitUntil(deadline)
-        };
-        match event {
-            #[cfg(windows)]
-            Event::WindowEvent {
-                event: WindowEvent::Resized(size),
-                ..
-            } if ready => {
-                let hidden = size.width == 0 && size.height == 0 || window.is_minimized();
-                if hidden != sleeping
-                    && (!hidden
-                        || (!dispatcher.busy && dispatcher.speech.is_none() && !modal && !editing))
-                {
-                    minimize(&view, hidden);
-                    sleeping = hidden;
-                }
-            }
+        *flow = ControlFlow::Wait;
+        if matches!(
+            event,
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
-            } => {
-                if dispatcher.busy {
-                    dispatcher.cancel();
-                    emit(&view, json!({"type":"notice","error":"busy"}));
-                } else if (!dirty && !editing) || host::confirm(language, host::DISCARD[language]) {
-                    dispatcher.cancel();
-                    *flow = ControlFlow::Exit
+            }
+        ) {
+            if dispatcher.busy {
+                dispatcher.cancel();
+                if let Some(s) = &surface {
+                    emit(&s.view, json!({"type":"notice","error":"busy"}));
+                }
+            } else if (!dirty && !editing) || host::confirm(language, host::DISCARD[language]) {
+                dispatcher.cancel();
+                *flow = ControlFlow::Exit
+            }
+            return;
+        }
+        let Some(content) = &surface else {
+            // Rebuild only after a real restore, never on idle polling or a
+            // queued focus event from the previous browser generation.
+            let restored = matches!(
+                event,
+                Event::WindowEvent { event:WindowEvent::Resized(d), .. }
+                if d.width > 0 && d.height > 0
+            );
+            if restored && !window.is_minimized() {
+                epoch += 1;
+                match build_surface(&window, profile.path(), &proxy, &html, epoch) {
+                    Ok(s) => {
+                        surface = Some(s);
+                        ready = false;
+                        load_by = Instant::now() + LOAD_LIMIT;
+                        *flow = ControlFlow::WaitUntil(load_by);
+                    }
+                    Err(_) => failed_restore(&window, language),
                 }
             }
-            Event::UserEvent(Ui::Message(raw)) => {
+            return;
+        };
+        let view = &content.view;
+        if !ready {
+            if Instant::now() >= load_by {
+                if checkpoint.is_some() {
+                    surface = None;
+                    failed_restore(&window, language);
+                } else {
+                    *flow = ControlFlow::Exit;
+                }
+                return;
+            }
+            *flow = ControlFlow::WaitUntil(load_by);
+        }
+        let idle = !dispatcher.busy && dispatcher.speech.is_none() && !modal && !editing;
+        if cfg!(windows) && ready {
+            if let Event::WindowEvent {
+                event: WindowEvent::Resized(d),
+                ..
+            } = &event
+            {
+                park_at = if d.width == 0 && d.height == 0 || window.is_minimized() {
+                    Some(Instant::now() + idle_delay())
+                } else {
+                    None
+                };
+            }
+            if let Some(at) = park_at {
+                if Instant::now() < at {
+                    *flow = ControlFlow::WaitUntil(at);
+                } else {
+                    park_at = None;
+                    if window.is_minimized() && idle {
+                        emit(view, json!({"type":"checkpoint"}));
+                    }
+                }
+            }
+        }
+        match event {
+            Event::UserEvent(Ui::Message(source, raw)) if source == epoch => {
                 let Ok(value) = serde_json::from_str::<Value>(&raw) else {
                     return;
                 };
@@ -335,6 +403,23 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                         }
                         *flow = ControlFlow::Exit;
                     }
+                    "checkpoint" => {
+                        // Both sides must agree on the revision. No disk writes,
+                        // active recordings or incomplete inline edits can be parked.
+                        if cfg!(windows)
+                            && ready
+                            && idle
+                            && checkpoint.is_none()
+                            && window.is_minimized()
+                            && raw.len() <= 65536
+                            && value["snapshot"]["revision"].as_u64() == Some(revision)
+                        {
+                            checkpoint = Some(value["snapshot"].clone());
+                            surface = None;
+                            park_at = None;
+                            *flow = ControlFlow::Wait;
+                        }
+                    }
                     "init" if !ready => {
                         ready = true;
                         *flow = ControlFlow::Wait;
@@ -345,10 +430,15 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                                 -12000, -12000,
                             ));
                         }
-                        window.set_visible(true);
-                        window.set_focus();
+                        if let Some(saved) = checkpoint.take() {
+                            dispatcher.post(view, Job::Resume(saved));
+                            emit(view, json!({"type":"pin","on":pinned}));
+                        } else {
+                            window.set_visible(true);
+                            window.set_focus();
+                            dispatcher.post(view, Job::Input(value));
+                        }
                         let _ = view.focus();
-                        dispatcher.post(&view, Job::Input(value));
                     }
                     "init" => (),
                     "active" => {
@@ -371,7 +461,7 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                     "pin" => {
                         pinned = !pinned;
                         window.set_always_on_top(pinned);
-                        emit(&view, json!({"type":"pin","on":pinned}))
+                        emit(view, json!({"type":"pin","on":pinned}))
                     }
                     "listen" => dispatcher.listen(proxy.clone()),
                     "finish" => {
@@ -384,33 +474,35 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                             );
                         }
                     }
-                    _ => dispatcher.post(&view, Job::Input(value)),
+                    _ => dispatcher.post(view, Job::Input(value)),
                 }
             }
-            Event::UserEvent(Ui::File(_)) if modal => {
-                emit(&view, json!({"type":"notice","error":"busy"}))
+            Event::UserEvent(Ui::File(source, _)) if source == epoch && modal => {
+                emit(view, json!({"type":"notice","error":"busy"}))
             }
-            Event::UserEvent(Ui::File(_)) if editing => {
-                emit(&view, json!({"type":"notice","error":"editFirst"}))
+            Event::UserEvent(Ui::File(source, _)) if source == epoch && editing => {
+                emit(view, json!({"type":"notice","error":"editFirst"}))
             }
-            Event::UserEvent(Ui::File(path)) => {
+            Event::UserEvent(Ui::File(source, path)) if source == epoch => {
                 if !dispatcher.busy && dispatcher.speech.is_none() {
-                    emit(&view, json!({"type":"dropping"}))
+                    emit(view, json!({"type":"dropping"}))
                 }
-                dispatcher.post(&view, Job::File(path));
+                dispatcher.post(view, Job::File(path));
             }
             Event::UserEvent(Ui::Reply {
                 body,
                 dirty: changed,
+                revision: current,
                 language: l,
             }) => {
                 dispatcher.busy = false;
                 dirty = changed;
+                revision = current;
                 if language != l {
                     language = l;
                     window.set_title(TITLE[language])
                 }
-                emit(&view, body)
+                emit(view, body)
             }
             Event::UserEvent(Ui::Heard(result)) => {
                 let cancelled = dispatcher
@@ -422,20 +514,17 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                     Ok(text) => json!({"type":"voice","text":text}),
                     Err(code) => json!({"type":"voice","error":code}),
                 };
-                emit(&view, value)
+                emit(view, value)
             }
-            Event::UserEvent(Ui::Out(v)) => emit(&view, v),
-            Event::UserEvent(Ui::Event("drag")) => emit(&view, json!({"type":"drag","over":true})),
-            Event::UserEvent(Ui::Event("leave")) => {
-                emit(&view, json!({"type":"drag","over":false}))
-            }
-            Event::UserEvent(Ui::Event(code)) => emit(&view, json!({"type":"notice","error":code})),
+            Event::UserEvent(Ui::Out(v)) => emit(view, v),
+            Event::UserEvent(Ui::Event("drag")) => emit(view, json!({"type":"drag","over":true})),
+            Event::UserEvent(Ui::Event("leave")) => emit(view, json!({"type":"drag","over":false})),
+            Event::UserEvent(Ui::Event(code)) => emit(view, json!({"type":"notice","error":code})),
             _ => (),
         }
     });
     window.set_visible(false);
-    drop(view);
-    drop(context);
+    drop(surface);
     drop(window);
     // WebView2 releases handles asynchronously. Retry only this private
     // process-created profile, never a user directory or a shared profile.

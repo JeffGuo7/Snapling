@@ -1,6 +1,7 @@
 //! Open a bounded, user-selected snapshot. Save only after a complete re-read
 //! of the exported archive. Input and output paths never reach the planner.
 mod fresh;
+mod links;
 mod ooxml;
 mod save;
 mod text;
@@ -12,6 +13,25 @@ use std::path::{Path, PathBuf};
 pub use text::{EncodedTable, Input};
 const BAD: &str = "workbook";
 const BIG: &str = "tooBig";
+
+// Keep new result headers readable in both fresh and existing workbooks.
+// Sample only a bounded number of visible rows, never size from hidden data.
+fn column_width(grid: &Grid, c: usize) -> u32 {
+    let size = |v: &str| {
+        v.chars()
+            .take(48)
+            .map(|ch| if ch.is_ascii() { 1 } else { 2 })
+            .sum::<u32>()
+    };
+    let name = grid.name_at(&grid.draft, c);
+    let widest = (grid.header + 1..grid.rows.len())
+        .take(300)
+        .filter(|&r| !grid.rows[r].hidden)
+        .map(|r| size(grid.text(&grid.draft, r, c)))
+        .max()
+        .unwrap_or(0);
+    (size(name).max(widest) + 5).clamp(13, 48)
+}
 
 pub struct Book {
     pub sheets: Vec<Grid>,
@@ -144,6 +164,9 @@ impl Book {
     pub fn restrict_to_copy(&mut self) {
         self.copy_only = true;
     }
+    pub fn is_sample(&self) -> bool {
+        self.sample
+    }
     pub fn copy_only(&self) -> bool {
         self.copy_only
     }
@@ -151,9 +174,20 @@ impl Book {
         !self.copy_only && self.path.is_some() && self.source.is_some()
     }
     pub fn export(&self) -> Result<Vec<u8>> {
+        self.checked_copy(false)
+    }
+    /// Explicit copy-only action. The in-place writer and ordinary copies
+    /// never turn calculated results into new formulas.
+    pub fn export_linked(&self) -> Result<Vec<u8>> {
+        if self.formula_columns() == 0 {
+            return Err("formulaInput");
+        }
+        self.checked_copy(true)
+    }
+    fn checked_copy(&self, linked: bool) -> Result<Vec<u8>> {
         let bytes = match self.source.as_ref() {
-            Some(source) => ooxml::patch(source, &self.sheets)?,
-            None => fresh::create(self.grid())?,
+            Some(source) => ooxml::patch(source, &self.sheets, linked)?,
+            None => fresh::create(self.grid(), linked)?,
         };
         if bytes.len() > MAX_BYTES {
             return Err(BIG);
@@ -167,6 +201,11 @@ impl Book {
                 return Err("verify");
             }
             let (_, lines) = actual.into_records();
+            let live: Vec<usize> = if linked {
+                expected.draft.live_rules().map(|(c, _)| c).collect()
+            } else {
+                vec![]
+            };
             // Validate all original and edited positions, including skipped rows.
             for (r, row) in expected.rows.iter().enumerate() {
                 let current = lines
@@ -174,10 +213,13 @@ impl Book {
                     .ok()
                     .map(|i| &lines[i]);
                 for c in 0..expected.draft.width {
-                    let new = current
-                        .and_then(|row| row.cells.get(c))
-                        .map(|v| v.text.as_str())
-                        .unwrap_or("");
+                    let cell = current.and_then(|row| row.cells.get(c));
+                    let formula = row.cells.get(c).is_some_and(|v| v.formula)
+                        || (r > expected.header && !row.hidden && live.contains(&c));
+                    if cell.is_some_and(|v| v.formula) != formula {
+                        return Err("verify");
+                    }
+                    let new = cell.map(|v| v.text.as_str()).unwrap_or("");
                     let want = expected.text(&expected.draft, r, c);
                     let equal = new == want
                         || (expected.numeric(&expected.draft, r, c)

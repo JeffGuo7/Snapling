@@ -60,6 +60,9 @@ pub struct Draft {
     corrections: usize,
 }
 impl Draft {
+    pub(crate) fn live_rules(&self) -> impl Iterator<Item = (usize, &Step)> {
+        self.rules.iter().map(|r| (r.out, &r.step))
+    }
     pub(crate) fn derived(&self, col: usize) -> bool {
         self.rules.iter().any(|r| r.out == col)
     }
@@ -103,7 +106,9 @@ pub struct Grid {
     pub rows: Vec<Row>,
     pub header: usize,
     pub draft: Arc<Draft>,
-    original_width: usize,
+    pub(crate) original_width: usize,
+    pub(crate) auto_filter: Option<String>,
+    cached: bool,
     pub protected: bool,
     pub hidden_cols: [bool; MAX_COLS],
     /// Merged ranges, inclusive (column, row number) endpoints.
@@ -117,6 +122,9 @@ impl Grid {
         let width = sheet.width;
         let name = sheet.name.clone();
         let (part, rows) = sheet.into_records();
+        let cached = rows
+            .iter()
+            .any(|r| !r.hidden && r.cells.iter().any(|cell| cell.formula));
         // Skip a title if the next row is a genuine multi-column header.
         let header = rows
             .iter()
@@ -134,6 +142,8 @@ impl Grid {
             rows,
             header,
             original_width: width,
+            auto_filter: None,
+            cached,
             draft: Arc::new(Draft {
                 width,
                 ..Default::default()
@@ -145,9 +155,39 @@ impl Grid {
             future: vec![],
         }
     }
+    /// Only the requested picker receives these short local previews. They
+    /// are deliberately absent from regular pages and planner payloads.
+    pub fn header_choices(&self) -> Vec<Value> {
+        self.rows
+            .iter()
+            .filter(|row| !row.hidden)
+            .take(24)
+            .map(|row| {
+                let fields: Vec<_> = row
+                    .cells
+                    .iter()
+                    .enumerate()
+                    .filter(|(c, cell)| {
+                        *c < self.original_width
+                            && !self.hidden_cols[*c]
+                            && !cell.text.trim().is_empty()
+                    })
+                    .filter_map(|(c, cell)| {
+                        let text = cell.text.trim().chars().take(32).collect::<String>();
+                        visible(&text, 128).then(|| json!({"key":letters(c),"text":text}))
+                    })
+                    .take(6)
+                    .collect();
+                json!({"row":row.number,"fields":fields})
+            })
+            .collect()
+    }
     pub fn set_header(&mut self, row: u32) -> Result<()> {
         if self.dirty() {
             return Err("dirty");
+        }
+        if self.rows[self.header].number == row && !self.rows[self.header].hidden {
+            return Ok(());
         }
         self.header = self
             .rows
@@ -303,9 +343,31 @@ impl Grid {
             Ok(c)
         }
     }
+    /// For availability hints, copy only draft headers, never cells from the data area.
+    pub(crate) fn headers(&self) -> Draft {
+        let mut d = Draft {
+            width: self.draft.width,
+            ..Draft::default()
+        };
+        for (&at, v) in self
+            .draft
+            .changes
+            .range((self.header, 0)..=(self.header, MAX_COLS))
+        {
+            d.bytes += v.text.len();
+            d.changes.insert(at, v.clone());
+        }
+        d
+    }
+    pub(crate) fn new_column(&self, d: &mut Draft, name: &str) -> Result<usize> {
+        if self.lookup(d, name) != Err("column") || name.trim().starts_with('@') {
+            return Err("existing");
+        }
+        self.target(d, name, true)
+    }
     fn target(&self, d: &mut Draft, name: &str, create: bool) -> Result<usize> {
         match self.lookup(d, name) {
-            Err("column") if create && !name.starts_with('@') => {
+            Err("column") if create && !name.trim().starts_with('@') => {
                 if d.width >= MAX_COLS {
                     return Err("tooBig");
                 }
@@ -458,21 +520,18 @@ impl Grid {
             let cells=(0..d.width).filter(|c|!self.hidden_cols[*c]).map(|c|{
                 let text=self.text(d,r,c);
                 let previous=d.changes.get(&(r,c)).map(|_|self.source(r,c));
-                json!({"text":text,"before":previous,"locked":self.locked(r,c)||d.derived(c),"num":self.numeric(d,r,c)})
+                let mut result=json!({"text":text,"before":previous,"locked":self.locked(r,c)||d.derived(c),"num":self.numeric(d,r,c)});
+                if self.cached && self.rows[r].cells.get(c).is_some_and(|v|v.formula) {
+                    result["cached"]=json!(true);
+                }
+                result
             }).collect::<Vec<_>>();
             json!({"n":self.rows[r].number,"cells":cells})
         }).collect::<Vec<_>>();
-        let headers = self
-            .rows
-            .iter()
-            .filter(|r| !r.hidden)
-            .take(24)
-            .map(|r| r.number)
-            .collect::<Vec<_>>();
         let hidden = self.rows.iter().filter(|r| r.hidden).count()
             + self.hidden_cols.iter().filter(|&&c| c).count();
-        json!({"header":header,"headers":headers,"cols":columns,"rows":rows,"start":start,"pageSize":size,"total":available.len(),
-            "hidden":hidden,"locked":self.protected,"changed":d.changes.len(),"undo":self.can_undo(),"redo":self.can_redo(),
+        json!({"header":header,"cols":columns,"rows":rows,"start":start,"pageSize":size,"total":available.len(),
+            "hidden":hidden,"cached":self.cached,"locked":self.protected,"changed":d.changes.len(),"undo":self.can_undo(),"redo":self.can_redo(),
             "correction":d.corrections>0, "steps":d.steps,"rules":d.rules.iter().map(|r|&r.step).collect::<Vec<_>>()})
     }
 }

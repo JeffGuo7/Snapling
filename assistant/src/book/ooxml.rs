@@ -126,6 +126,7 @@ pub(super) fn inspect(data: &[u8], sheets: &mut [Grid]) -> Result<()> {
                 Event::Eof => break,
                 Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
                     "sheetProtection" => g.protected = true,
+                    "autoFilter" => g.auto_filter = attr(&e, "ref")?,
                     "col" if matches!(attr(&e, "hidden")?.as_deref(), Some("1" | "true")) => {
                         let number = |key: &str| -> Result<usize> {
                             attr(&e, key)?.ok_or(BAD)?.parse().map_err(|_| BAD)
@@ -169,10 +170,14 @@ pub(super) fn cell(
     value: &str,
     number: bool,
     style: Option<u32>,
+    formula: Option<super::links::Formula>,
 ) -> Result<()> {
     let _ = write!(out, "<{p}c r=\"{address}\"");
     if let Some(s) = style {
         let _ = write!(out, " s=\"{s}\"");
+    }
+    if formula.is_some() && (!number || value.is_empty()) {
+        return Err("formulaInput");
     }
     if value.is_empty() {
         out.push_str("/>");
@@ -180,7 +185,12 @@ pub(super) fn cell(
         if !crate::compute::ordinary_number(value) {
             return Err("number");
         }
-        let _ = write!(out, "><{p}v>{value}</{p}v></{p}c>");
+        out.push('>');
+        if let Some(formula) = formula {
+            let text = quick_xml::escape::partial_escape(formula.text());
+            let _ = write!(out, "<{p}f>{text}</{p}f>");
+        }
+        let _ = write!(out, "<{p}v>{value}</{p}v></{p}c>");
     } else {
         if !crate::visible(value, 8192) {
             return Err("invalid");
@@ -237,7 +247,41 @@ fn splice(
     }
     Ok(())
 }
-fn recalc(s: &str) -> Result<String> {
+// Only extend a worksheet-wide filter when appending data. A partial
+// filter, table, named range, print area, and each filter criterion remain
+// independent of the new columns.
+fn full_filter(g: &Grid) -> Option<(u32, u32)> {
+    if g.draft.width <= g.original_width {
+        return None;
+    }
+    let (l, t, r, b) = rect(g.auto_filter.as_deref()?).ok()?;
+    (l == 0
+        && r + 1 == g.original_width
+        && t == g.rows[g.header].number
+        && b == g.rows.last()?.number
+        && b > t)
+        .then_some((t, b))
+}
+
+fn filter_name(value: &str, sheets: &[Grid]) -> Option<String> {
+    let (raw, range) = value.rsplit_once('!')?;
+    let name = raw
+        .strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+        .map(|s| s.replace("''", "'"))
+        .unwrap_or_else(|| raw.into());
+    let g = sheets.iter().find(|g| g.name == name)?;
+    let (top, bottom) = full_filter(g)?;
+    if rect(range).ok()? != (0, top, g.original_width - 1, bottom) {
+        return None;
+    }
+    Some(format!(
+        "{raw}!$A${top}:${}${bottom}",
+        letters(g.draft.width - 1)
+    ))
+}
+
+fn recalc(s: &str, sheets: &[Grid], linked: bool) -> Result<String> {
     let mut reader = Reader::from_str(s);
     let mut out = String::new();
     let mut at = 0;
@@ -247,10 +291,33 @@ fn recalc(s: &str) -> Result<String> {
         let empty = matches!(event, Event::Empty(_));
         match event {
             Event::Eof => break,
+            Event::Start(e)
+                if e.local_name().as_ref() == "definedName"
+                    && attr(&e, "name")?.as_deref() == Some("_xlnm._FilterDatabase") =>
+            {
+                let range = reader.read_to_end(e.name()).map_err(|_| BAD)?;
+                let (start, end) = (range.start as usize, range.end as usize);
+                let raw = s.get(start..end).ok_or(BAD)?;
+                if let Ok(text) = quick_xml::escape::unescape(raw)
+                    && let Some(new_name) = filter_name(&text, sheets)
+                {
+                    splice(
+                        &mut out,
+                        s,
+                        &mut at,
+                        start,
+                        end,
+                        &quick_xml::escape::partial_escape(&new_name),
+                    )?;
+                }
+            }
             Event::Start(e) | Event::Empty(e) if e.local_name().as_ref() == "calcPr" => {
                 // Respect explicit manual calculation. Only request refresh of
                 // cached formula results when an office application opens it.
                 if attr(&e, "calcMode")?.as_deref() == Some("manual") {
+                    if linked {
+                        return Err("manualCalc");
+                    }
                     break;
                 }
                 let tag = alter(
@@ -278,9 +345,54 @@ fn recalc(s: &str) -> Result<String> {
     Ok(out)
 }
 
-fn worksheet(g: &Grid, s: &str) -> Result<String> {
+// Existing <col> definitions can cover empty template columns. Never
+// overlap them or move the user's columns or tables.
+fn new_columns(g: &Grid, first: usize, prefix: &str) -> String {
+    let mut added = String::new();
+    for c in first.max(g.original_width)..g.draft.width {
+        let i = c + 1;
+        let width = super::column_width(g, c);
+        let _ = write!(
+            added,
+            r#"<{prefix}col min="{i}" max="{i}" width="{width}" customWidth="1"/>"#
+        );
+    }
+    added
+}
+
+#[derive(Default)]
+struct RowStyles {
+    header: Option<u32>,
+    price: Option<u32>,
+    shipping: Option<u32>,
+}
+
+impl RowStyles {
+    fn appended(&self, grid: &Grid, key: usize, value: &Entry) -> Option<u32> {
+        if key < grid.original_width {
+            return None;
+        }
+        if let Some(style) = self.header {
+            return Some(style);
+        }
+        // A neighboring style may be a date, an identifier, or a percentage.
+        // For totals, only inherit a format shared by both amount inputs in
+        // this row. Do not add, renumber or rewrite any workbook styles.
+        let title = grid.name_at(&grid.draft, key);
+        (value.numeric
+            && grid.draft.derived(key)
+            && self.price == self.shipping
+            && crate::intent::PAID
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case(title)))
+        .then_some(self.price)
+        .flatten()
+    }
+}
+fn worksheet(g: &Grid, s: &str, linked: bool) -> Result<String> {
+    let links = super::links::Links::new(g, linked)?;
     let mut rows: BTreeMap<u32, BTreeMap<usize, &Entry>> = BTreeMap::new();
-    for (&(r, c), v) in &g.draft.changes {
+    for (&(r, c), v) in g.draft.changes.iter().chain(&links.same) {
         rows.entry(g.rows[r].number).or_default().insert(c, v);
     }
     let mut out = String::with_capacity(s.len());
@@ -293,6 +405,15 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
     let mut p = String::new();
     let mut waiting = BTreeMap::<usize, &Entry>::new();
     let new_right = g.draft.width - 1;
+    let growing = g.draft.width > g.original_width;
+    let filter = full_filter(g);
+    let mut have_cols = false;
+    let mut last_defined = 0;
+    let [price, _, shipping, _] = crate::intent::columns(g);
+    let position = |name: Option<String>| name.and_then(|s| g.lookup(&g.draft, &s).ok());
+    let (price, shipping) = (position(price), position(shipping));
+    let header = g.rows[g.header].number;
+    let mut styles = RowStyles::default();
     loop {
         let lo = reader.buffer_position() as usize;
         let event = reader.read_event().map_err(|_| BAD)?;
@@ -315,7 +436,48 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
                         splice(&mut out, s, &mut at, lo, hi, &tag)?;
                     }
                 }
-                "sheetData" if !empty => in_data = true,
+                "autoFilter" | "sortState" if filter.is_some() && !in_data => {
+                    let sort = e.local_name().as_ref() == "sortState";
+                    if let Some((header, last)) = filter
+                        && let Some(range) = attr(&e, "ref")?
+                        && let Ok((0, top, r, bottom)) = rect(&range)
+                        && (top == header || (sort && top == header + 1))
+                        && bottom == last
+                        && r + 1 == g.original_width
+                        && !(sort
+                            && matches!(attr(&e, "columnSort")?.as_deref(), Some("true" | "1")))
+                    {
+                        let tag = alter(
+                            &e,
+                            &[("ref", format!("A{top}:{}{last}", letters(new_right)))],
+                            empty,
+                        )?;
+                        splice(&mut out, s, &mut at, lo, hi, &tag)?;
+                    }
+                }
+                "cols" if growing && !in_data => have_cols = true,
+                "col" if growing && have_cols && !in_data => {
+                    let last = attr(&e, "max")?
+                        .ok_or(BAD)?
+                        .parse::<usize>()
+                        .map_err(|_| BAD)?;
+                    last_defined = last_defined.max(last);
+                }
+                "sheetData" if !empty => {
+                    if growing && !have_cols {
+                        let pre = prefix(&e)?;
+                        let cols = new_columns(g, 0, &pre);
+                        splice(
+                            &mut out,
+                            s,
+                            &mut at,
+                            lo,
+                            lo,
+                            &format!("<{pre}cols>{cols}</{pre}cols>"),
+                        )?;
+                    }
+                    in_data = true
+                }
                 "row" if in_data => {
                     if open {
                         return Err(BAD);
@@ -329,6 +491,7 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
                     }
                     open = true;
                     next = 0;
+                    styles = RowStyles::default();
                     waiting = rows.remove(&row_number).unwrap_or_default();
                     if !waiting.is_empty() {
                         p = prefix(&e)?;
@@ -353,6 +516,31 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
                         next
                     };
                     next = c + 1;
+                    if growing && c < g.original_width && !g.hidden_cols[c] {
+                        let style = || -> Result<Option<u32>> {
+                            attr(&e, "s")?
+                                .map(|n| n.parse().map_err(|_| BAD))
+                                .transpose()
+                        };
+                        if header == row_number {
+                            styles.header = style()?;
+                        } else if Some(c) == price || Some(c) == shipping {
+                            let row = g
+                                .rows
+                                .binary_search_by_key(&row_number, |r| r.number)
+                                .map_err(|_| BAD)?;
+                            let usable = !g.locked(row, c)
+                                && (g.source(row, c).is_empty()
+                                    || (g.numeric(&g.draft, row, c)
+                                        && crate::compute::ordinary_number(g.source(row, c))));
+                            if usable && Some(c) == price {
+                                styles.price = style()?;
+                            }
+                            if usable && Some(c) == shipping {
+                                styles.shipping = style()?;
+                            }
+                        }
+                    }
                     if waiting.first_key_value().is_none_or(|(k, _)| *k > c) {
                         continue;
                     }
@@ -371,7 +559,7 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
                                 .map(|n| n.parse().map_err(|_| BAD))
                                 .transpose()?
                         } else {
-                            None
+                            styles.appended(g, key, v)
                         };
                         cell(
                             &mut added,
@@ -380,6 +568,7 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
                             &v.text,
                             v.numeric,
                             style,
+                            links.at(row_number, key),
                         )?;
                     }
                     splice(&mut out, s, &mut at, lo, end, &added)?;
@@ -388,6 +577,17 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
                 "extLst" if open && !waiting.is_empty() => return Err(BAD),
                 _ => (),
             },
+            Event::End(e) if e.local_name().as_ref() == "cols" && growing && !in_data => {
+                let name = e.name();
+                let pre = name
+                    .as_ref()
+                    .split_once(':')
+                    .map(|(p, _)| format!("{p}:"))
+                    .unwrap_or_default();
+                let added = new_columns(g, last_defined, &pre);
+                splice(&mut out, s, &mut at, lo, lo, &added)?;
+                last_defined = g.draft.width.max(last_defined);
+            }
             Event::End(e) if e.local_name().as_ref() == "row" && open => {
                 if !waiting.is_empty() {
                     let mut added = String::new();
@@ -398,7 +598,8 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
                             &format!("{}{row_number}", letters(key)),
                             &v.text,
                             v.numeric,
-                            None,
+                            styles.appended(g, key, v),
+                            links.at(row_number, key),
                         )?;
                     }
                     splice(&mut out, s, &mut at, lo, lo, &added)?;
@@ -416,12 +617,12 @@ fn worksheet(g: &Grid, s: &str) -> Result<String> {
     Ok(out)
 }
 
-pub(super) fn patch(input: &[u8], sheets: &[Grid]) -> Result<Vec<u8>> {
+pub(super) fn patch(input: &[u8], sheets: &[Grid], linked: bool) -> Result<Vec<u8>> {
     let mut z = archive(input)?;
     let mut out = ZipWriter::new(Cursor::new(Vec::with_capacity(input.len())));
     let targets = sheets
         .iter()
-        .filter(|s| s.dirty())
+        .filter(|s| s.dirty() || (linked && s.draft.live_rules().next().is_some()))
         .map(|s| Ok((s.part.as_deref().ok_or(BAD)?, s)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     for i in 0..z.len() {
@@ -432,9 +633,9 @@ pub(super) fn patch(input: &[u8], sheets: &[Grid]) -> Result<Vec<u8>> {
             .map_err(|_| BAD)?
             .to_string();
         let changed = if let Some(grid) = targets.get(path.as_str()) {
-            Some(worksheet(grid, &body(&mut z, &path)?)?)
+            Some(worksheet(grid, &body(&mut z, &path)?, linked)?)
         } else if path == "xl/workbook.xml" && !targets.is_empty() {
-            Some(recalc(&body(&mut z, &path)?)?)
+            Some(recalc(&body(&mut z, &path)?, sheets, linked)?)
         } else {
             None
         };
@@ -448,4 +649,67 @@ pub(super) fn patch(input: &[u8], sheets: &[Grid]) -> Result<Vec<u8>> {
         }
     }
     Ok(out.finish().map_err(|_| BAD)?.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{action::Plan, registry::Registry};
+
+    fn example() -> Book {
+        let mut book = Book::text("ID\tUnit\nA1\t3\nB2\t4").unwrap();
+        let g = book.grid_mut();
+        g.name = "Spring's & Tea".into();
+        let plan = Plan::parse(
+            r#"{"steps":[{"op":"calculate","column":"Value per order","expression":"[Unit]*10"}]}"#,
+        )
+        .unwrap();
+        let d = g
+            .preview(&plan, &Registry::default(), &|| false, &mut None)
+            .unwrap();
+        g.commit(d);
+        book
+    }
+    #[test]
+    fn apply_filter_to_new_columns_only_if_it_already_covers_the_entire_table() {
+        let mut book = example();
+        let xml = r#"<worksheet><sheetData><row r="1"><c r="A1" s="2"/><c r="B1" s="2"/></row><row r="2"><c r="B2" s="12"/></row><row r="3"><c r="B3"/></row></sheetData><autoFilter ref="A1:B3"><filterColumn colId="1"/></autoFilter><sortState ref="A2:B3"><sortCondition ref="B2:B3"/></sortState></worksheet>"#;
+        let meta = r#"<workbook><definedNames><definedName name="_xlnm._FilterDatabase">'Spring''s &amp; Tea'!$A$1:$B$3</definedName><definedName name="Other">'Spring''s &amp; Tea'!$A$1:$B$3</definedName></definedNames><calcPr calcMode="manual"/></workbook>"#;
+        // No known full range yet. Do not infer a filter from a name alone.
+        assert_eq!(recalc(meta, &book.sheets, false).unwrap(), meta);
+        book.grid_mut().auto_filter = Some("A1:B3".into());
+        let result = worksheet(book.grid(), xml, false).unwrap();
+        assert!(result.contains(r#"<autoFilter ref="A1:C3"><filterColumn colId="1"/>"#));
+        assert!(result.contains(r#"<sortState ref="A2:C3"><sortCondition ref="B2:B3"/>"#));
+        assert!(result.contains(
+            r#"<cols><col min="3" max="3" width="20" customWidth="1"/></cols><sheetData>"#
+        ));
+        assert!(result.contains(r#"<c r="C1" s="2" t="inlineStr">"#));
+        assert!(result.contains(r#"<c r="C2"><v>30</v></c>"#));
+        assert_eq!(
+            recalc(meta, &book.sheets, false).unwrap(),
+            meta.replacen("$B$3", "$C$3", 1)
+        );
+        book.grid_mut().auto_filter = Some("A1:B2".into());
+        let partial = worksheet(book.grid(), &xml.replace("A1:B3", "A1:B2"), false).unwrap();
+        assert!(partial.contains(r#"<autoFilter ref="A1:B2""#));
+        assert!(partial.contains(r#"<sortState ref="A2:B3""#));
+        assert_eq!(recalc(meta, &book.sheets, false).unwrap(), meta);
+    }
+
+    #[test]
+    fn linked_copy_refuses_manual_calculation_instead_of_changing_workbook_policy() {
+        let meta = r#"<workbook><calcPr calcMode="manual"/></workbook>"#;
+        assert_eq!(recalc(meta, &[], true), Err("manualCalc"));
+        assert_eq!(recalc(meta, &[], false).unwrap(), meta);
+    }
+
+    #[test]
+    fn template_widths_are_not_shadowed() {
+        let book = example();
+        let xml = r#"<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:cols><x:col min="1" max="5" width="28" customWidth="1"/></x:cols><x:sheetData><x:row r="1"><x:c r="C1" s="5"/></x:row><x:row r="2"><x:c r="B2"/></x:row><x:row r="3"><x:c r="B3"/></x:row></x:sheetData></x:worksheet>"#;
+        let output = worksheet(book.grid(), xml, false).unwrap();
+        assert_eq!(output.matches("<x:col ").count(), 1);
+        assert!(output.contains(r#"<x:c r="C1" s="5" t="inlineStr">"#));
+    }
 }

@@ -13,6 +13,10 @@ def run():
         / ("snapling-assistant.exe" if os.name == "nt" else "snapling-assistant")
     )
     env = {**os.environ, "SNAPLING_QA_PROBE": "1", "SNAPLING_QA_OFFSCREEN": "1"}
+    if os.name == "nt":
+        # The Windows client can launch and complete the local workflow
+        # without finding a scripting runtime in the environment.
+        env["PATH"] = ""
     for lang in ("zh-CN", "en-US", "ja-JP", "ko-KR"):
         result = subprocess.run(
             [str(exe), "--demo", "--lang", lang],

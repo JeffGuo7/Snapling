@@ -131,7 +131,10 @@ pub fn suggestions(g: &Grid, lang: usize, sample: bool) -> Vec<String> {
         {
             out.push(format!("{title} = {expression}"))
         }
-        if sample && let Some(c) = ship {
+        if sample
+            && g.draft.shipping_rule().is_none()
+            && let Some(c) = ship
+        {
             out.push(
                 [
                     format!("{c} 6 元，满 100 包邮"),
@@ -163,7 +166,13 @@ pub fn suggestions(g: &Grid, lang: usize, sample: bool) -> Vec<String> {
     } else if out.is_empty() {
         out.push(trim.into())
     }
-    if sample && let Some(first) = g.names(&g.draft).iter().find(|s| !s.is_empty()) {
+    if sample
+        && !g
+            .draft
+            .live_rules()
+            .any(|(_, step)| matches!(step, Step::Duplicates { .. }))
+        && let Some(first) = g.names(&g.draft).iter().find(|s| !s.is_empty())
+    {
         out.push(
             [
                 format!("标记{first}重复项"),
@@ -452,6 +461,8 @@ fn single(g: &Grid, lang: usize, s: &str) -> Result<Step> {
         pattern!(r"^(.+?)(?:统一|全部|都)?打([1-9](?:\.[0-9]|[0-9])?)折$").captures(&spoken)
     {
         let column = field(g, &m[1]);
+        // "满三件打九折" names a registered operation, not a column 满3件.
+        g.lookup(&g.draft, &column)?;
         let n = m[2].replace('.', "");
         let pct = if n.len() == 1 { format!("{n}0") } else { n };
         return Ok(Step::Calculate {
@@ -548,12 +559,20 @@ fn single(g: &Grid, lang: usize, s: &str) -> Result<Step> {
     Err(UNKNOWN)
 }
 
+pub(crate) fn spoken_name(input: &str) -> String {
+    let text = normalize(input);
+    let s = simplify(&text);
+    let s = pattern!(r"(?i)^(?:运行(?:插件)?|执行(?:插件)?|调用(?:插件)?|run |use |実行 |실행 )")
+        .replace(s, "");
+    spoken_amounts(s.trim())
+        .to_ascii_lowercase()
+        .split_whitespace()
+        .collect()
+}
+
 pub fn parse(command: &str, g: &Grid, reg: &Registry, lang: usize) -> Result<Plan> {
     if !visible(command, 2048) || command.trim().is_empty() {
         return Err("invalid");
-    }
-    if let Some(plan) = reg.command(command.trim(), lang) {
-        return Ok(plan);
     }
     let normalized = normalize(command);
     let s = simplify(&normalized);
@@ -564,6 +583,20 @@ pub fn parse(command: &str, g: &Grid, reg: &Registry, lang: usize) -> Result<Pla
     {
         return Err(UNKNOWN);
     }
+    if pattern!(r"(?i)^(?:运行|执行|调用|run |use |実行 |실행 )").is_match(s) {
+        return reg.command(command.trim(), lang).ok_or(UNKNOWN);
+    }
+    // An extension must not shadow a built-in sentence. A matching title
+    // or ID is a fallback only when the offline grammar has no such action.
+    let native = local_steps(s, g, lang);
+    if matches!(native, Err(UNKNOWN | "column"))
+        && let Some(plan) = reg.command(command.trim(), lang)
+    {
+        return Ok(plan);
+    }
+    native
+}
+fn local_steps(s: &str, g: &Grid, lang: usize) -> Result<Plan> {
     if let Some(step) = shipping(s, g)? {
         return Ok(Plan::single(step));
     }

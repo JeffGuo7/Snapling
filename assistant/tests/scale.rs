@@ -106,8 +106,16 @@ fn synthetic_orders() {
         assert_eq!(read.grid().source(1, 4), "70.5");
         assert_eq!(read.grid().source(n, 3), "8");
         assert_eq!(read.grid().rows.len(), n + 1);
+        drop(read);
+        let step = Instant::now();
+        let linked = session.document().unwrap().export_linked().unwrap();
+        let link_ms = step.elapsed().as_millis();
+        let read = Book::xlsx(linked).unwrap();
+        assert!(read.grid().locked(1, 4));
+        assert_eq!(read.grid().source(1, 4), "70.5");
+        assert_eq!(read.grid().rows.len(), n + 1);
         println!(
-            "rows={n} open_ms={open} apply_ms={turn} follow_ms={follow} snapshot_us={snapshot} export_verify_ms={export} reopen_xlsx_ms={reopen} snapshot_bytes={}",
+            "rows={n} open_ms={open} apply_ms={turn} follow_ms={follow} snapshot_us={snapshot} export_verify_ms={export} reopen_xlsx_ms={reopen} linked_verify_ms={link_ms} snapshot_bytes={}",
             json.len()
         );
     }

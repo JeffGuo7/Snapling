@@ -135,13 +135,16 @@ impl Session {
         })
     }
 
-    pub(crate) fn try_intent(
+    pub fn try_intent(
         &mut self,
         revision: u64,
         request: &str,
         plan: Plan,
         stop: &impl Fn() -> bool,
     ) -> Result<Value> {
+        if !visible(request, 2048) {
+            return Err("invalid");
+        }
         match self.perform(revision, &plan, stop) {
             Ok(()) => Ok(json!({"applied":true})),
             Err("missingValue") => {

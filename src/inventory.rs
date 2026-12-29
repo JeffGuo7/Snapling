@@ -22,6 +22,8 @@ pub struct Cell {
     pub text: String,
     /// A formula, error, boolean, date or a nontrivial number format.
     pub suspect: bool,
+    /// Cached workbook value only. Snapling does not run Excel formulas.
+    pub formula: bool,
     pub numeric: bool,
 }
 #[derive(Debug)]
@@ -450,6 +452,7 @@ pub fn read_delimited(input: &str) -> Result<Sheet> {
             .map(|s| Cell {
                 text: s.to_owned(),
                 suspect: false,
+                formula: false,
                 numeric: false,
             })
             .collect();

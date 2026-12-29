@@ -19,6 +19,7 @@ enum Planner {
 
 pub enum Job {
     Input(Value),
+    Resume(Value),
     File(PathBuf),
 }
 #[derive(Default)]
@@ -32,6 +33,7 @@ pub struct Host {
     share: Option<(Planner, String, u64)>,
     pub output: Option<PathBuf>,
     pending: Option<Contribution>,
+    examples: Vec<Contribution>,
     encoded: Option<EncodedTable>,
     choices: Vec<super::sources::Choice>,
     #[cfg(windows)]
@@ -157,7 +159,7 @@ impl Host {
         }
         Ok(json!({"loaded":true}))
     }
-    fn copy(&mut self, stop: &impl Fn() -> bool) -> Result<Value> {
+    fn copy(&mut self, linked: bool, stop: &impl Fn() -> bool) -> Result<Value> {
         let l = self.session.language;
         let b = self.session.document()?;
         let stem = b
@@ -166,7 +168,14 @@ impl Host {
             .and_then(|p| p.file_stem())
             .and_then(|n| n.to_str())
             .unwrap_or(["轻划表格", "Snapling sheet", "Snapling 表", "Snapling 표"][l]);
-        let suffix = ["已处理", "edited", "編集済み", "수정본"][l];
+        let suffix = if linked {
+            if b.formula_columns() == 0 {
+                return Err("formulaInput");
+            }
+            ["含公式", "with formulas", "数式付き", "수식 포함"][l]
+        } else {
+            ["已处理", "edited", "編集済み", "수정본"][l]
+        };
         let mut dlg = FileDialog::new()
             .set_file_name(format!("{stem}-{suffix}.xlsx"))
             .add_filter("Excel", &["xlsx"]);
@@ -180,7 +189,11 @@ impl Host {
         if stop() {
             return Err("cancelled");
         }
-        let bytes = b.export()?;
+        let bytes = if linked {
+            b.export_linked()?
+        } else {
+            b.export()?
+        };
         if stop() {
             return Err("cancelled");
         }
@@ -219,7 +232,7 @@ impl Host {
         self.output = Some(path);
         Ok(json!({"backup":bak.file_name().unwrap_or_default().to_string_lossy()}))
     }
-    fn online(&mut self, revision: u64, stop: &impl Fn() -> bool) -> Result<()> {
+    fn online(&mut self, revision: u64, stop: &impl Fn() -> bool) -> Result<Value> {
         let (selected, body, version) = self.share.take().ok_or("stale")?;
         if version != revision {
             return Err("stale");
@@ -229,7 +242,12 @@ impl Host {
             Planner::Mcp(endpoint) => endpoint.plan(&body, stop)?,
         };
         let plan = planner::decode(&raw, &self.session)?;
-        self.session.perform(revision, &plan, stop)
+        let payload = serde_json::from_str::<Value>(&body).map_err(|_| "invalid")?;
+        let mut result =
+            self.session
+                .try_intent(revision, text(&payload, "instruction")?, plan, stop)?;
+        result["online"] = json!(true);
+        Ok(result)
     }
     fn input(&mut self, input: &Value, stop: &impl Fn() -> bool) -> Result<Value> {
         let kind = text(input, "kind")?;
@@ -272,8 +290,25 @@ impl Host {
         if kind != "confirmPlan" {
             self.share = None
         }
+        if kind != "chooseExample" {
+            self.examples.clear();
+        }
         if kind != "acceptPlugin" {
             self.pending = None
+        }
+        if matches!(kind, "local" | "share") {
+            use snapling_assistant::conversation::{Shortcut, shortcut};
+            let command = text(input, "command")?;
+            if let Some(control) = shortcut(command) {
+                if matches!(control, Shortcut::Copy | Shortcut::FormulaCopy) {
+                    let mut result = self.copy(control == Shortcut::FormulaCopy, stop)?;
+                    result["clearCommand"] = json!(true);
+                    return Ok(result);
+                }
+                if kind == "share" {
+                    return self.session.turn(rev, command, None, stop);
+                }
+            }
         }
         match kind {
             "dismiss" => return Ok(json!({"dismissed":true})),
@@ -314,9 +349,14 @@ impl Host {
                 return Ok(json!({"loaded":true,"fromExcel":true}));
             }
             "desktopFiles" => {
-                self.choices = super::sources::desktop(text(input, "command")?, stop)?;
+                let command = text(input, "command")?;
+                let task = super::sources::unbound_task(command);
+                self.choices = match super::sources::desktop(command, stop) {
+                    Err("noDesktopFiles") if !task.is_empty() => vec![],
+                    result => result?,
+                };
                 return Ok(
-                    json!({"desktop":self.choices.iter().map(|choice|choice.summary()).collect::<Vec<_>>()}),
+                    json!({"desktop":self.choices.iter().map(|choice|choice.summary()).collect::<Vec<_>>(), "desktopTask": task}),
                 );
             }
             "desktopRead" => {
@@ -352,6 +392,13 @@ impl Host {
                 self.session.advance();
             }
             "sheet" => self.session.select(number(input, "index")?)?,
+            "headerChoices" => {
+                let grid = self.session.document()?.grid();
+                if grid.dirty() {
+                    return Err("dirty");
+                }
+                return Ok(json!({"headers":grid.header_choices()}));
+            }
             "header" => self
                 .session
                 .header(u32::try_from(number(input, "row")?).map_err(|_| "row")?)?,
@@ -389,8 +436,35 @@ impl Host {
                         Plan::single(step)
                     }
                 };
-                self.session.perform(rev, &plan, stop)?;
-                return Ok(json!({"applied":true}));
+                let instruction =
+                    if let [Step::Calculate { column, expression }] = plan.steps.as_slice() {
+                        format!("{column} = {expression}")
+                    } else if kind == "pluginStep" {
+                        text(input, "id")?.to_string()
+                    } else {
+                        String::new()
+                    };
+                return self.session.try_intent(rev, &instruction, plan, stop);
+            }
+            "examples" if self.session.document()?.is_sample() => {
+                self.examples = super::examples::browse(self.session.language);
+                let list = self
+                    .examples
+                    .iter()
+                    .map(|p| p.summary(self.session.language))
+                    .collect::<Vec<_>>();
+                // An example is inert until the user reviews and accepts one item.
+                return Ok(json!({"examples":list}));
+            }
+            "chooseExample" if self.session.document()?.is_sample() => {
+                let index = number(input, "index")?;
+                let item = std::mem::take(&mut self.examples)
+                    .into_iter()
+                    .nth(index)
+                    .ok_or("stale")?;
+                let summary = item.summary(self.session.language);
+                self.pending = Some(item);
+                return Ok(json!({"review":summary}));
             }
             "acceptPlugin" => {
                 self.session
@@ -415,11 +489,9 @@ impl Host {
                     json!({"share":name,"mcp":input.get("port").is_some(),"payload":serde_json::from_str::<Value>(&body).map_err(|_|"invalid")?}),
                 );
             }
-            "confirmPlan" => {
-                self.online(rev, stop)?;
-                return Ok(json!({"applied":true,"online":true}));
-            }
-            "copy" => return self.copy(stop),
+            "confirmPlan" => return self.online(rev, stop),
+            "copy" => return self.copy(false, stop),
+            "copyLinked" => return self.copy(true, stop),
             "replace" => return self.replace(stop),
             "showFile" => return self.reveal(),
             _ => return Err("invalid"),
@@ -447,11 +519,13 @@ impl Host {
         let result = match job {
             Job::Input(v) => self.input(&v, &stop),
             Job::File(p) => self.file(&p, &stop),
+            Job::Resume(snapshot) => Ok(json!({"resume":snapshot})),
         };
         match result {
             Ok(extra)
                 if extra.get("diff").is_some()
                     || extra.get("report").is_some()
+                    || extra.get("headers").is_some()
                     || extra.get("dismissed").is_some() =>
             {
                 json!({"type":"reply","extra":extra})

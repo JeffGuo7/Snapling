@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Snapling Assistant</string>
+    <key>CFBundleIdentifier</key>
+    <string>net.snapling.assistant-preview</string>
+    <key>CFBundleExecutable</key>
+    <string>snapling-assistant</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array><string>zh_CN</string><string>en</string><string>ja</string><string>ko</string></array>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>When you tap the microphone, Snapling transcribes your spreadsheet request on this Mac. You can edit it before sending.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>When you ask to open a spreadsheet on your desktop, Snapling lists spreadsheet names so you can choose one.</string>
+</dict>
+</plist>

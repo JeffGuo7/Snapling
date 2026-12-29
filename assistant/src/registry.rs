@@ -134,18 +134,76 @@ impl Registry {
         Operator::load(self.get(id)?.wasm.as_ref().ok_or(BAD)?)
     }
     pub fn command(&self, txt: &str, lang: usize) -> Option<Plan> {
+        if self.items.is_empty() {
+            return None;
+        }
+        let key = crate::intent::spoken_name(txt);
+        if key.is_empty() {
+            return None;
+        }
         let mut options = self
             .items
             .values()
-            .filter(|item| item.id == txt || item.names[lang] == txt);
+            .filter(|item| item.id == key || crate::intent::spoken_name(&item.names[lang]) == key);
         let first = options.next()?;
         if options.next().is_some() {
             return None;
         }
         Some(first.plans[lang].clone())
     }
-    pub fn list(&self, lang: usize) -> Vec<Value> {
-        self.items.values().map(|item| item.summary(lang)).collect()
+    /// Match only headers. Suggesting an operator never executes it or
+    /// requests any cell data. Ambiguous or unmapped actions stay in the menu.
+    fn fits(&self, g: &crate::grid::Grid, plan: &Plan) -> bool {
+        if g.protected || g.rows[g.header].hidden || g.header + 1 >= g.rows.len() {
+            return false;
+        }
+        let mut headers = g.headers();
+        let mut linked = [false; crate::grid::MAX_COLS];
+        for step in &plan.steps {
+            // A later step may consume a column created earlier in this skill.
+            // A recommendation still cannot replace a pre-existing output.
+            let find = |name: &str| g.lookup(&headers, name);
+            let ok = match step {
+                Step::Extension { id, inputs, .. } => {
+                    self.has_operator(id) && inputs.iter().all(|n| find(n).is_ok())
+                }
+                Step::Calculate { expression, .. } | Step::Shipping { expression, .. } => {
+                    crate::compute::Expression::new(expression, find).is_ok()
+                }
+                Step::Duplicates { source, .. } => find(source).is_ok(),
+                Step::Match { key, .. } => find(key).is_ok(),
+                _ => true,
+            };
+            if !ok {
+                return false;
+            }
+            if let Some(name) = step.target() {
+                if matches!(step, Step::Shipping { .. }) {
+                    let Ok(c) = find(name) else {
+                        return false;
+                    };
+                    linked[c] = true;
+                } else if step.derived() || matches!(step, Step::AddColumn { .. }) {
+                    let Ok(c) = g.new_column(&mut headers, name) else {
+                        return false;
+                    };
+                    linked[c] = step.derived();
+                } else if !find(name).is_ok_and(|c| !linked[c] && !g.draft.derived(c)) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    pub fn contextual(&self, lang: usize, grid: Option<&crate::grid::Grid>) -> Vec<Value> {
+        self.items
+            .values()
+            .map(|item| {
+                let mut info = item.summary(lang);
+                info["matches"] = json!(grid.is_some_and(|g| self.fits(g, &item.plans[lang])));
+                info
+            })
+            .collect()
     }
     pub(crate) fn skill(&self, id: &str, lang: usize) -> Result<&Plan> {
         let item = self.get(id)?;

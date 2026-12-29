@@ -127,6 +127,26 @@ struct Buffer {
     pcm: Vec<i16>,
     peak: f32,
 }
+impl Buffer {
+    /// The native callback only mixes complete frames and writes into the
+    /// preallocated buffer. A stalled UI cannot extend this recording.
+    fn append<T: Sample + Copy>(&mut self, data: &[T], channels: usize, max: usize)
+    where
+        f32: FromSample<T>,
+    {
+        let remaining = max.saturating_sub(self.pcm.len());
+        for frame in data.chunks_exact(channels).take(remaining) {
+            let mono = frame.iter().map(|s| s.to_sample::<f32>()).sum::<f32>() / channels as f32;
+            let mono = if mono.is_finite() {
+                mono.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            };
+            self.peak = self.peak.max(mono.abs());
+            self.pcm.push((mono * 32767.0).round() as i16);
+        }
+    }
+}
 fn stream<T: Sample + SizedSample + Copy>(
     device: &Device,
     config: &StreamConfig,
@@ -143,14 +163,7 @@ where
             *config,
             move |data: &[T], _| {
                 if let Ok(mut audio) = buf.lock() {
-                    let remaining = max.saturating_sub(audio.pcm.len());
-                    for frame in data.chunks_exact(channels).take(remaining) {
-                        let mono = frame.iter().map(|s| s.to_sample::<f32>()).sum::<f32>()
-                            / (channels as f32);
-                        let mono = mono.clamp(-1.0, 1.0);
-                        audio.peak = audio.peak.max(mono.abs());
-                        audio.pcm.push((mono * 32767.0).round() as i16);
-                    }
+                    audio.append(data, channels, max);
                 }
             },
             move |_| failed.store(true, Ordering::Release),
@@ -214,10 +227,14 @@ fn capture(signal: &Control, notify: &mut impl FnMut(Value)) -> Result<Vec<u8>> 
         SampleFormat::F64 => open!(f64),
         SampleFormat::I8 => open!(i8),
         SampleFormat::I16 => open!(i16),
+        SampleFormat::I24 => open!(cpal::I24),
         SampleFormat::I32 => open!(i32),
+        SampleFormat::I64 => open!(i64),
         SampleFormat::U8 => open!(u8),
         SampleFormat::U16 => open!(u16),
+        SampleFormat::U24 => open!(cpal::U24),
         SampleFormat::U32 => open!(u32),
+        SampleFormat::U64 => open!(u64),
         _ => return Err(MIC),
     };
     if signal.load(Ordering::Acquire) != RECORDING {
@@ -246,9 +263,48 @@ fn capture(signal: &Control, notify: &mut impl FnMut(Value)) -> Result<Vec<u8>> 
     }
     Ok(bytes)
 }
+#[cfg(target_os = "macos")]
+fn microphone_permission(signal: &Control) -> Result<()> {
+    use objc2_av_foundation::{AVAuthorizationStatus as Status, AVCaptureDevice, AVMediaTypeAudio};
+    // SAFETY: audio is an AVFoundation constant. Both calls require an audio
+    // or video type. The system retains the completion block, which owns a
+    // channel only (no UI objects or borrowed data on the callback queue).
+    let audio = unsafe { AVMediaTypeAudio }.ok_or(MIC)?;
+    match unsafe { AVCaptureDevice::authorizationStatusForMediaType(audio) } {
+        Status::Authorized => return Ok(()),
+        Status::NotDetermined => {}
+        _ => return Err(MIC),
+    }
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    let reply = block2::RcBlock::new(move |allowed: objc2::runtime::Bool| {
+        let _ = send.try_send(allowed.as_bool());
+    });
+    unsafe {
+        AVCaptureDevice::requestAccessForMediaType_completionHandler(audio, &reply);
+    }
+    let start = Instant::now();
+    while signal.load(Ordering::Acquire) == RECORDING && start.elapsed().as_secs() < 60 {
+        match receive.recv_timeout(Duration::from_millis(100)) {
+            Ok(true) => return Ok(()),
+            Ok(false) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Err(MIC),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+        }
+    }
+    Err("cancelled")
+}
 pub fn listen(signal: &Control, mut notify: impl FnMut(Value)) -> Result<String> {
     if signal.load(Ordering::Acquire) != RECORDING {
         return Err("cancelled");
+    }
+    #[cfg(target_os = "macos")]
+    if !(cfg!(debug_assertions) && std::env::var_os("SNAPLING_TEST_PCM").is_some()) {
+        if !installed() {
+            return Err("speechModel");
+        }
+        microphone_permission(signal)?;
+        if signal.load(Ordering::Acquire) != RECORDING {
+            return Err("cancelled");
+        }
     }
     let mut worker = Worker::start()?;
     let pcm = capture(signal, &mut notify)?;
@@ -257,4 +313,48 @@ pub fn listen(signal: &Control, mut notify: impl FnMut(Value)) -> Result<String>
     }
     notify(json!({"type":"decoding"}));
     worker.decode(pcm, signal)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn stereo_downmix_skips_partial_frames_and_stops_at_the_recording_limit() {
+        let mut b = Buffer::default();
+        b.append(&[0.25f32, 0.75, 0.5, -0.5, 0.8], 2, 4);
+        assert_eq!(b.pcm, [16384, 0]);
+        assert_eq!(b.peak, 0.5);
+        b.append(&[f64::NAN, 1.0, 2., 2., 1., 1.], 2, 4);
+        b.append(&[1i16], 1, 4);
+        assert_eq!(b.pcm, [16384, 0, 0, 32767]);
+        assert_eq!(b.peak, 1.);
+    }
+    #[test]
+    fn signed_and_unsigned_pcm_keep_silence_and_polarity() {
+        let mut b = Buffer::default();
+        b.append(&[0u8, 128, 255], 1, 12);
+        b.append(&[i16::MIN, 0, i16::MAX], 1, 12);
+        b.append(
+            &[
+                cpal::I24::new(-8_388_608).unwrap(),
+                cpal::I24::EQUILIBRIUM,
+                cpal::I24::new(8_388_607).unwrap(),
+            ],
+            1,
+            12,
+        );
+        b.append(
+            &[
+                cpal::U24::new(0).unwrap(),
+                cpal::U24::EQUILIBRIUM,
+                cpal::U24::new(16_777_215).unwrap(),
+            ],
+            1,
+            12,
+        );
+        assert_eq!(b.pcm.len(), 12);
+        for triplet in b.pcm.as_chunks::<3>().0 {
+            assert!(triplet[0] < -32000 && triplet[1] == 0 && triplet[2] > 32000);
+        }
+    }
 }

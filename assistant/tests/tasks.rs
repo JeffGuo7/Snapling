@@ -140,3 +140,23 @@ fn skill_metadata_is_not_an_execution_channel() {
     assert_eq!(d.changes.len(), 1);
     assert!(Contribution::decode(&s.replace("trim", "script")).is_err());
 }
+
+#[test]
+fn header_inspection_is_local_bounded_and_omits_hidden_values() {
+    let mut b = snapling_assistant::book::Book::text(
+        "地区\t隐藏列\t数量\n南京\t不应出现\t3\n华北\t不可见\t6",
+    )
+    .unwrap();
+    let g = b.grid_mut();
+    g.hidden_cols[1] = true;
+    g.rows[2].hidden = true;
+    let options = g.header_choices();
+    assert_eq!(options.len(), 2);
+    let text = serde_json::to_string(&options).unwrap();
+    assert!(!text.contains("隐藏列") && !text.contains("不应出现") && !text.contains("华北"));
+    assert_eq!(options[1]["fields"][1]["key"], "C");
+    assert_eq!(options[1]["fields"][1]["text"], "3");
+    assert!(g.snapshot(0, false).get("headers").is_none());
+    assert!(g.set_header(3).is_err());
+    assert!(!g.dirty());
+}

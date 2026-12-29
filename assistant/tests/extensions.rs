@@ -26,6 +26,11 @@ fn wasm_is_reproducible_and_works_in_all_locales() {
         let name = manifest["names"][lang].as_str().unwrap();
         assert!(s.registry.command(name, lang).is_none());
         s.registry.add(Contribution::decode(BULK).unwrap()).unwrap();
+        let mapped = s.plan(name);
+        assert!(
+            matches!(&mapped,Ok(plan) if matches!(plan.steps[0],snapling_assistant::action::Step::Extension{..})),
+            "{lang} {name} {mapped:?}"
+        );
         s.turn(s.revision, name, None, &|| false).unwrap();
         assert_eq!(value(&s, 1, 5), "39.9");
         assert_eq!(value(&s, 3, 5), "11.25");
@@ -120,4 +125,71 @@ fn a_proposal_can_combine_enabled_skills_and_wasm_but_not_request_privileges() {
     s.history(true).unwrap();
     assert!(!s.unsaved());
     assert_eq!(s.document().unwrap().grid().draft.width, 5);
+}
+
+#[test]
+fn custom_action_discovery_is_revocable_and_cannot_shadow_a_local_command() {
+    let mut s = Session::default();
+    let make = |id: &str, name: &str| {
+        Contribution::decode(&BULK.replace("bulk-price", id).replace("满三件打九折", name)).unwrap()
+    };
+    s.registry
+        .add(make("discount-test", "测试三件九折"))
+        .unwrap();
+    let matches = |s: &Session| {
+        s.registry.contextual(0, s.document().ok().map(Book::grid))[0]["matches"] == true
+    };
+    assert!(!matches(&s));
+    for raw in [
+        "售价\t数量\n10\t3",
+        "单价\t单价\t数量\n10\t10\t3",
+        "单价\t折后单价\t数量\n10\t9\t3",
+        "单价\t数量",
+    ] {
+        if let Ok(b) = Book::text(raw) {
+            s.load(b);
+            assert!(!matches(&s), "{raw}");
+        }
+    }
+    let mut b = Book::text("单价\t数量\t折后单价\n10\t3\t9").unwrap();
+    b.sheets[0].hidden_cols[2] = true;
+    s.load(b);
+    assert!(!matches(&s));
+    let mut b = Book::text(DEMO[0]).unwrap();
+    b.sheets[0].hidden_cols[2] = true;
+    s.load(b);
+    assert!(!matches(&s));
+    s.load(Book::text(DEMO[0]).unwrap());
+    assert!(matches(&s));
+    let run = "运行测试3件9折。";
+    assert!(s.plan(run).is_ok());
+    assert!(s.plan("不要运行测试三件九折").is_err());
+    s.registry.add(make("second", "测试3件9折")).unwrap();
+    assert!(s.plan(run).is_err(), "ambiguous alias");
+    assert!(s.plan("运行 discount-test").is_ok());
+    s.remove("second").unwrap();
+    s.remove("discount-test").unwrap();
+    assert!(s.plan(run).is_err());
+    let cmd = "清理首尾空格";
+    let expected = s.plan(cmd).unwrap();
+    s.registry.add(make("other", cmd)).unwrap();
+    assert_eq!(s.plan(cmd).unwrap().steps, expected.steps);
+    assert!(!s.unsaved());
+}
+
+#[test]
+fn header_matching_resolves_new_outputs_in_step_order_without_running_any_operator() {
+    let raw = SKILLS[0].replace(r#""source": "订单号""#, r#""source": "实付""#);
+    let mut s = Session::default();
+    s.load(Book::text(DEMO[0]).unwrap());
+    s.registry.add(Contribution::decode(&raw).unwrap()).unwrap();
+    let hints = || s.registry.contextual(0, s.document().ok().map(Book::grid));
+    assert_eq!(hints()[0]["matches"], true);
+    assert!(s.document().unwrap().grid().draft.changes.is_empty());
+    s.turn(s.revision, "sample-orders", None, &|| false)
+        .unwrap();
+    assert_eq!(value(&s, 1, 5), "87.8");
+    assert_eq!(s.snapshot()["plugins"][0]["matches"], false);
+    s.history(true).unwrap();
+    assert_eq!(s.snapshot()["plugins"][0]["matches"], true);
 }

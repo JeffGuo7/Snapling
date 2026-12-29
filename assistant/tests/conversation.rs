@@ -304,3 +304,40 @@ fn questions_do_not_leak_between_documents_or_revisions() {
     assert_eq!(s.answer(s.revision, "8", &|| false), Err("stale"));
     assert!(!s.unsaved())
 }
+
+#[test]
+fn copy_is_a_local_request_for_a_picker_not_a_plan_or_file_instruction() {
+    use snapling_assistant::conversation::{Shortcut, shortcut};
+    let mut s = example();
+    for phrase in [
+        "另存一份",
+        "保存副本。",
+        "Save a copy.",
+        "コピーを保存",
+        "사본 저장",
+    ] {
+        assert_eq!(shortcut(phrase), Some(Shortcut::Copy), "{phrase}");
+        assert!(s.turn(s.revision, phrase, None, &|| false).is_err());
+    }
+    for phrase in [
+        "另存含公式副本",
+        "Save a copy with formulas",
+        "数式付きで保存",
+        "수식 포함 저장",
+    ] {
+        assert_eq!(shortcut(phrase), Some(Shortcut::FormulaCopy));
+        assert!(s.turn(s.revision, phrase, None, &|| false).is_err());
+    }
+    for phrase in [
+        "不要保存",
+        "保存并覆盖",
+        "保存为 C:\\Users\\test.xlsx",
+        "save copy to example.xlsx",
+        "don't save",
+        "保存しないで",
+        "저장하지 마",
+    ] {
+        assert_eq!(shortcut(phrase), None, "{phrase}");
+    }
+    assert!(!s.unsaved());
+}

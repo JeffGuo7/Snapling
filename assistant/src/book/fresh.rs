@@ -37,7 +37,8 @@ const PARTS: [(&str, &str); 5] = [
     ),
 ];
 
-pub(super) fn create(grid: &Grid) -> Result<Vec<u8>> {
+pub(super) fn create(grid: &Grid, linked: bool) -> Result<Vec<u8>> {
+    let links = super::links::Links::new(grid, linked)?;
     let d = &grid.draft;
     let end = letters(d.width - 1);
     let last = grid.rows.last().ok_or("empty")?.number;
@@ -47,20 +48,12 @@ pub(super) fn create(grid: &Grid) -> Result<Vec<u8>> {
         header + 1
     );
     for c in 0..d.width {
-        let width = (0..grid.rows.len().min(300))
-            .map(|r| {
-                grid.text(d, r, c)
-                    .chars()
-                    .map(|x| if x.is_ascii() { 1 } else { 2 })
-                    .sum::<u32>()
-            })
-            .max()
-            .unwrap_or(0);
+        let width = super::column_width(grid, c);
         let i = c + 1;
         let _ = write!(
             xml,
             r#"<col min="{i}" max="{i}" width="{}" customWidth="1"/>"#,
-            (width + 5).clamp(13, 48)
+            width
         );
     }
     xml.push_str("</cols><sheetData>");
@@ -84,6 +77,7 @@ pub(super) fn create(grid: &Grid) -> Result<Vec<u8>> {
                     val,
                     grid.numeric(d, r, c),
                     style,
+                    links.at(n, c),
                 )?;
             }
         }
