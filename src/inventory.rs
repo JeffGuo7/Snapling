@@ -4,7 +4,7 @@
 mod xlsx;
 use crate::locale::t;
 use std::{collections::HashMap, io::Read, path::Path};
-pub use xlsx::export;
+pub use xlsx::{export, read_sheets};
 
 pub const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_ROWS: usize = 100_000;
@@ -18,14 +18,17 @@ const READ: &str = "无法打开文件，请检查权限或关闭占用文件的
 pub type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Default, Debug)]
-struct Cell {
-    text: String,
-    suspect: bool,
+pub struct Cell {
+    pub text: String,
+    /// A formula, error, boolean, date or a nontrivial number format.
+    pub suspect: bool,
+    pub numeric: bool,
 }
 #[derive(Debug)]
-struct Row {
-    number: u32,
-    cells: Vec<Cell>,
+pub struct Row {
+    pub number: u32,
+    pub cells: Vec<Cell>,
+    pub hidden: bool,
 }
 
 #[derive(Default)]
@@ -54,6 +57,7 @@ impl Budget {
 pub struct Sheet {
     pub name: String,
     rows: Vec<Row>,
+    part: Option<String>,
     pub width: usize,
 }
 
@@ -62,6 +66,7 @@ impl Sheet {
         Self {
             name,
             rows: Vec::new(),
+            part: None,
             width: 0,
         }
     }
@@ -75,9 +80,17 @@ impl Sheet {
         if !cells.is_empty() {
             budget.charge(&cells)?;
             self.width = self.width.max(cells.len());
-            self.rows.push(Row { number, cells });
+            self.rows.push(Row {
+                number,
+                cells,
+                hidden: false,
+            });
         }
         Ok(())
+    }
+    /// Source part is a validated path inside the workbook, never a filesystem path.
+    pub fn into_records(self) -> (Option<String>, Vec<Row>) {
+        (self.part, self.rows)
     }
     pub fn count(&self) -> usize {
         self.rows.len()
@@ -405,6 +418,11 @@ fn row_numbers(data: &[u8], delimiter: u8) -> Result<Vec<u32>> {
 }
 
 pub fn text(input: &str) -> Result<Book> {
+    Book::new(vec![read_delimited(input)?])
+}
+
+/// Raw sheets share the stock checker's import limits, without requiring two columns.
+pub fn read_delimited(input: &str) -> Result<Sheet> {
     if input.len() > MAX_BYTES {
         return Err(SIZE);
     }
@@ -432,6 +450,7 @@ pub fn text(input: &str) -> Result<Book> {
             .map(|s| Cell {
                 text: s.to_owned(),
                 suspect: false,
+                numeric: false,
             })
             .collect();
         sheet.push(&mut budget, number, cells)?;
@@ -439,7 +458,7 @@ pub fn text(input: &str) -> Result<Book> {
     if numbers.next().is_some() {
         return Err(FORMAT);
     }
-    Book::new(vec![sheet])
+    Ok(sheet)
 }
 
 const SCALE: i128 = 1_000_000;

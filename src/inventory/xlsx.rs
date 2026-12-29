@@ -239,6 +239,7 @@ fn worksheet(
     let mut number = 0u32;
     let mut cells = Vec::new();
     let mut row = false;
+    let mut hidden = false;
     let mut col = None;
     let mut kind = String::new();
     let mut value = String::new();
@@ -254,6 +255,7 @@ fn worksheet(
                         return Err(BAD);
                     }
                     row = true;
+                    hidden = matches!(attr(&e, "hidden")?.as_deref(), Some("1" | "true"));
                     let n = if let Some(v) = attr(&e, "r")? {
                         v.parse().map_err(|_| BAD)?
                     } else {
@@ -340,7 +342,11 @@ fn worksheet(
                             return Err(SIZE);
                         }
                         cells.resize_with(i, Cell::default);
-                        cells.push(Cell { text, suspect });
+                        cells.push(Cell {
+                            numeric: matches!(kind.as_str(), "" | "n") && !text.is_empty(),
+                            text,
+                            suspect,
+                        });
                     }
                 }
                 "row" => {
@@ -348,6 +354,9 @@ fn worksheet(
                         return Err(BAD);
                     }
                     sheet.push(budget, number, std::mem::take(&mut cells))?;
+                    if let Some(r) = sheet.rows.last_mut().filter(|r| r.number == number) {
+                        r.hidden = hidden;
+                    }
                     row = false;
                 }
                 _ => (),
@@ -361,6 +370,10 @@ fn worksheet(
 }
 
 pub(super) fn read(data: &[u8]) -> Result<Book> {
+    Book::new(read_sheets(data)?)
+}
+
+pub fn read_sheets(data: &[u8]) -> Result<Vec<Sheet>> {
     if data.len() > MAX_BYTES {
         return Err(SIZE);
     }
@@ -387,12 +400,13 @@ pub(super) fn read(data: &[u8]) -> Result<Book> {
     let mut result = Vec::new();
     for (name, path) in names {
         let source = xml(&mut archive, &path, &mut remaining)?;
-        let s = worksheet(name, &source, &strings, &styles, &mut budget)?;
+        let mut s = worksheet(name, &source, &strings, &styles, &mut budget)?;
+        s.part = Some(path);
         if !s.rows.is_empty() {
             result.push(s)
         }
     }
-    Book::new(result)
+    Ok(result)
 }
 
 const PARTS: [(&str, &str); 5] = [

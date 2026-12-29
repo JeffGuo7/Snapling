@@ -1,0 +1,48 @@
+[package]
+name = "snapling-assistant"
+version = "0.1.0"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[features]
+default = ["desktop"]
+desktop = ["dep:wry", "dep:tao", "dep:rfd", "dep:gtk", "dep:cpal", "dep:png"]
+
+[dependencies]
+snapling = { path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+quick-xml = "0.43"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
+csv = "1.4"
+tempfile = "3"
+rust_decimal = { version = "1", default-features = false, features = ["std"] }
+regex = "1"
+wasmi = { version = "2.0.6", default-features = false, features = ["std", "validate", "stable", "extra-checks"] }
+wasmparser = { version = "0.228", default-features = false }
+base64 = "0.22"
+wry = { version = "0.58.2", default-features = false, features = ["os-webview"], optional = true }
+tao = { version = "0.38", optional = true }
+rfd = { version = "0.15", optional = true }
+cpal = { version = "0.15.3", optional = true }
+png = { version = "0.18", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.19", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Storage_FileSystem","Win32_Security_Credentials","Win32_UI_WindowsAndMessaging","Win32_System_Threading"] }
+
+[dev-dependencies]
+wat = "1"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+panic = "abort"
+
+[profile.dev]
+debug = 0

@@ -1,0 +1,157 @@
+//! Open a bounded, user-selected snapshot. Save only after a complete re-read
+//! of the exported archive. Input and output paths never reach the planner.
+mod fresh;
+mod ooxml;
+mod save;
+use super::{Result, grid::Grid};
+pub use save::{read_file, save_new};
+use sha2::{Digest, Sha256};
+use snapling::inventory::{self, MAX_BYTES};
+use std::path::{Path, PathBuf};
+const BAD: &str = "workbook";
+const BIG: &str = "tooBig";
+
+pub struct Book {
+    pub sheets: Vec<Grid>,
+    pub index: usize,
+    pub name: String,
+    pub path: Option<PathBuf>,
+    source: Option<Vec<u8>>,
+    pub digest: Option<[u8; 32]>,
+}
+impl Book {
+    pub fn open(path: &Path) -> Result<Self> {
+        let is_xlsx = match path
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "xlsx" => true,
+            "csv" | "tsv" => false,
+            _ => return Err("format"),
+        };
+        let raw = read_file(path, MAX_BYTES)?;
+        let digest = Sha256::digest(&raw).into();
+        let mut book = if is_xlsx {
+            Self::xlsx(raw)?
+        } else {
+            Self::text(std::str::from_utf8(&raw).map_err(|_| "format")?)?
+        };
+        book.name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or("format")?
+            .to_owned();
+        book.path = Some(path.to_owned());
+        book.digest = Some(digest);
+        Ok(book)
+    }
+
+    pub fn text(input: &str) -> Result<Self> {
+        let mut sheet = inventory::read_delimited(input).map_err(|_| "format")?;
+        sheet.name = "Sheet1".into();
+        let mut grid = Grid::new(sheet);
+        // Avoid guessing identifiers, e.g. 00013 and long shipping numbers.
+        for (i, row) in grid.rows.iter_mut().enumerate() {
+            if i <= grid.header {
+                continue;
+            }
+            for c in &mut row.cells {
+                c.numeric = super::compute::ordinary_number(&c.text)
+            }
+        }
+        Self::create(vec![grid], None)
+    }
+    pub fn xlsx(raw: Vec<u8>) -> Result<Self> {
+        ooxml::preflight(&raw)?;
+        let sheets = inventory::read_sheets(&raw)
+            .map_err(|_| BAD)?
+            .into_iter()
+            .map(Grid::new)
+            .collect::<Vec<_>>();
+        let mut book = Self::create(sheets, Some(raw))?;
+        ooxml::inspect(book.source.as_deref().ok_or(BAD)?, &mut book.sheets)?;
+        Ok(book)
+    }
+    fn create(sheets: Vec<Grid>, source: Option<Vec<u8>>) -> Result<Self> {
+        let index = sheets
+            .iter()
+            .position(|s| s.rows.iter().any(|r| !r.hidden))
+            .ok_or("empty")?;
+        if sheets
+            .iter()
+            .map(|s| s.rows.len() * s.draft.width)
+            .sum::<usize>()
+            > 1_000_000
+            || sheets
+                .iter()
+                .flat_map(|s| &s.rows)
+                .any(|r| r.cells.iter().any(|x| x.text.len() > 8192))
+        {
+            return Err(BIG);
+        }
+        Ok(Self {
+            sheets,
+            index,
+            name: String::new(),
+            path: None,
+            source,
+            digest: None,
+        })
+    }
+    pub fn grid(&self) -> &Grid {
+        &self.sheets[self.index]
+    }
+    pub fn grid_mut(&mut self) -> &mut Grid {
+        &mut self.sheets[self.index]
+    }
+    pub fn changed(&self) -> usize {
+        self.sheets.iter().map(|g| g.draft.changes.len()).sum()
+    }
+    pub fn can_replace(&self) -> bool {
+        self.path.is_some() && self.source.is_some()
+    }
+    pub fn export(&self) -> Result<Vec<u8>> {
+        let bytes = match self.source.as_ref() {
+            Some(source) => ooxml::patch(source, &self.sheets)?,
+            None => fresh::create(self.grid())?,
+        };
+        if bytes.len() > MAX_BYTES {
+            return Err(BIG);
+        }
+        let parsed = inventory::read_sheets(&bytes).map_err(|_| "verify")?;
+        if parsed.len() != self.sheets.len() {
+            return Err("verify");
+        }
+        for (expected, actual) in self.sheets.iter().zip(parsed) {
+            if actual.name != expected.name {
+                return Err("verify");
+            }
+            let (_, lines) = actual.into_records();
+            // Validate all original and edited positions, including skipped rows.
+            for (r, row) in expected.rows.iter().enumerate() {
+                let current = lines
+                    .binary_search_by_key(&row.number, |x| x.number)
+                    .ok()
+                    .map(|i| &lines[i]);
+                for c in 0..expected.draft.width {
+                    let new = current
+                        .and_then(|row| row.cells.get(c))
+                        .map(|v| v.text.as_str())
+                        .unwrap_or("");
+                    let want = expected.text(&expected.draft, r, c);
+                    let equal = new == want
+                        || (expected.numeric(&expected.draft, r, c)
+                            && super::compute::decimal(new).is_ok()
+                            && super::compute::decimal(new) == super::compute::decimal(want));
+                    if !equal {
+                        return Err("verify");
+                    }
+                }
+            }
+        }
+        Ok(bytes)
+    }
+}

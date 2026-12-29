@@ -34,3 +34,5 @@ Desktop.ini
 *.p12
 *.cer
 identity.local.json
+/assistant/target/
+/assistant/speech/target/
