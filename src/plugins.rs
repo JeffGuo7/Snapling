@@ -1,6 +1,7 @@
 //! Static system tools and data-only user plugins share the same launcher.
 //! An installed file is snapshotted after validation, never watched or executed.
 pub mod builtins;
+pub mod component;
 mod manifest;
 mod pipeline;
 use crate::locale::render;
@@ -149,6 +150,7 @@ pub enum Kind {
     Model(String),
     LanTransfer,
     Inventory,
+    Component,
     Window(LocalTool),
 }
 
@@ -192,6 +194,7 @@ impl Plugin {
         crate::locale::t(match self.kind {
             Kind::Model(_) => "在线模型 · 每次确认",
             Kind::LanTransfer => "局域网传文件 · 手动开启共享",
+            Kind::Component => "独立配音组件 · 本机运行",
             Kind::Inventory => "库存核对 · 仅本机",
             Kind::Window(k) => k.title(),
             Kind::Local(_) => "本地文本处理",
@@ -335,6 +338,11 @@ impl Plugin {
             }
             (None, None, Some(capability)) => match (capability.as_str(), raw.get("example")) {
                 (Some("lan-transfer"), None) => Kind::LanTransfer,
+                (Some("voiceover"), None)
+                    if id == "studio.voiceover" && raw["icon"] == "voiceover" =>
+                {
+                    Kind::Component
+                }
                 (Some("inventory-check"), None) => Kind::Inventory,
                 (Some("pdf-tools"), None) => Kind::Window(LocalTool::Pdf),
                 (Some("batch-images"), None) => Kind::Window(LocalTool::Images),
@@ -348,6 +356,11 @@ impl Plugin {
             },
             _ => return Err("请在 steps、prompt 和 capability 中选择一种插件模式。".into()),
         };
+        if (id == "studio.voiceover" || raw["icon"] == "voiceover")
+            && !matches!(kind, Kind::Component)
+        {
+            return Err("不支持此宿主能力，或包含了本地测试。".into());
+        }
         let mut entry = Self {
             id,
             name,
@@ -720,6 +733,16 @@ impl Catalog {
         if result.and_then(|_| fs::rename(&tmp, path)).is_err() {
             let _ = fs::remove_file(tmp);
             return Err("保存失败，原插件配置已保留。".into());
+        }
+        for old in self.entries.iter().filter_map(component::Spec::for_plugin) {
+            if !next
+                .entries
+                .iter()
+                .filter_map(component::Spec::for_plugin)
+                .any(|x| x == old)
+            {
+                old.remove(path)
+            }
         }
         *self = next;
         Ok(())

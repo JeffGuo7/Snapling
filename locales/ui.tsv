@@ -788,3 +788,6 @@ PDF 工具箱	PDF toolkit	PDF ツール	PDF 도구
 仅列出所选目录中的 PNG 和 JPEG。点预览时在本机读取所选图片，不上传。	Lists PNG and JPEG files under the selected folder. Preview reads the chosen image locally. No uploads.	選択フォルダ内の PNG・JPEG のみ一覧表示。プレビュー時だけ画像を端末で読み込み、送信しません。	선택한 폴더의 PNG와 JPEG를 나열합니다. 미리 볼 때만 해당 이미지를 로컬에서 읽으며 전송하지 않습니다.
 上次刷新插件库	Last catalog refresh	前回のカタログ更新	최근 플러그인 목록 새로고침
 刷新失败	Refresh failed	更新失敗	새로고침 실패
+独立配音组件 · 本机运行	Standalone voiceover · On device	独立した音声コンポーネント・ローカル実行	독립 더빙 구성 요소 · 로컬 실행
+独立组件缺失或签名无效，请重新安装插件。	Component missing or signature invalid. Reinstall the plugin.	コンポーネントがないか署名が無効です。プラグインを再インストールしてください。	구성 요소가 없거나 서명이 유효하지 않습니다. 플러그인을 다시 설치하세요.
+独立程序将在本机运行，声音包在插件内另行下载。	A separate app runs locally. Download voice packs inside the plugin.	独立したアプリが端末で動作します。音声パックはプラグイン内で別途ダウンロードします。	별도 프로그램이 기기에서 실행됩니다. 음성 팩은 플러그인에서 따로 다운로드하세요.

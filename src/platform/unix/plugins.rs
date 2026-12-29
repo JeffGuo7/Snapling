@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 pub const HELP: &str = "snapling --plugins | --list-plugins | --install-plugin FILE.snapling [--replace]
 snapling --remove-plugin ID | --run-plugin ID
 Use UTF-8 text on stdin or PNG for system.extract. system.notes reads on empty stdin, writes one line, clears with --clear.
-Use the desktop window for interactive plugins. --run-plugin only executes local text and OCR actions.";
+Use the desktop window for interactive plugins. --run-plugin also opens installed, signed components.";
 const INTERACTIVE: &str = "请在轻划窗口中打开此插件。";
 const MISSING: &str = "找不到该插件。使用 --list-plugins 查看插件 ID。";
 
@@ -65,6 +65,10 @@ pub fn search(text: &str) {
 
 fn run(plugin: &Plugin, path: &Path) -> Result<String> {
     match plugin.kind {
+        Kind::Component => {
+            snapling::plugins::component::launch(plugin, path)?;
+            Ok(String::new())
+        }
         Kind::Picker => Err(MISSING.into()),
         Kind::Model(_) | Kind::LanTransfer | Kind::Inventory | Kind::Window(_) => {
             Err(INTERACTIVE.into())
@@ -94,6 +98,9 @@ pub fn command(args: &[String]) -> Result<()> {
         ["--install-plugin", file] | ["--install-plugin", file, "--replace"] => {
             let plugin = local(Path::new(file))?;
             let id = plugin.id.clone();
+            if args.len() == 3 || catalog.find(&id).is_none() {
+                snapling::plugins::component::adjacent(&plugin, Path::new(file), &path)?;
+            }
             install(&mut catalog, &path, plugin, args.len() == 3)?;
             println!("{id}");
         }
@@ -122,6 +129,7 @@ pub fn command(args: &[String]) -> Result<()> {
 
 fn open(plugin: &Plugin, note: &Path) -> Result<()> {
     match plugin.kind {
+        Kind::Component => snapling::plugins::component::launch(plugin, note)?,
         Kind::Extract => {
             if let Some(image) = native::capture()? {
                 native::show(&read_image(&image)?)?;
@@ -215,6 +223,15 @@ pub fn menu() -> Result<()> {
             return Ok(());
         }
         let id = plugin.id.clone();
+        if matches!(plugin.kind, Kind::Component)
+            && native::choose(
+                t("独立程序将在本机运行，声音包在插件内另行下载。"),
+                &[t("取消"), t("安装")],
+            )? != Some(1)
+        {
+            return Ok(());
+        }
+        snapling::plugins::component::adjacent(&plugin, &file, &path)?;
         install(&mut catalog, &path, plugin, replace)?;
         let installed = &catalog.entries[catalog.find(&id).ok_or(MISSING)?];
         if native::choose(

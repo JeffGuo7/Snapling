@@ -29,9 +29,10 @@
 124 ICON "plugins/file-search.ico"
 125 ICON "plugins/recent-shots.ico"
 126 ICON "plugins/clip-shelf.ico"
+127 ICON "plugins/voiceover.ico"
 1 VERSIONINFO
-FILEVERSION 0,14,0,0
-PRODUCTVERSION 0,14,0,0
+FILEVERSION 0,15,0,0
+PRODUCTVERSION 0,15,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -40,9 +41,9 @@ BEGIN
         BLOCK "080404B0"
         BEGIN
             VALUE "FileDescription", "轻划 · 翻译、截图与插件"
-            VALUE "FileVersion", "0.14.0"
+            VALUE "FileVersion", "0.15.0"
             VALUE "ProductName", "轻划 Snapling"
-            VALUE "ProductVersion", "0.14.0"
+            VALUE "ProductVersion", "0.15.0"
             VALUE "OriginalFilename", "snapling.exe"
         END
     END

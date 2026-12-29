@@ -118,6 +118,7 @@ fn permissions(p: &Plugin) -> &'static str {
             t("仅查看所选文件夹及子目录内的文件名和修改时间，不读取文件内容。")
         }
         Kind::Window(_) => t("仅处理你提供的本机内容，不上传，不覆盖原件。"),
+        Kind::Component => t("独立程序将在本机运行，声音包在插件内另行下载。"),
         Kind::Inventory => t("仅读取你选择或粘贴的表格，在本机核对。不会上传或修改原表。"),
         Kind::LanTransfer => {
             t("手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。")
@@ -179,7 +180,9 @@ unsafe fn install(paths: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut ids = Vec::new();
     for p in &plugins {
         let old = catalog.find(&p.id).map(|i| &catalog.entries[i]);
-        if old.is_some_and(|old| p.compare(old) == snapling::plugins::Difference::Same) {
+        if !matches!(p.kind, Kind::Component)
+            && old.is_some_and(|old| p.compare(old) == snapling::plugins::Difference::Same)
+        {
             continue;
         }
         changes.push(describe(p, old));
@@ -205,6 +208,9 @@ unsafe fn install(paths: &[PathBuf]) -> Result<Vec<String>, String> {
         if !confirm(&title, &format!("{}\n\n{tail}", group.join("\n\n"))) {
             return Ok(vec![]);
         }
+    }
+    for (p, file) in plugins.iter().zip(paths) {
+        snapling::plugins::component::adjacent(p, file, &config()).map_err(|e| t(e).to_owned())?;
     }
     catalog.change(&config(), Change::Import(plugins))?;
     DIRTY.store(true, Ordering::Release);
@@ -511,6 +517,16 @@ impl App {
         };
         let mut initial = String::new();
         match p.kind {
+            Kind::Component => {
+                let plugin = p.clone();
+                self.hide();
+                std::thread::spawn(move || {
+                    if let Err(e) = snapling::plugins::component::launch(&plugin, &config()) {
+                        notice(t(e));
+                    }
+                });
+                return;
+            }
             Kind::Window(tool) => {
                 self.hide();
                 local::show(self.host, tool);

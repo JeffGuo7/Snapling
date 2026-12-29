@@ -14,6 +14,7 @@ ICONS = "calculator units notes ocr picker package text code spark link transfer
 LOCAL_WINDOWS = "pdf-tools batch-images batch-rename qr-code text-diff".split()
 SESSION_TOOLS = ["file-search", "recent-shots", "clip-shelf"]
 LOCAL_WINDOWS.extend(SESSION_TOOLS)
+LOCAL_WINDOWS.append("voiceover")
 ICONS.extend(LOCAL_WINDOWS)
 LEGACY_ICONS = set(ICONS[:10])
 RESERVED = set("""
@@ -187,6 +188,8 @@ def validate(data):
     require(data.get("icon") in ICONS, "icon 可用值为 " + ", ".join(ICONS))
     require(len(data.keys() & {"steps", "prompt", "capability"}) == 1,
             "steps、prompt 与 capability 必须且只能选择一种")
+    if "voiceover" in (data.get("icon"), data.get("capability")) or data["id"] == "studio.voiceover":
+        require(data["id"] == "studio.voiceover" and data.get("icon") == data.get("capability") == "voiceover", "仅允许官方配音入口")
     if "capability" in data:
         require(data["capability"] in ("inventory-check", "lan-transfer", *LOCAL_WINDOWS), "不支持此宿主能力")
         require("example" not in data, "宿主能力插件不能包含 example")

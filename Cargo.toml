@@ -1,12 +1,14 @@
 [package]
 name = "snapling"
-version = "0.14.0"
+version = "0.15.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/JeffGuo7/Snapling"
 description = "Lightweight desktop launcher with multilingual translation, screen capture and plugins"
 
 [dependencies]
+sha2 = "0.10"
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
 serde_core = "1"
 serde_json = "1"
 png = "0.18"
@@ -30,7 +32,6 @@ windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win
 
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 base64 = "0.22"
-sha2 = "0.10"
 
 [[example]]
 name = "snapling-setup"

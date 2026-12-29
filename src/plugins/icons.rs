@@ -1,5 +1,5 @@
 // Order defines stable resource IDs beginning at 101.
-pub const ICONS: [&str; 26] = [
+pub const ICONS: [&str; 27] = [
     "calculator",
     "units",
     "notes",
@@ -26,4 +26,5 @@ pub const ICONS: [&str; 26] = [
     "file-search",
     "recent-shots",
     "clip-shelf",
+    "voiceover",
 ];

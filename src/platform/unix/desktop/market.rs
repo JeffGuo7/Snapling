@@ -1,5 +1,6 @@
 use super::*;
 use sha2::{Digest, Sha256};
+use snapling::plugins::component;
 const NETWORK: &str = "连接失败，请检查网络";
 const STORE: &str = "https://plugins.snapling.net/";
 
@@ -11,10 +12,23 @@ fn get(url: &str, limit: usize) -> Result<Vec<u8>> {
             "--fail",
             "--proto",
             "=https",
+            if limit == component::LIMIT {
+                "--location"
+            } else {
+                "--no-location"
+            },
+            "--max-redirs",
+            "2",
+            "--proto-redir",
+            "=https",
             "--connect-timeout",
             "5",
             "--max-time",
-            "15",
+            if limit == component::LIMIT {
+                "180"
+            } else {
+                "15"
+            },
             "--max-filesize",
             &limit.to_string(),
             "--url",
@@ -103,6 +117,7 @@ impl Host {
         Ok(json!({"store":self.listings(),"offline":self.offline}))
     }
     pub(super) fn install(&mut self, id: &str, import: bool) -> Result<()> {
+        let mut files = Vec::new();
         let (mut plugins, author) = if import {
             let paths = native::files("", true)?;
             if paths.is_empty() {
@@ -115,6 +130,7 @@ impl Host {
                 .iter()
                 .map(|path| Plugin::open(path))
                 .collect::<Result<Vec<_>>>()?;
+            files = paths;
             (batch, t("本机"))
         } else {
             let r = self.rows.iter().find(|r| r.id() == id).ok_or(INVALID)?;
@@ -125,6 +141,9 @@ impl Host {
             let plugin = r
                 .verify(&data, Sha256::digest(&data).into())
                 .ok_or(INVALID)?;
+            if matches!(plugin.kind, Kind::Component) && r.field("group") != "official" {
+                return Err(INVALID.into());
+            }
             (vec![plugin], r.field("author"))
         };
         self.catalog.prepare_import(plugins.clone())?;
@@ -136,6 +155,7 @@ impl Host {
                 "安装"
             };
             let instruction = match &p.kind {
+                Kind::Component => t("独立程序将在本机运行，声音包在插件内另行下载。"),
                 Kind::Model(s) => s.as_str(),
                 Kind::Window(LocalTool::Clips) => {
                     t("仅保存主动暂存的文字，不监听剪贴板，关闭工具即清空。")
@@ -160,6 +180,17 @@ impl Host {
             );
             if !confirm(&msg, button)? {
                 return Err(CANCEL.into());
+            }
+        }
+        for (i, p) in plugins.iter().enumerate() {
+            if let Some(spec) = component::Spec::for_plugin(p) {
+                if import {
+                    component::adjacent(p, &files[i], &self.path)?;
+                } else {
+                    let url = format!("https://github.com{}", spec.path());
+                    let bytes = get(&url, component::LIMIT)?;
+                    spec.authenticate(bytes)?.install(&self.path)?;
+                }
             }
         }
         self.catalog.change(&self.path, Change::Import(plugins))

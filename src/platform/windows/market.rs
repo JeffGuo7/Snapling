@@ -1,6 +1,7 @@
 //! A native view on the same catalog used by plugins.snapling.net.
 //! Workers never touch the installed catalog or receive user queries.
 use super::*;
+use snapling::plugins::component::{self, Verified};
 use snapling::plugins::library::{self, Listing, Status};
 use std::{
     fs,
@@ -56,7 +57,7 @@ enum Event {
     Progress(usize),
     Cache(Vec<Listing>),
     Rows(ResultOf<Vec<Listing>>),
-    Download(usize, ResultOf<Box<Plugin>>),
+    Download(usize, ResultOf<(Box<Plugin>, Option<Verified>)>),
 }
 
 #[derive(Default)]
@@ -108,13 +109,41 @@ impl Market {
             if let Some((i, row)) = item {
                 let mut last = 0;
                 let result = fetch(&row, |bytes| {
-                    let pct = (bytes * 100 / row.bytes).min(100);
+                    let pct = if row.id() == "studio.voiceover" {
+                        5
+                    } else {
+                        (bytes * 100 / row.bytes).min(100)
+                    };
                     if pct >= last + 5 {
                         last = pct;
                         send(Event::Progress(pct));
                     }
                 });
-                send(Event::Download(i, result.map(Box::new)));
+                let ready = result.and_then(|p| {
+                    let asset = if let Some(spec) = component::Spec::for_plugin(&p) {
+                        if row.field("group") != "official" {
+                            return Err(INVALID);
+                        }
+                        let data = update::http::get_progress(
+                            "github.com",
+                            &spec.path(),
+                            component::LIMIT,
+                            |n| {
+                                let pct = 5 + n * 90 / component::LIMIT;
+                                if pct > last {
+                                    last = pct;
+                                    send(Event::Progress(pct));
+                                }
+                            },
+                        )
+                        .map_err(|_| NETWORK)?;
+                        Some(spec.authenticate(data)?)
+                    } else {
+                        None
+                    };
+                    Ok((Box::new(p), asset))
+                });
+                send(Event::Download(i, ready));
             } else {
                 if cold
                     && let Some(rows) = cached()
@@ -517,27 +546,40 @@ impl App {
                 let item = b.market.rows.get(i).cloned();
                 self.hide();
                 if let Some(item) = item {
-                    let result = result.map_err(|e| t(e).to_string()).and_then(|plugin| {
-                        let c = &mut self.bar.catalog;
-                        let action = match item.status(c) {
-                            Status::Install => t("安装"),
-                            Status::Update => t("更新"),
-                            _ => return Err(t("插件列表已更新，请重新打开后再试。").into()),
-                        };
-                        c.prepare_import(vec![*plugin.clone()])?;
-                        let old = c.find(item.id()).map(|j| &c.entries[j]);
-                        let text = format!(
-                            "{}\n\n{}  ·  {}  ·  plugins.snapling.net",
-                            plugins_ui::describe(&plugin, old),
-                            item.field("author"),
-                            item.field("license")
-                        );
-                        if plugins_ui::confirm(&format!("{} · {}", t("插件商店"), action), &text)
-                        {
-                            c.change(&plugins_ui::config(), Change::Install(plugin))?;
-                        }
-                        Ok(())
-                    });
+                    let result =
+                        result
+                            .map_err(|e| t(e).to_string())
+                            .and_then(|(plugin, asset)| {
+                                let c = &mut self.bar.catalog;
+                                let action = match item.status(c) {
+                                    Status::Install => t("安装"),
+                                    Status::Update => t("更新"),
+                                    _ => return Err(t("插件列表已更新，请重新打开后再试。").into()),
+                                };
+                                c.prepare_import(vec![*plugin.clone()])?;
+                                let old = c.find(item.id()).map(|j| &c.entries[j]);
+                                let text = format!(
+                                    "{}\n\n{}  ·  {}  ·  plugins.snapling.net",
+                                    plugins_ui::describe(&plugin, old),
+                                    item.field("author"),
+                                    item.field("license")
+                                );
+                                let text = if let Some(a) = &asset {
+                                    format!("{text}\n{:.1} MB", a.size() as f64 / 1e6)
+                                } else {
+                                    text
+                                };
+                                if plugins_ui::confirm(
+                                    &format!("{} · {}", t("插件商店"), action),
+                                    &text,
+                                ) {
+                                    if let Some(a) = asset {
+                                        a.install(&plugins_ui::config())?;
+                                    }
+                                    c.change(&plugins_ui::config(), Change::Install(plugin))?;
+                                }
+                                Ok(())
+                            });
                     if let Err(err) = result {
                         notice(t(&err));
                         invalidate_catalog();

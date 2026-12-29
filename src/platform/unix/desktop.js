@@ -313,6 +313,7 @@ function activate(p) {
         return;
     }
     if (p.id==="tools" || p.id==="library") return navigate(p.mode);
+    if(p.mode==="component")return run("component",{id:p.id});
     tool=p;epoch++;searchToken++;
     layout();notify();
     main.className="";main.replaceChildren();

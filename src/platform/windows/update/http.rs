@@ -175,21 +175,23 @@ pub fn get_progress(
     limit: usize,
     mut progress: impl FnMut(usize),
 ) -> Result<Vec<u8>> {
-    let mut data = vec![0; limit + 1];
-    let mut used = 0;
+    let mut data = Vec::with_capacity(limit.min(65536));
+    let mut buf = [0; 65536];
     let start = Instant::now();
     let response = request(host, path, None)?;
-    while used <= limit {
-        if start.elapsed() > Duration::from_secs(45) {
+    while data.len() <= limit {
+        if start.elapsed() > Duration::from_secs(if host == "github.com" { 180 } else { 45 }) {
             return Err(Error::Network);
         }
-        let n = response.read(&mut data[used..])?;
+        let n = response.read(&mut buf)?;
         if n == 0 {
-            data.truncate(used);
             return Ok(data);
         }
-        used += n;
-        progress(used);
+        if n > limit - data.len() {
+            return Err(Error::Invalid);
+        }
+        data.extend_from_slice(&buf[..n]);
+        progress(data.len());
     }
     Err(Error::Invalid)
 }

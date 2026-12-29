@@ -58,6 +58,7 @@ fn mode(kind: &Kind) -> &'static str {
         Kind::Picker => "picker",
         Kind::Extract => "extract",
         Kind::Model(_) => "model",
+        Kind::Component => "component",
         Kind::Inventory => "inventory",
         Kind::LanTransfer => "lan",
         Kind::Window(k) => match k {
@@ -275,6 +276,11 @@ impl Host {
                 self.jobs = Default::default();
                 return Ok(json!({}));
             }
+            "component" => {
+                let p = &self.catalog.entries[self.catalog.find(id).ok_or(INVALID)?];
+                snapling::plugins::component::launch(p, &self.path)?;
+                return Ok(json!({}));
+            }
             "job" => {
                 let p = &self.catalog.entries[self.catalog.find(id).ok_or(INVALID)?];
                 return self.jobs.execute(p, v);
@@ -381,7 +387,7 @@ mod tests {
                     .is_some_and(|s| s.starts_with("data:image/png;"))
             );
         }
-        for id in 101..=126 {
+        for id in 101..=127 {
             assert!(map[id.to_string()].is_string());
         }
         for key in include_str!("unix-labels.txt").lines() {
