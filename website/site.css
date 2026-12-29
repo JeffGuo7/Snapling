@@ -403,6 +403,16 @@ kbd {
 #manual-url { display: block; width: 100%; background: #fff; border-radius: 6px; padding: .5em }
 .digest .share { font-size: .86rem; margin-right: 1rem; gap: .35em }
 .digest > span { display: block; margin: .4rem 0 .6rem }
+#desktop-guide { display: flex; gap: .5em; flex-wrap: wrap; margin-top: .5em }
+#desktop-guide a { margin-left: 0 }
+.packages { margin: 1.4rem 0; padding: 1.2rem 0 0; border-top: 1px solid #bacfca; scroll-margin-top: 5rem }
+.packages h3 small { font-size: .78rem; color: var(--pine); margin-left: .4em; font-weight: 550 }
+.packages p { font-size: .94rem; margin: .6rem 0 }
+.package { display: flex; align-items: baseline; gap: .55rem; flex-wrap: wrap; padding-block: .45rem }
+.package a { color: var(--pine); text-decoration: underline; text-underline-offset: 4px; font-weight: 650; font-size: .95rem }
+.package small { color: var(--muted); font-size: .8rem }
+.package .sum { margin-left: auto; font-size: .8rem }
+.packages:target h3 { text-decoration: underline; text-decoration-color: #63cebb; text-underline-offset: .35em }
 #versions { padding-top: 1.8rem; border-top: 1px solid #bacfca; margin-top: 1.75rem }
 #versions:target h3 { text-decoration: underline; text-decoration-color: #63cebb; text-underline-offset: .36em }
 #versions p { margin: .82rem 0 1.1rem; font-size: 1rem }

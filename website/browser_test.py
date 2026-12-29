@@ -387,13 +387,16 @@ def desktop_guidance(browser, base):
         page.add_init_script(f"""Object.defineProperty(navigator, "userAgentData", {{value: undefined}});
           Object.defineProperty(navigator, "platform", {{value: "{platform}"}});""")
         page.goto(base + "en/")
-        guide = page.locator("#desktop-guide")
+        expect(page.locator("#desktop-guide")).to_be_visible()
+        href = page.locator("#desktop-primary").get_attribute("href")
         if visible:
-            expect(guide).to_be_visible()
-            assert "github.com/JeffGuo7/Snapling/blob/main/docs/" in guide.locator("a").get_attribute("href")
+            assert href == ("#macos" if platform == "MacIntel" else "#linux")
+            expect(page.locator("#desktop-version")).to_contain_text("Preview")
+            page.locator("#desktop-primary").click()
+            expect(page.locator(href)).to_be_in_viewport()
         else:
-            expect(guide).to_be_hidden()
-        assert page.locator(".primary").first.get_attribute("href").endswith(".exe")
+            assert href.endswith(".exe")
+        assert page.locator(".packages .package a:not(.sum)").count() == 4
         page.close()
 
 

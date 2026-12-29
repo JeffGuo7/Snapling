@@ -1,5 +1,42 @@
 {
-  "version": "0.12.0",
-  "bytes": 27016704,
-  "sha256": "0709a304e03c54a3a9ef81e80c04a177f3c4af4c99344498b98b956d98d0171f"
+  "version": "0.13.0",
+  "bytes": 27020288,
+  "sha256": "3a342f96f5aa53f5f5b1f6245ee8a0e484883f3813e3733ec14a5f4e5004870e",
+  "platforms": {
+    "macos-aarch64": {
+      "version": "0.13.0",
+      "files": {
+        "dmg": {
+          "name": "Snapling-0.13.0-arm64.dmg",
+          "bytes": 47096197,
+          "sha256": "dcf8b7d5a98d7365bc727f32d72a281ab89d8467cb54fbcb6480e42630d06711"
+        }
+      }
+    },
+    "macos-x86_64": {
+      "version": "0.13.0",
+      "files": {
+        "dmg": {
+          "name": "Snapling-0.13.0-amd64.dmg",
+          "bytes": 49842214,
+          "sha256": "95811364c552ccaf75ab6630a28d188b1b33f56546234b9014a0b1931a70b9fa"
+        }
+      }
+    },
+    "linux-x86_64": {
+      "version": "0.13.0",
+      "files": {
+        "deb": {
+          "name": "Snapling-0.13.0-amd64.deb",
+          "bytes": 35056374,
+          "sha256": "59f5b35ad928b72ee7be3fe152eae11a62b5832e9f12a5ed3c63aba7ae712438"
+        },
+        "AppImage": {
+          "name": "Snapling-0.13.0-amd64.AppImage",
+          "bytes": 44112376,
+          "sha256": "c70c6f642d2bc798f15cde3558e8021861cf916ee7c1b07de5aa5f5595979011"
+        }
+      }
+    }
+  }
 }

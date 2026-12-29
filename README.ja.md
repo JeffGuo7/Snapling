@@ -19,7 +19,11 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://snapling.net/media/ja.mp4">1080p MP4 を保存</a></p>
 
-> **[Snapling 0.12.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.12.0)** · Windows x64 · 25.8 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.12.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.13.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.13.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.13.0/Snapling-Setup-x64.exe.sha256)
+>
+> **デスクトッププレビュー版** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.13.0/Snapling-0.13.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.13.0/Snapling-0.13.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.13.0/Snapling-0.13.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.13.0/Snapling-0.13.0-amd64.AppImage)
+>
+> Mac 版は Apple 未公証のため起動が制限される場合があります。Linux は Ubuntu 24.04 を推奨し、AppImage にもシステムの依存パッケージが必要です。 [動作環境と権限](docs/跨平台架构.md)
 >
 > 「Snapling について」から更新を確認できます。0.9.2 以前からは今回の EXE で上書きしてください。次回からは「更新して再起動」で更新できます。インストーラーは未署名です。0.8 をお使いの方は[互換プラグイン](https://plugins.snapling.net/?lang=ja-JP#v=0.8)をご利用ください。
 
@@ -46,7 +50,7 @@
 
 ## プラグイン
 
-**Windows 0.12.0**　中クリックでグリッドを開き、ドラッグで並べ替えます。右上でリスト表示に切り替えられます。入力すると検索、選択したテキストを中クリックすると直接翻訳します。「ストア」では F1 で詳細を表示し、Enter でインストールや更新、起動ができます。バージョン、作成者、権限を確認してください。Ctrl + D でホームに固定できます。検索は端末内で行い、一覧と選んだプラグインは plugins.snapling.net から取得します。F5 で再読み込みできます。オフライン時は保存済みの一覧を閲覧できます。
+**Windows 0.13.0**　中クリックでグリッドを開き、ドラッグで並べ替えます。右上でリスト表示に切り替えられます。入力すると検索、選択したテキストを中クリックすると直接翻訳します。「ストア」では F1 で詳細を表示し、Enter でインストールや更新、起動ができます。バージョン、作成者、権限を確認してください。Ctrl + D でホームに固定できます。検索は端末内で行い、一覧と選んだプラグインは plugins.snapling.net から取得します。F5 で再読み込みできます。オフライン時は保存済みの一覧を閲覧できます。
 
 [一覧](https://plugins.snapling.net/?lang=ja-JP)から `.snapling` をダウンロードし、ダブルクリックして内容を確認します。「拡張」では Ctrl + I で複数選択、Tab で絞り込み、Page Up / Down でページ切り替え、F1 で詳細表示、Ctrl + D でホームへの固定ができます。
 
@@ -60,7 +64,7 @@ PDF の結合と抽出、画像の一括縮小、連番リネーム、QR コー�
 
 - 翻訳時には選択したサービスに原文を送り、料金が発生する場合があります。通常の画面キャプチャでは送信しません。画像翻訳は端末で文字を認識し、標準設定ではテキストだけを送ります。視覚モデルでは毎回確認後に選択範囲のグレースケール画像を送ります。
 - API キーは Windows 資格情報マネージャーに保存します。一部のブラウザーでは文字の取得時に Ctrl + C を使うため、クリップボード履歴に残る場合があります。
-- 主な対応環境は Windows x64 です。macOS と Linux の[実験版ソース](docs/跨平台架构.md)では、グリッド表示、ストア、画面上の翻訳に対応しています。Wayland ではシステム設定でショートカットを割り当てます。インストーラーは未署名です。
+- 主な対応環境は Windows x64 です。macOS と Linux の[プレビュー版](docs/跨平台架构.md)では、グリッド表示、ストア、画面上の翻訳に対応しています。Wayland ではシステム設定でショートカットを割り当てます。インストーラーは未署名です。
 
 ## 開発とライセンス
 

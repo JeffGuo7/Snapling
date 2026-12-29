@@ -65,6 +65,29 @@ def feature(item, lang, base, catalog, words):
             f'{icon("external")}</a></li>')
 
 
+def platform_downloads(words):
+    releases = RELEASE["platforms"]
+    def asset(key, kind, arch, label):
+        info = releases[key]
+        name = f"Snapling-{VERSION}-{arch}.{kind}"
+        item = info["files"][kind]
+        if (info["version"] != VERSION or item["name"] != name or
+                not re.fullmatch("[a-f0-9]{64}", item["sha256"]) or item["bytes"] <= 0):
+            raise ValueError(f"Invalid package {name}")
+        url = f"{GITHUB}/releases/download/v{VERSION}/{name}"
+        return (f'<div class="package"><a href="{url}">{label}</a>'
+                f'<small>{item["bytes"] / 2**20:.1f} MiB</small>'
+                f'<a class="sum" href="{url}.sha256" aria-label="{label} SHA-256">SHA-256</a></div>')
+
+    mac = (asset("macos-aarch64", "dmg", "arm64", "Apple Silicon · DMG") +
+           asset("macos-x86_64", "dmg", "amd64", "Intel · DMG"))
+    linux = (asset("linux-x86_64", "deb", "amd64", "Debian / Ubuntu · DEB") +
+             asset("linux-x86_64", "AppImage", "amd64", "AppImage · x86_64"))
+    return "".join(f'<section class="packages" id="{key}"><h3>{name} <small>v{VERSION} · {words["previewLabel"]}</small></h3>'
+                   f'<p>{words[key+"Hint"]}</p>{items}</section>'
+                   for key, name, items in [("macos", "macOS", mac), ("linux", "Linux", linux)])
+
+
 def guide_steps(steps):
     def keys(match):
         # Wrap the whole chord to prevent short orphaned lines on phones.
@@ -115,6 +138,7 @@ def page(lang, *, home=False):
                           + (' aria-current="page"' if k == lang else '') + f'>{name}</a>'
                           for k, (l, name) in LANGS.items()),
         privacyLabel=text(read("privacy")[tag]["label"]),
+        platformDownloads=platform_downloads(data),
         installer=INSTALLER, checksum=RELEASE["sha256"], plugins=catalog,
         startLead=f"Windows x64 · v{VERSION} · {SIZE}", releaseURL=f"{GITHUB}/releases/tag/v{VERSION}",
         docsURL=f"{GITHUB}/blob/main/README{'' if lang == 'zh' else '.' + lang}.md",

@@ -20,9 +20,9 @@
   $alternate
   $auto
   <link rel="icon" href="${base}assets/swift.svg">
-  <link rel="stylesheet" href="${base}site.css?v=5">
+  <link rel="stylesheet" href="${base}site.css?v=6">
   <link rel="preload" as="font" href="${base}assets/$lang.woff2" type="font/woff2" crossorigin>
-  <script type="module" src="${base}site.js?v=5"></script>
+  <script type="module" src="${base}site.js?v=6"></script>
 </head>
 <body id="top">
   $icons
@@ -61,11 +61,11 @@
         <h1 id="headline">$hero</h1>
         <p class="lead">$lead</p>
         <div class="actions">
-          <a class="primary" href="$installer">$windows$download</a>
+          <a class="primary" id="desktop-primary" href="$installer" data-mac="$macDownload" data-linux="$linuxDownload">$windows$download</a>
           <a class="watch" id="film" href="${base}media/$lang.mp4">$play$watch</a>
         </div>
-        <p class="version">$version <a href="#versions">$compare</a></p>
-        <p class="version" id="desktop-guide" hidden><a href="$github/blob/main/docs/%E8%B7%A8%E5%B9%B3%E5%8F%B0%E6%9E%B6%E6%9E%84.md">$desktopGuide</a></p>
+        <p class="version"><span id="desktop-version">$version</span> <a href="#versions">$compare</a></p>
+        <p class="version" id="desktop-guide"><a href="#macos">macOS</a> · <a href="#linux">Linux</a> · <a href="$github/blob/main/docs/%E8%B7%A8%E5%B9%B3%E5%8F%B0%E6%9E%B6%E6%9E%84.md">$desktopGuide</a></p>
       </div>
       <section class="translation" aria-label="$sample">
         <button class="gesture js-only" id="gesture" type="button" aria-controls="card">$mouse$tryPhrase</button>
@@ -169,6 +169,7 @@
           </details>
           <p role="status" id="share-status" data-fallback="$manual"></p>
           <input type="text" id="manual-url" aria-label="$copyPage" readonly hidden>
+          $platformDownloads
           <div id="versions">
             <h3>$release</h3>
             <p>$releaseDetail</p>

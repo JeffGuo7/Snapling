@@ -1,5 +1,27 @@
 # 轻划更新记录 · Snapling changelog
 
+## [0.13.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.13.0) · 首次提供 Mac 与 Linux 预览版
+
+- Windows x64 继续使用 EXE 安装包，支持从旧版升级。三端共享宫格排序、搜索、插件校验和本机文件工具。
+- Mac 和 Linux 可在应用内安装、更新和管理插件，使用四语界面、截图翻译、本机 OCR、模型设置和局域网传文件。
+- Mac M 系列选 arm64.dmg，Intel 选 amd64.dmg。取词与截图需要系统授权。Mac 预览版仅临时签名，未经 Apple 公证，系统可能阻止启动。
+- Linux x64 提供 DEB 和 AppImage。推荐 Ubuntu 24.04 上使用 DEB，AppImage 也依赖系统 WebKitGTK、Python 和桌面工具。Wayland 需在系统中绑定快捷键。
+- Windows 安装包未签名。下载后可用同名 .sha256 文件校验完整性。升级前请结束文件传输并保存工作。
+
+[官网](https://snapling.net/zh/#start) · [插件库](https://plugins.snapling.net/?lang=zh-CN) · [平台要求和使用说明](https://github.com/JeffGuo7/Snapling/blob/v0.13.0/docs/跨平台架构.md)
+
+### English
+
+The first Mac and Linux previews bring the grid launcher, Plugin Store, OCR, screenshot translation and file tools to all three desktops. Choose arm64 for Apple Silicon or amd64 for Intel. These Mac builds are ad hoc signed and not notarized. macOS may block launch. Windows setup is unsigned. For Ubuntu 24.04 x64, prefer the DEB. AppImage still requires WebKitGTK 4.1 and Python 3. Assign shortcuts in system settings on Wayland.
+
+### 日本語
+
+Mac と Linux のプレビュー版を公開しました。Mac は M シリーズなら arm64、Intel なら amd64 を選びます。Apple 未公証のため起動が制限される場合があります。Linux は Ubuntu 24.04 x64 の DEB を推奨します。Windows 版は未署名です。
+
+### 한국어
+
+Mac 및 Linux 미리 보기 버전을 공개합니다. M 시리즈 Mac은 arm64, Intel Mac은 amd64를 선택하세요. Apple 공증을 받지 않아 실행이 제한될 수 있습니다. Ubuntu 24.04 x64에서는 DEB를 권장합니다. Windows 설치 파일은 서명되지 않았습니다.
+
 ## [0.12.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.12.0) · 2026-12-29
 
 [Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.12.0/Snapling-Setup-x64.exe) · 25.8 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.12.0/Snapling-Setup-x64.exe.sha256)

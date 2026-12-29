@@ -1,9 +1,15 @@
 const id = name => document.getElementById(name);
-const desktopGuide = id("desktop-guide");
+const primary = id("desktop-primary");
 const platform = navigator.userAgentData?.platform || navigator.platform || "";
-if (desktopGuide && (/^Mac/.test(platform) && navigator.maxTouchPoints < 2 ||
-    /^Linux/.test(platform) && !/Android|CrOS/.test(navigator.userAgent))) {
-  desktopGuide.hidden = false;
+const desktop = /^Mac/.test(platform) && navigator.maxTouchPoints < 2 ? "macos" :
+  /^Linux/.test(platform) && !/Android|CrOS/.test(navigator.userAgent) ? "linux" : "";
+if (primary && desktop && id(desktop)) {
+  primary.href = "#" + desktop;
+  id("desktop-version").textContent = id(desktop).querySelector("h3").textContent;
+  primary.textContent = desktop === "macos" ? primary.dataset.mac : primary.dataset.linux;
+  const alternate = id("desktop-guide").querySelector('a[href="#' + desktop + '"]');
+  alternate.href = "#start";
+  alternate.textContent = "Windows";
 }
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 

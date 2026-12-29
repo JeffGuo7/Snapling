@@ -67,11 +67,15 @@ def check(lang):
     assert page.canonical == [f"{ORIGIN}{lang}/"]
     assert {"film", "player", "versions", "plugins", "capture", "card", "film-quality", "film-retry"} <= page.ids
     assert page.installer == [DOWNLOAD, DOWNLOAD]
+    for info in RELEASE["platforms"].values():
+        for item in info["files"].values():
+            href = DOWNLOAD.rsplit("/", 1)[0] + "/" + item["name"]
+            assert {href, href+".sha256"} <= page.urls
     assert {NOTES, DOWNLOAD + ".sha256"} <= page.urls
     html = (folder / "index.html").read_text(encoding="utf8")
     assert f'<code id="checksum">{RELEASE["sha256"]}</code>' in html
     assert f'Windows x64 · v{VERSION} · {RELEASE["bytes"] / 2**20:.1f} MiB' in html
-    assert re.search(r'<p class="version">[^<]*' + re.escape(VERSION), html)
+    assert re.search(r'<p class="version"><span id="desktop-version">[^<]*' + re.escape(VERSION), html)
     assert {"contact", "email", "copy-email", "email-status"} <= page.ids
     assert "#contact" in page.urls and "https://github.com/JeffGuo7/Snapling/issues/new/choose" in page.urls
     email = re.search(r'id="email" href="(mailto:([^?"]+)\?subject=Snapling)" dir="ltr">([^<]+)</a>', html)
