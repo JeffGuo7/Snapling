@@ -1,5 +1,15 @@
 # 轻划更新记录 · Snapling changelog
 
+## [0.15.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.15.0) · 独立插件与离线配音
+
+- 在「插件商店」搜索 `tts`，安装[离线配音](https://plugins.snapling.net/?lang=zh-CN#id=studio.voiceover)。声音包单独下载或从文件夹导入。可逐句试听、改读音、重新生成改动的句子，并导出 WAV 音频和 SRT 字幕。
+- Kokoro 支持中文和英文。ZipVoice 支持普通话声音克隆，模型采用 CC BY-NC 许可，仅限非商业用途。使用自己的声音或经本人授权的录音，提供 1–12 秒 WAV 和对应逐字稿。四语界面可用，当前声音包不支持日语或韩语合成。
+- 独立组件按系统和处理器架构下载，安装时和启动前均验证组件签名。配音引擎与声音包不随主程序安装。移除插件时会保留本机声音资料和声音包，请先在插件内删除不再需要的资料。
+- Windows 安装器在系统限制导致无法启动安装时给出单独提示。官网 EXE 仍未签名。升级前请先保存工作、结束局域网共享，在「关于轻划」中检查更新。
+- **English** · Search for `tts` in the plugin store. Voiceover supports Mandarin and English narration and WAV/SRT export. ZipVoice is for noncommercial use only under CC BY-NC. Use only your own or authorized voices.
+- **日本語** · ストアで `tts` を検索します。中国語（普通話）と英語のナレーションを WAV 音声と SRT 字幕で保存できます。ZipVoice は CC BY-NC により非営利目的に限定されます。ご自身または許可を得た声だけをお使いください。
+- **한국어** · 스토어에서 `tts`를 검색하세요. 중국어 표준어와 영어 더빙을 WAV 음성과 SRT 자막으로 저장할 수 있습니다. ZipVoice는 CC BY-NC에 따라 비영리 목적으로만 사용할 수 있습니다. 본인 또는 허가받은 음성만 사용하세요.
+
 ## [0.14.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.14.0) · 本机工具与插件商店优化
 
 - 插件商店支持跨语言多词搜索。Mac 和 Linux 先展示缓存，后台刷新目录。切换筛选和翻页时可继续用键盘操作。

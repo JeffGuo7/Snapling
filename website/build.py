@@ -54,8 +54,8 @@ def feature(item, lang, base, catalog, words):
     glyph = item["icon"]
     if not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+", ident) or not re.fullmatch(r"[a-z-]+", glyph):
         raise ValueError(f"Invalid featured plugin: {ident}")
-    mode = {"inventory-check": "local", "lan-transfer": "network", "steps": "local", "prompt": "online"}[item["mode"]]
-    required = {"inventory-check": "inventoryVersion", "lan-transfer": "transferVersion"}.get(item["mode"])
+    mode = {"voiceover": "local", "inventory-check": "local", "lan-transfer": "network", "steps": "local", "prompt": "online"}[item["mode"]]
+    required = {"voiceover": "voiceoverVersion", "inventory-check": "inventoryVersion", "lan-transfer": "transferVersion"}.get(item["mode"])
     note = (f'<small class="required">{text(words[required])}</small>' if required
             else f'<small>{text(words[mode])}</small>')
     terms = " ".join([ident, *item["aliases"], *item["names"].values(), words[mode]])
@@ -204,7 +204,7 @@ def build():
             files[f"assets/{name}"] = SITE / "assets" / name
     for item in read("plugins"):
         path = f'assets/{item["icon"]}.svg'
-        files[path] = SITE / path
+        files[path] = ROOT / "assets/plugins/voiceover.svg" if item["icon"] == "voiceover" else SITE / path
     for name, source in files.items():
         dest = OUTPUT / name
         if not dest.resolve().is_relative_to(OUTPUT) or (isinstance(source, Path) and source.is_symlink()):

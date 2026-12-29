@@ -286,7 +286,11 @@ def gestures(page):
     expect(page.locator("#empty a")).to_be_focused()
     assert page.locator("#empty a").get_attribute("href").endswith("#q=nothing-matches-this")
     page.locator("#clear").click()
-    expect(row).to_have_count(5)
+    expect(row).to_have_count(6)
+    query.fill("tts")
+    expect(row).to_have_count(1)
+    assert row.get_attribute("href").endswith("#id=studio.voiceover")
+    expect(row.locator(".required")).to_contain_text("0.15")
     query.fill("SKU")
     expect(row).to_have_count(1)
     assert row.get_attribute("href").endswith("#id=shopdesk.inventory-check")
@@ -381,7 +385,7 @@ def privacy(browser, base, code, tag):
     expect(page).to_have_url(base + code + "/privacy/")
     expect(page.locator("html")).to_have_attribute("lang", tag)
     expect(page.locator('a[aria-current="page"]')).to_have_count(1)
-    expect(page.locator("section")).to_have_count(7)
+    expect(page.locator("section")).to_have_count(8)
     expect(page.locator("a.email")).to_have_text("guojeff7@gmail.com")
     assert page.locator("img").evaluate("img => img.complete && img.naturalWidth > 0")
     for width in (320, 390, 1024, 1440):
@@ -430,7 +434,7 @@ def main():
         assert plain.locator("#film").get_attribute("href").endswith("/en.mp4")
         expect(plain.locator("#email")).to_be_visible()
         expect(plain.locator("#copy-email")).to_be_hidden()
-        expect(plain.locator("#featured a")).to_have_count(5)
+        expect(plain.locator("#featured a")).to_have_count(6)
         browser.close()
 
 

@@ -1,5 +1,28 @@
 [
   {
+    "id": "studio.voiceover",
+    "icon": "voiceover",
+    "mode": "voiceover",
+    "aliases": [
+      "peiyin",
+      "旁白",
+      "文字转语音",
+      "tts",
+      "narration",
+      "読み上げ",
+      "음성 합성",
+      "配音",
+      "声音克隆",
+      "voice clone"
+    ],
+    "names": {
+      "zh": "离线配音",
+      "en": "Voiceover",
+      "ja": "ナレーション",
+      "ko": "더빙"
+    }
+  },
+  {
     "id": "studio.lan-transfer",
     "icon": "transfer",
     "mode": "lan-transfer",

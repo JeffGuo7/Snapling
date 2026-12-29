@@ -143,6 +143,9 @@ if __name__ == "__main__":
         assert policy.canonical == [f"{ORIGIN}{code}/privacy/"]
         assert all(f"../../{key}/privacy/" in policy.urls for key in codes)
         html = file.read_text(encoding="utf8")
-        assert "<script" not in html and html.count("<section>") == 7
+        assert "<script" not in html and html.count("<section>") == 8
+        assert "GitHub" in html
+        landing = (SITE / code / "index.html").read_text(encoding="utf8")
+        assert "#id=studio.voiceover" in landing and "CC BY-NC" in landing and "WAV" in landing
         assert "mailto:guojeff7@gmail.com" in html and "Microsoft Store" in html
     print("All localized pages, internal links, MP4 containers and animated README previews passed.")

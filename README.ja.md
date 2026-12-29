@@ -19,15 +19,17 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://snapling.net/media/ja.mp4">1080p MP4 を保存</a></p>
 
-> **[Snapling 0.14.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.14.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.14.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.15.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.15.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-Setup-x64.exe.sha256)
 >
-> **デスクトッププレビュー版** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.14.0/Snapling-0.14.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.14.0/Snapling-0.14.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.14.0/Snapling-0.14.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.14.0/Snapling-0.14.0-amd64.AppImage)
+> **デスクトッププレビュー版** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-amd64.AppImage)
 >
 > Mac 版は Apple 未公証のため起動が制限される場合があります。Linux は Ubuntu 24.04 を推奨し、AppImage にもシステムの依存パッケージが必要です。 [動作環境と権限](docs/跨平台架构.md)
 >
 > 「Snapling について」から更新を確認できます。0.9.2 以前からは今回の EXE で上書きしてください。次回からは「更新して再起動」で更新できます。インストーラーは未署名です。0.8 をお使いの方は[互換プラグイン](https://plugins.snapling.net/?lang=ja-JP#v=0.8)をご利用ください。
 
-**0.14.0 の新機能** · ストアでは複数の語で検索できます。ファイル検索、最近のスクリーンショット、クリップ一時保存は必要に応じて追加できます。手動で追加したテキストは最大20件まで保持し、ツールを閉じると消去します。PNG・JPEG の QR コードを読み取ってもリンクは開きません。
+**0.15.0 の新機能** · ストアで `tts` を検索して[ナレーション](https://plugins.snapling.net/?lang=ja-JP#id=studio.voiceover)をインストール。音声パックを選び、原稿を貼り付けて一文ずつ試聴し、読み方を修正できます。WAV 音声と同期した SRT 字幕を書き出せます。
+
+Kokoro は中国語（普通話）と英語に対応しています。普通話の音声クローンに使う ZipVoice モデルは CC BY-NC ライセンスで、非営利目的に限り利用できます。ご自身の声か、話者本人の許可を得た録音をお使いください。パックはプラグイン内でダウンロードまたは読み込み、音声は端末内で合成します。
 
 ## 最初の設定
 
@@ -52,7 +54,7 @@
 
 ## プラグイン
 
-**Windows 0.14.0**　中クリックでグリッドを開き、ドラッグで並べ替えます。右上でリスト表示に切り替えられます。入力すると検索、選択したテキストを中クリックすると直接翻訳します。「ストア」では F1 で詳細を表示し、Enter でインストールや更新、起動ができます。バージョン、作成者、権限を確認してください。Ctrl + D でホームに固定できます。検索は端末内で行い、一覧と選んだプラグインは plugins.snapling.net から取得します。F5 で再読み込みできます。オフライン時は保存済みの一覧を閲覧できます。
+**Windows 0.15.0**　中クリックでグリッドを開き、ドラッグで並べ替えます。右上でリスト表示に切り替えられます。入力すると検索、選択したテキストを中クリックすると直接翻訳します。「ストア」では F1 で詳細を表示し、Enter でインストールや更新、起動ができます。バージョン、作成者、権限を確認してください。Ctrl + D でホームに固定できます。検索は端末内で行い、一覧と選んだプラグインは plugins.snapling.net から取得します。F5 で再読み込みできます。オフライン時は保存済みの一覧を閲覧できます。
 
 [一覧](https://plugins.snapling.net/?lang=ja-JP)から `.snapling` をダウンロードし、ダブルクリックして内容を確認します。「拡張」では Ctrl + I で複数選択、Tab で絞り込み、Page Up / Down でページ切り替え、F1 で詳細表示、Ctrl + D でホームへの固定ができます。
 

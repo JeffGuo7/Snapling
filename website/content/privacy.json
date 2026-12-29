@@ -26,6 +26,10 @@
         "打开或刷新插件商店时，轻划会向 plugins.snapling.net 请求目录并缓存在本机。安装或更新时只请求所选插件的文件。搜索词和已安装列表留在本机。本地插件处理你提供的数据。库存核对在本机读取选定的表格，按你的操作写出结果。只有主动开始局域网传输才会建立共享。网络内能访问共享地址并持有链接的人可收发文件。此通道使用未加密的 HTTP，请仅在可信网络使用，勿分享敏感文件。停止共享可阻止后续访问，但不会撤回已接收的文件。 文件搜索和截图回看仅在所选目录内查找，预览和二维码识别在本机处理。剪贴板暂存只在内存中保留主动添加的文字，关闭工具后清空。本机诊断由你主动复制，不会自动上传。"
       ],
       [
+        "离线配音与个人声音",
+        "安装或更新配音插件时，轻划从 GitHub 下载并验证独立组件。选择在线下载声音包时，插件从 GitHub 获取指定模型。文稿、逐字稿、参考录音和合成音频在本机处理，不上传。只使用自己的声音或经本人授权的录音。选择保存个人声音后，参考录音和逐字稿以未加密文件保存在本机。移除插件会保留声音包和已保存的声音。如需清除，请在插件内分别删除。导出的文件和原始录音由你自行管理。"
+      ],
+      [
         "更新、网站与联系",
         "官网安装版在你检查更新时访问官网和 GitHub 发布服务。访问官网、插件库、源码或外部网站会让相应站点及托管方收到网络请求信息。应用商店的下载和更新适用微软的条款。主动联系时，你提供的邮箱和说明用于回复与排查。公开问题中的内容任何人都可看到，请只用虚构示例。 官网托管在 GitHub Pages。访问网页时，GitHub 会为安全目的记录并存储 IP 地址。联系开发者时，邮件由 Gmail 接收。请仅提供排查所需的最少信息。"
       ],
@@ -60,6 +64,10 @@
       [
         "Optional plugins and the local network",
         "Opening or refreshing the plugin store can fetch the catalog from plugins.snapling.net and cache it locally. Installing or updating requests the selected plugin file. Searches and the list of installed plugins stay on your device. Local plugins process your input. Inventory check reads selected tables locally and exports on request. Starting LAN transfer opens a share. Anyone with the link and network access can exchange files. Traffic uses unencrypted HTTP. Use a trusted network and avoid sensitive files. Stopping a share does not revoke files already received. File search and Recent screenshots scan only the selected folder and its subfolders. Image previews and QR reading run locally. Clipboard shelf keeps only manually added text in memory until you close it. Diagnostics are copied on request and never uploaded automatically."
+      ],
+      [
+        "Offline narration and saved voices",
+        "Snapling downloads the signed Voiceover component from GitHub and verifies it during installation or updates. If you choose to download a voice pack, the plugin retrieves the model from GitHub. Scripts, transcripts, recordings and generated audio stay on your device. Use your own voice or get the speaker’s permission. Saving a voice stores the reference recording and transcript locally without encryption. Removing the plugin keeps voice packs and saved voices. To erase them, delete them in the plugin first. You manage the original recordings and exported files separately."
       ],
       [
         "Updates, sites and support",
@@ -98,6 +106,10 @@
         "ストアを開くか再読み込みすると、plugins.snapling.net から一覧を取得して端末に保存することがあります。インストールや更新時には選択したプラグインをダウンロードします。検索語と導入済みの一覧は端末内に留まります。ローカルプラグインは端末で入力を処理します。在庫照合は選択した表を読み込み、指示に応じて出力します。LAN 転送を開始するとリンクを持ちネットワークからアクセスできる人とファイルを交換できます。暗号化されていない HTTP を使うため、信頼できるネットワークに限定し、機密ファイルは扱わないでください。共有を停止しても転送済みのファイルは回収できません。 ファイル検索と最近のスクリーンショットは選択したフォルダ以下のみを検索します。画像のプレビューと QR コードの読み取りは端末内で行います。クリップ一時保存は手動で追加したテキストだけをメモリに保持し、ツールを閉じると消去します。診断情報は操作時にコピーされ、自動送信されません。"
       ],
       [
+        "オフラインの音声合成と保存した音声",
+        "ナレーションのインストールや更新時に、Snapling は GitHub から専用プログラムを取得し、署名を検証します。音声パックのダウンロードを選ぶと、プラグインは GitHub からモデルを取得します。原稿、書き起こし、録音、合成した音声は端末内で処理し、外部に送信しません。ご自身の声か、話者の許可を得た録音をお使いください。音声の保存を選ぶと、参照用の録音と書き起こしは暗号化せずに端末に保存されます。プラグインを削除しても音声パックと保存済みの音声は残ります。消去する場合は事前にプラグイン内で削除してください。元の録音と書き出したファイルは別途管理してください。"
+      ],
+      [
         "更新、サイト、お問い合わせ",
         "公式サイト版の更新確認は公式サイトと GitHub に接続します。サイト、プラグイン一覧、ソースや外部リンクの閲覧時に各サイトやホストへ接続情報が送られます。ストアでのダウンロードや更新には Microsoft の規約が適用されます。お問い合わせのメールアドレスや本文は回答と調査に使用します。公開の投稿には架空の例をお使いください。 当サイトは GitHub Pages でホストされています。GitHub は安全のため IP アドレスを記録し保存します。お問い合わせは Gmail で受信します。必要な情報のみお送りください。"
       ],
@@ -132,6 +144,10 @@
       [
         "플러그인과 LAN",
         "스토어를 열거나 새로 고치면 plugins.snapling.net에서 목록을 받아 기기에 저장할 수 있습니다. 설치나 업데이트 시 선택한 플러그인 파일을 받습니다. 검색어와 설치 목록은 기기에만 보관됩니다. 로컬 플러그인은 입력을 기기에서 처리합니다. 재고 대조는 선택한 표를 읽고 요청할 때 결과를 저장합니다. LAN 전송을 시작하면 네트워크에서 공유 주소에 접근할 수 있고 링크를 가진 사람이 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰하는 네트워크에서만 사용하고 민감한 파일은 전송하지 마세요. 공유를 중지해도 이미 전송한 파일은 회수되지 않습니다. 파일 검색과 최근 스크린샷은 선택한 폴더와 하위 폴더만 검색합니다. 미리 보기와 QR 코드 인식은 기기에서 처리합니다. 클립보드 보관함은 직접 추가한 텍스트만 메모리에 보관하고 도구를 닫으면 지웁니다. 진단 정보는 요청할 때만 복사되며 자동으로 업로드되지 않습니다."
+      ],
+      [
+        "오프라인 더빙 및 저장된 음성",
+        "더빙을 설치하거나 업데이트할 때 Snapling은 GitHub에서 별도 프로그램을 받아 서명을 확인합니다. 음성 팩 다운로드를 선택하면 플러그인이 GitHub에서 모델을 받습니다. 대본, 녹취록, 녹음 및 생성한 음성은 기기에서 처리하며 업로드하지 않습니다. 본인 또는 화자의 동의를 받은 목소리만 사용하세요. 음성 저장을 선택하면 참조용 녹음과 녹취록이 암호화되지 않은 상태로 기기에 저장됩니다. 플러그인을 제거해도 음성 팩과 저장한 음성은 유지됩니다. 지우려면 플러그인에서 먼저 삭제하세요. 원본 녹음과 내보낸 파일은 따로 관리해야 합니다."
       ],
       [
         "업데이트, 웹사이트 및 문의",
