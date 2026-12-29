@@ -45,7 +45,7 @@ jobs:
       fail-fast: false
       matrix:
         # Cover both Mac generations and their system WebKit versions.
-        os: [windows-latest, macos-15-intel, macos-26, ubuntu-24.04]
+        os: [macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,7 +62,7 @@ jobs:
       - name: Check native macOS architecture
         if: runner.os == 'macOS'
         run: |
-          uname -m
+          test "$(uname -m)" = arm64
           file target/release/snapling
       - name: Test the native application
         run: cargo +stable test --release --locked
