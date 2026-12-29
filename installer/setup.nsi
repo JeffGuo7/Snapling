@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 
-!define VERSION "0.11.0"
+!define VERSION "0.12.0"
 !define PRODUCT "轻划 Snapling"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Snapling"
 !define SITE "https://snapling.net/"
@@ -212,6 +212,8 @@ Section "Uninstall"
   ; Keep the user's note and imported plugins on uninstall.
   Delete "$INSTDIR\plugins.lock"
   Delete "$INSTDIR\provider.json"
+  Delete "$INSTDIR\plugin-index.json"
+  Delete "$INSTDIR\menu.json"
   Delete "$INSTDIR\preferences.json"
   Delete "$INSTDIR\shortcuts.json"
   Delete "$INSTDIR\shortcuts.json.tmp"

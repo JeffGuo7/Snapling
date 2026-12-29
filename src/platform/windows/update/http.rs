@@ -167,6 +167,14 @@ fn request(host: &str, path: &str, range: Option<(usize, usize, usize)>) -> Resu
 }
 
 pub fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>> {
+    get_progress(host, path, limit, |_| {})
+}
+pub fn get_progress(
+    host: &str,
+    path: &str,
+    limit: usize,
+    mut progress: impl FnMut(usize),
+) -> Result<Vec<u8>> {
     let mut data = vec![0; limit + 1];
     let mut used = 0;
     let start = Instant::now();
@@ -181,6 +189,7 @@ pub fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>> {
             return Ok(data);
         }
         used += n;
+        progress(used);
     }
     Err(Error::Invalid)
 }

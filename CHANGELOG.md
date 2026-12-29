@@ -1,5 +1,23 @@
 # 轻划更新记录 · Snapling changelog
 
+## [0.12.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.12.0) · 2026-12-29
+
+[Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.12.0/Snapling-Setup-x64.exe) · 25.8 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.12.0/Snapling-Setup-x64.exe.sha256)
+
+### 宫格菜单与内置插件商店
+
+- 按 Alt + Q 或在未划词时按中键打开宫格。拖动图标排列，滚轮翻页，右上角可切换列表。输入文字即可搜索，划词中键仍直接翻译。
+- 打开「插件商店」浏览、安装、更新和管理插件。核对用途与权限后确认，安装完成即可打开。按 Ctrl + D 固定到首页，F5 刷新目录。
+- 与[网页插件库](https://plugins.snapling.net/?lang=zh-CN)共用 25 款插件。搜索在本机完成，目录可离线浏览。安装前校验版本、大小、SHA-256 和清单，更新保留固定状态。
+
+### Grid launcher and Plugin Store
+
+Drag tiles to reorder them, switch to list view or type to search. Browse, install and update plugins inside Snapling. Check permissions before confirming and press Ctrl + D to pin a tool. The catalog is cached for offline browsing.
+
+**日本語**　ホームのグリッドとリストを切り替えられます。ストアでプラグインを追加・更新し、すぐに開けます。Ctrl + D でホームに固定できます。
+
+**한국어**　격자와 목록 보기를 전환할 수 있습니다. 앱 안에서 플러그인을 설치하거나 업데이트한 뒤 바로 실행하세요. Ctrl + D로 홈에 고정할 수 있습니다.
+
 ## [0.11.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.11.0) · 2026-12-28
 
 [Windows x64 安装包](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe) · 25.7 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe.sha256)

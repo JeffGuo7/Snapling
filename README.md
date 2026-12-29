@@ -19,9 +19,9 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/zh/#film">▶ 观看 22 秒使用短片</a></strong> · <a href="https://snapling.net/media/zh.mp4">下载 1080p MP4</a></p>
 
-轻划是一个用 Rust 编写的桌面工具。首页只放翻译和截图，常用插件可以自己固定。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
+轻划是一个用 Rust 编写的桌面工具。翻译和截图随时可用，常用插件可以自己固定到首页。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。无需单独安装 Pi、Node.js 或 Python。
 
-> **[轻划 0.11.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.11.0)** · Windows x64 · 25.7 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe.sha256)
+> **[轻划 0.12.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.12.0)** · Windows x64 · 25.8 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.12.0/Snapling-Setup-x64.exe.sha256)
 >
 > 打开「关于轻划」即可检查更新。0.9.2 及更早版本请先下载本版 EXE 覆盖安装，以后看到新版本可点「更新并重启」。安装包尚未签名。仍在用 0.8 的用户可下载[旧版兼容插件](https://plugins.snapling.net/?lang=zh-CN#v=0.8)。
 
@@ -65,11 +65,13 @@
 
 ## 按需添加工具
 
+**Windows 0.12.0**　中键打开宫格，拖动图标可排序，右上角可切换列表。输入文字自动搜索，划词后按中键仍直接翻译。进入「插件商店」即可搜索、安装和更新，按 F1 查看详情，按回车执行按钮操作。核对版本、作者和权限后确认，装好即可打开，Ctrl + D 可固定到首页。商店从 plugins.snapling.net 获取目录和所选插件，搜索在本机完成。F5 刷新，断网时可浏览上次缓存的目录。
+
 计算器、单位换算、速记、提取文字和屏幕取色已内置。[打开四语插件库](https://plugins.snapling.net/?lang=zh-CN)可以找到 JSON 美化、字符统计、校对、局域网传文件等工具。下载 `.snapling` 后双击，或在插件页拖入、粘贴文件、按 Ctrl + I 多选。核对用途和数据去向后确认。
 
 <p align="center"><img src="previews/plugins.png" width="516" alt="插件管理可搜索、切换分类、翻页和固定到首页"></p>
 
-- Ctrl + D 切换首页固定。Ctrl + S 导出自定义插件，Ctrl + Delete 确认移除。点击「插件库」打开浏览器。
+- Ctrl + D 切换首页固定。Ctrl + S 导出自定义插件，Ctrl + Delete 确认移除。
 - 从插件库按需添加五款本机工具，合并或提取 PDF 页面、批量缩放图片、预览并批量改名、生成二维码、逐行对比文本。无需模型和密钥。
 
 - 免费添加[库存核对](https://plugins.snapling.net/?lang=zh-CN#id=shopdesk.inventory-check)后搜 `SKU`，点「载入示例」或拖入两张表。确认 A、B 和货号列，查看数量变化、缺项及重复项。结果可另存为 Excel，全程在本机处理。
@@ -86,7 +88,7 @@
 
 ## 开发与许可
 
-[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.11.0 变更](CHANGELOG.md)
+[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.12.0 变更](CHANGELOG.md)
 
 Windows x64 是主要桌面版本。macOS、Linux 提供实验性窗口和命令行入口。
 

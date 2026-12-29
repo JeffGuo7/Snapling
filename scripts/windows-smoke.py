@@ -6,6 +6,7 @@ input, no model request. Run npm --prefix kernel run build first.
 import ctypes as ct
 import ctypes.wintypes as wt
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -61,6 +62,30 @@ process.stdin.on('data', chunk => {
     (settings_dir / 'provider.json').write_text('{"provider":"offline","model":"old"}')
     plugins = [json.loads(p.read_text('utf8')) for p in sorted(
         (ROOT / 'skills/snapling-plugin/assets').glob('*.snapling'))]
+    # CI uses fixtures. Opt in to exercise the real HTTPS client in a disposable profile.
+    live = os.environ.get('SNAPLING_QA_LIVE_STORE') == '1'
+    library = folder / 'fixture'
+    slug = next(p for p in plugins if p['id'] == 'example.slug')
+    plugins.remove(slug)
+    def publish(version):
+        rows = []
+        for item in [dict(slug, version=version), *(p for p in plugins if p != slug)]:
+            key = item['id']
+            path = f'plugins/official/{key}/{key}.snapling'
+            dest = library / path
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            data = json.dumps(item).encode()
+            dest.write_bytes(data)
+            row = {k: item[k] for k in ('id','name','version','description','icon','aliases','locales')}
+            mode = item.get('capability', 'prompt' if 'prompt' in item else 'steps')
+            rows.append(dict(row, file=path, group='official', minVersion='0.11.0', author='Test',
+                             mode=mode, license='MIT', bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+        (library / 'catalog.json').write_text(json.dumps(dict(schema=1,plugins=rows)))
+    if live:
+        # One fresh install and one older local plugin for upgrade.
+        plugins = [dict(next(p for p in plugins if p['id']=='example.json'),version='1.0.0')]
+    else:
+        publish('1.0.0')
     (settings_dir / 'plugins.json').write_text(json.dumps({'schema': 1, 'home': [], 'plugins': plugins}))
     u = ct.windll.user32
     u.CreateDesktopW.restype = wt.HANDLE
@@ -78,8 +103,10 @@ process.stdin.on('data', chunk => {
     from PIL import Image
 
     args = [str(exe), '--exact', 'platform::desktop_test::isolated', '--ignored', '--nocapture']
-    env = dict(os.environ, SNAPLING_QA_DESKTOP=name, SNAPLING_QA_HANDLE=str(desktop),
+    env = dict(os.environ, SNAPLING_QA_LIBRARY=str(library), SNAPLING_QA_DESKTOP=name, SNAPLING_QA_HANDLE=str(desktop),
                TEMP=str(folder), TMP=str(folder))
+    if live:
+        env.pop('SNAPLING_QA_LIBRARY')
     info = process.STARTUPINFO()
     proc, _, pid, _ = process.CreateProcess(str(exe), subprocess.list2cmdline(args),
         None, None, True, subprocess.CREATE_NO_WINDOW, env, str(folder), info)
@@ -92,7 +119,7 @@ process.stdin.on('data', chunk => {
         return h if ours(h) else 0
 
     def wait(test):
-        until = time.monotonic() + 8
+        until = time.monotonic() + (25 if live else 8)
         while time.monotonic() < until:
             if result := test():
                 return result
@@ -196,6 +223,100 @@ process.stdin.on('data', chunk => {
         home()
         shutil.copyfile(folder / 'reading.png', OUT / f'{language}-reading.png')
         shot(bar, 'home')
+        # Exercise real grid hit zones, dragging, persisted view choice and store lifecycle.
+        scale = u.GetDpiForWindow(bar) / 96
+        def mouse(x,y,message=0x201):
+            post(bar, message, int(message != 0x202), round(x*scale) | (round(y*scale)<<16))
+        def tile(x):
+            mouse(x,103)
+            mouse(x,103,0x202)
+        def query(text):
+            assert u.SendMessageW(edit,12,0,text)
+            time.sleep(.15)
+        menu = settings_dir / 'menu.json'
+        mouse(65,103)
+        mouse(195,103,0x200)
+        mouse(195,103,0x202)
+        assert json.loads(menu.read_text())[1][0] == 'capture'
+        mouse(195,103)
+        mouse(65,103,0x200)
+        mouse(65,103,0x202)
+        mouse(420,30)
+        assert json.loads(menu.read_text())[0]
+        home()
+        shot(bar,'list')
+        mouse(420,30)
+        assert not json.loads(menu.read_text())[0]
+        tile(442)
+        cache = settings_dir / 'plugin-index.json'
+        wait(cache.exists)
+        shot(bar, 'store-live' if live else 'market')
+        installed = settings_dir / 'plugins.json'
+        if live:
+            entries = {p['id']:p for p in json.loads(cache.read_text('utf8'))['plugins']}
+            for key in ['example.slug','example.json']:
+                query(key)
+                post(edit,0x100,13)
+                dismiss(6,key)
+                wait(lambda:g.IsWindowVisible(bar))
+                saved = json.loads(installed.read_text('utf8'))
+                current = next(p for p in saved['plugins'] if p['id']==key)
+                assert current['version']==entries[key]['version'] and 'steps' in current
+                assert not saved['home']
+                print(language, 'live',key,current['version'],flush=True)
+            query('example.slug')
+            post(edit,0x100,13)
+            enter('Hello From Snapling')
+            shot(bar,'store-live-result')
+            return
+        baseline = installed.read_bytes()
+        query('slug')
+        shot(bar,'store-install')
+        mouse(458,132)
+        dismiss(7,'example.slug')
+        wait(lambda:g.IsWindowVisible(bar))
+        assert installed.read_bytes() == baseline
+        mouse(458,132)
+        dismiss(6,'example.slug')
+        wait(lambda:g.IsWindowVisible(bar))
+        assert json.loads(installed.read_text('utf8'))['plugins'][-1]['version']=='1.0.0'
+        def footer(x):
+            mouse(x,g.GetClientRect(bar)[3]/scale-21)
+        footer(105)
+        assert json.loads(installed.read_text('utf8'))['home']==['example.slug']
+        mouse(458,132)
+        enter('Test My Slug')
+        shot(bar,'store-run')
+        post(edit,0x100,27)
+        publish(slug['version'])
+        post(edit,0x100,0x74)
+        wait(lambda:json.loads(cache.read_text())['plugins'][0]['version']==slug['version'])
+        mouse(354,80)
+        shot(bar,'store-update')
+        mouse(458,132)
+        dismiss(6,'example.slug')
+        wait(lambda:g.IsWindowVisible(bar))
+        plugins.append(slug)
+        assert json.loads(installed.read_text('utf8'))==dict(schema=1,home=['example.slug'],plugins=plugins)
+        mouse(60,80)
+        footer(105)
+        assert not json.loads(installed.read_text('utf8'))['home']
+        # A corrupted download is rejected before confirmation.
+        publish('1.2.0')
+        post(edit,0x100,0x74)
+        wait(lambda:json.loads(cache.read_text())['plugins'][0]['version']=='1.2.0')
+        package = library / 'plugins/official/example.slug/example.slug.snapling'
+        package.write_bytes(package.read_bytes().replace(b'1.2.0',b'1.3.0'))
+        post(edit,0x100,13)
+        dismiss(1,['校验失败','verification failed','検証に失敗','검증에 실패'][LOCALES.index(language)])
+        wait(lambda:g.IsWindowVisible(bar))
+        assert json.loads(installed.read_text('utf8'))['plugins']==plugins
+        (library/'catalog.json').unlink()
+        post(edit,0x100,0x74)
+        mouse(60,80)
+        query('')
+        shot(bar,'store-offline')
+        home()
         title = ['关于轻划', 'About Snapling', 'Snapling について', 'Snapling 정보'][LOCALES.index(language)]
         enter(title)
         about_title = title

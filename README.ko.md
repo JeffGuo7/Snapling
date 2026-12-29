@@ -19,7 +19,7 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
 
-> **[Snapling 0.11.0 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.11.0)** · Windows x64 · 25.7 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.11.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.12.0 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.12.0)** · Windows x64 · 25.8 MiB · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.12.0/Snapling-Setup-x64.exe.sha256)
 >
 > Snapling 정보에서 업데이트를 확인할 수 있습니다. 0.9.2 이하 버전에서는 이번 EXE를 한 번 설치하세요. 다음 버전부터는 업데이트 후 재시작을 누르면 됩니다. 설치 파일은 서명되지 않았습니다. 0.8 사용자는 [호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8)을 이용하세요.
 
@@ -45,6 +45,8 @@
 작은 글자나 복잡한 배경은 인식 오류를 일으킬 수 있습니다. 위치가 불확실하면 번역문만 표시됩니다. 한국어 문자 인식에는 기기에 해당 언어 데이터가 필요합니다. F2 → ‘기기 문자 인식 언어’ → ‘설치된 언어 확인’에서 사용 가능한 언어를 확인하세요.
 
 ## 플러그인
+
+**Windows 0.12.0**　가운데 버튼으로 격자 메뉴를 열고 아이콘을 끌어 순서를 바꿀 수 있습니다. 오른쪽 위에서 목록 보기로 전환하세요. 입력하면 검색되고, 텍스트를 선택한 뒤 가운데 버튼을 누르면 바로 번역됩니다. 플러그인 스토어에서 F1로 상세 정보를 보고 Enter로 설치, 업데이트 또는 실행하세요. 버전, 제작자, 권한을 확인한 뒤 승인하세요. Ctrl + D로 홈에 고정할 수 있습니다. 검색은 기기에서 처리하며 목록과 선택한 플러그인은 plugins.snapling.net에서 받습니다. F5로 새로 고치거나 오프라인에서 저장된 목록을 볼 수 있습니다.
 
 [목록](https://plugins.snapling.net/?lang=ko-KR)에서 `.snapling` 파일을 받아 두 번 클릭하고 내용을 확인하세요. 플러그인 화면에서 Ctrl + I로 여러 파일 선택, Tab으로 분류 전환, Page Up / Down으로 페이지 이동, F1로 상세 정보 확인, Ctrl + D로 홈 고정이 가능합니다.
 

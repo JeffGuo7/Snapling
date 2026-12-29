@@ -1,6 +1,6 @@
 //! Explicit, user-initiated Windows updates. A worker may prepare an installer,
 //! but only the still-open About window can authorize its launch.
-mod http;
+pub(super) mod http;
 use super::{
     lan,
     package::{self, INSTALLER, Workspace},

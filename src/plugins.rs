@@ -310,26 +310,11 @@ impl Plugin {
             return Err("插件格式版本暂不支持，当前支持 schema 1。".into());
         }
         let id = string(&raw, "id", 3, 64)?;
-        if !id.contains('.')
-            || !id.split('.').all(|part| {
-                !part.is_empty()
-                    && !part.starts_with('-')
-                    && !part.ends_with('-')
-                    && part
-                        .bytes()
-                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            })
-            || id.starts_with("system.")
-            || id.starts_with("snapling.")
-        {
+        if !valid_id(&id) {
             return Err("请使用独立插件 ID，例如 studio.word-count。".into());
         }
         let version = string(&raw, "version", 5, 20)?;
-        if version.split('.').count() != 3
-            || !version
-                .split('.')
-                .all(|n| n.parse::<u32>().is_ok_and(|v| v.to_string() == n))
-        {
+        if library::version(&version).is_none() {
             return Err("版本号应为三段数字，例如 1.0.0。".into());
         }
         let name = label(&raw["name"], 24)?;
@@ -431,6 +416,21 @@ impl Plugin {
     }
 }
 
+pub mod library;
+fn valid_id(id: &str) -> bool {
+    id.len() <= 64
+        && id.contains('.')
+        && !id.starts_with("system.")
+        && !id.starts_with("snapling.")
+        && id.split('.').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('-')
+                && !part.ends_with('-')
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        })
+}
 fn clean(value: &str, limit: usize) -> bool {
     value.chars().count() <= limit && !value.chars().any(|c| {
         let control = c.is_control() && !matches!(c, '\n' | '\r' | '\t');

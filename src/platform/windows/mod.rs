@@ -1044,6 +1044,7 @@ unsafe fn run() {
             QUIT if lan::defer_exit() => continue,
             QUIT => break,
             bar::OPEN => app.open_bar(),
+            bar::STORE_DONE if h == launch => app.store_done(),
             bar::REFRESH => app.refresh_catalog(),
             bar::BLUR if app.bar.visible && (w == 1 || GetForegroundWindow() != launch) => {
                 app.hide()
@@ -1092,6 +1093,15 @@ unsafe fn run() {
                     app.paint_controls();
                 }
             }
+            WM_LBUTTONUP if h == launch && app.bar.visible => {
+                let p = POINT {
+                    x: l as i16 as i32,
+                    y: (l >> 16) as i16 as i32,
+                };
+                if let Some(action) = app.bar.release_tile(p) {
+                    app.bar_action(action);
+                }
+            }
             WM_LBUTTONDOWN | WM_MOUSEMOVE | WM_LBUTTONDBLCLK if h == launch && app.bar.visible => {
                 let p = POINT {
                     x: l as i16 as i32,
@@ -1099,15 +1109,19 @@ unsafe fn run() {
                 };
                 let hit = app.bar.controls.hit(p);
                 if m == WM_MOUSEMOVE {
+                    let moving = app.bar.tile_motion(p);
                     if app.bar.controls.track(h, hit) {
                         app.bar.paint();
                     }
-                    if hit != Action::None {
-                        SetCursor(LoadCursorW(null_mut(), IDC_HAND));
+                    if moving || hit != Action::None {
+                        SetCursor(LoadCursorW(
+                            null_mut(),
+                            if moving { IDC_SIZEALL } else { IDC_HAND },
+                        ));
                     }
                 } else if m == WM_LBUTTONDBLCLK && app.bar.valid && hit == Action::None {
                     app.submit()
-                } else if m == WM_LBUTTONDOWN {
+                } else if m == WM_LBUTTONDOWN && !app.bar.press_tile(hit, p) {
                     app.bar_action(hit)
                 }
             }
@@ -1146,7 +1160,10 @@ unsafe fn run() {
                 }
             }
             WM_RBUTTONUP
-                if h == launch && app.bar.managing && !app.bar.translating && app.bar.visible =>
+                if h == launch
+                    && (app.bar.managing || app.bar.grid())
+                    && !app.bar.translating
+                    && app.bar.visible =>
             {
                 app.context_plugin(POINT {
                     x: l as i16 as i32,

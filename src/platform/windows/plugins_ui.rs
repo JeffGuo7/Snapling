@@ -7,14 +7,14 @@ static DIRTY: AtomicBool = AtomicBool::new(true);
 pub fn invalidate_catalog() {
     DIRTY.store(true, Ordering::Release);
 }
-fn config() -> PathBuf {
+pub(super) fn config() -> PathBuf {
     provider::config().with_file_name("plugins.json")
 }
 fn note() -> PathBuf {
     provider::config().with_file_name("note.txt")
 }
 
-unsafe fn confirm(title: &str, message: &str) -> bool {
+pub(super) unsafe fn confirm(title: &str, message: &str) -> bool {
     MessageBoxW(
         null_mut(),
         wide(message).as_ptr(),
@@ -119,7 +119,7 @@ fn permissions(p: &Plugin) -> &'static str {
     }
 }
 
-fn describe(p: &Plugin, previous: Option<&Plugin>) -> String {
+pub(super) fn describe(p: &Plugin, previous: Option<&Plugin>) -> String {
     use snapling::plugins::Difference;
     let change = if let Some(old) = previous {
         let action = match p.compare(old) {
@@ -280,6 +280,7 @@ impl App {
     }
     pub unsafe fn manage_plugins(&mut self) {
         self.bar.refresh_plugins();
+        self.bar.market.leave();
         self.bar.managing = true;
         self.bar.filter = Filter::All;
         self.bar.mode(false, "", tools::Position::default());
@@ -369,6 +370,7 @@ impl App {
             String::new()
         };
         if let Some(mut state) = saved {
+            state.store_tab = None;
             state.managing = true;
             state.filter = Filter::Imported;
             state.text = name;
@@ -391,10 +393,6 @@ impl App {
         SendMessageW(self.bar.edit, EM_SETSEL, 0, -1);
     }
 
-    pub(super) unsafe fn open_library(&mut self) {
-        self.hide();
-        about::open(self.host, snapling::about::Link::Plugins);
-    }
     pub(super) unsafe fn inspect_plugin(&mut self, index: usize, save: bool) {
         let Some(p) = self.bar.catalog.entries.get(index).cloned() else {
             return;
@@ -436,7 +434,7 @@ impl App {
         self.return_to_list(saved, row);
     }
     pub(super) unsafe fn plugin_menu(&mut self, index: usize) {
-        if !self.bar.managing || self.bar.translating {
+        if (!self.bar.managing && !self.bar.grid()) || self.bar.translating {
             return;
         }
         let Some(p) = self.bar.catalog.entries.get(index) else {
@@ -473,7 +471,11 @@ impl App {
             x: self.bar.width - z(20),
             y: z(114) + (self.bar.search.selected - self.bar.search.first) as i32 * z(50) + z(32),
         };
-        ClientToScreen(self.bar.hwnd, &mut pt);
+        if self.bar.grid() || self.bar.shopping() {
+            pt = cursor();
+        } else {
+            ClientToScreen(self.bar.hwnd, &mut pt);
+        }
         let cmd = TrackPopupMenu(
             menu,
             TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTALIGN | TPM_RIGHTBUTTON,

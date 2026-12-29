@@ -8,6 +8,9 @@ pub(super) const PLACEHOLDER: &str = "搜插件名称、别名、ID 或说明";
 impl Bar {
     pub(super) fn pages(&self) -> Pages {
         let z = |v: i32| (v * self.dpi + 48) / 96;
+        if self.grid() {
+            return self.grid_pages();
+        }
         let capacity = if self.work.bottom > self.work.top && self.dpi > 0 {
             ((self.work.bottom - self.work.top - z(132 + TABS)) / z(50)).clamp(1, 7) as usize
         } else {
@@ -16,7 +19,7 @@ impl Bar {
         Pages::new(self.search.results.len(), capacity)
     }
     pub(super) fn align_page(&mut self) {
-        if self.managing {
+        if self.managing || self.grid() {
             let pages = self.pages();
             self.search.first = pages.range(pages.page_of(self.search.selected)).start;
         }
@@ -41,7 +44,7 @@ impl Bar {
             return self.scroll_by(if forward { distance } else { -distance });
         }
         let index = self.search.selected;
-        let target = if self.managing {
+        let target = if self.managing || self.grid() {
             self.pages().jump(index, forward)
         } else if forward {
             (index + self.page).min(self.search.results.len().saturating_sub(1))
@@ -111,7 +114,6 @@ impl Bar {
         let z = |v: i32| (v * self.dpi + 48) / 96;
         let btn = |x, width| rect(x, foot + z(6), z(width), z(30));
         let pages = self.pages();
-        let current = pages.page_of(self.search.selected);
         let w = s.w;
         let compact = w < z(410);
         let import_width = if compact { 56 } else { 84 };
@@ -149,75 +151,12 @@ impl Bar {
                 s.rounded(zone, z(6), MINT);
             }
             let ink = if over { TEAL } else { MUTED };
-            let mut label = zone;
-            if !compact {
-                label.right -= z(14);
-            }
-            s.label(t("插件库"), label, z(13), ink, false);
-            if !compact {
-                let x = zone.right - z(22);
-                let y = zone.top + z(11);
-                let d = z(8);
-                s.stroke(&[(x, y + d), (x + d, y)], z(1).max(2), ink);
-                s.stroke(
-                    &[(x + z(1), y), (x + d, y), (x + d, y + d - z(1))],
-                    z(1).max(2),
-                    ink,
-                );
-            }
+            s.label(t("插件商店"), zone, z(12), ink, true);
         }
         if pages.total() > 1 {
             let edge = if w >= z(308) { lib } else { right };
             let start = z(back_width + 8);
-            let center = (start + edge) / 2;
-            let span = (edge - start - z(58)).clamp(z(40), z(68)) / 2;
-            let label = btn(center - z(28), 56);
-            if edge - start >= z(94) {
-                s.label(
-                    &format!("{} / {}", current + 1, pages.total()),
-                    label,
-                    z(12),
-                    DARK,
-                    true,
-                );
-            }
-            for forward in [false, true] {
-                let enabled = if forward {
-                    current + 1 < pages.total()
-                } else {
-                    current > 0
-                };
-                let action = Action::Page(forward);
-                let delta = if edge - start >= z(94) {
-                    z(28) + span / 2
-                } else {
-                    span / 2
-                };
-                let x = if forward {
-                    center + delta
-                } else {
-                    center - delta
-                };
-                let y = foot + z(21);
-                let zone = rect(x - span / 2, y - z(15), span, z(30));
-                let ink = if enabled {
-                    self.controls.add(zone, action);
-                    if self.controls.hover == action {
-                        s.rounded(zone, z(6), MINT);
-                        TEAL
-                    } else {
-                        DARK
-                    }
-                } else {
-                    color(0xb6c5cc)
-                };
-                let dx = if forward { z(2) } else { -z(2) };
-                s.stroke(
-                    &[(x - dx, y - z(4)), (x + dx, y), (x - dx, y + z(4))],
-                    z(2),
-                    ink,
-                );
-            }
+            self.page_controls(s, foot, start, edge);
         } else if lib - z(back_width + 8) >= z(147) {
             s.label(
                 t("回车打开   Ctrl + I 导入"),
@@ -225,6 +164,63 @@ impl Bar {
                 z(12),
                 MUTED,
                 false,
+            );
+        }
+    }
+
+    pub(super) fn page_controls(&mut self, s: &Surface, foot: i32, start: i32, edge: i32) {
+        let dpi = self.dpi;
+        let z = |v: i32| (v * dpi + 48) / 96;
+        let btn = |x, width| rect(x, foot + z(6), z(width), z(30));
+        let pages = self.pages();
+        let current = pages.page_of(self.search.selected);
+        let center = (start + edge) / 2;
+        let span = (edge - start - z(58)).clamp(z(40), z(68)) / 2;
+        let label = btn(center - z(28), 56);
+        if edge - start >= z(94) {
+            s.label(
+                &format!("{} / {}", current + 1, pages.total()),
+                label,
+                z(12),
+                DARK,
+                true,
+            );
+        }
+        for forward in [false, true] {
+            let enabled = if forward {
+                current + 1 < pages.total()
+            } else {
+                current > 0
+            };
+            let action = Action::Page(forward);
+            let delta = if edge - start >= z(94) {
+                z(28) + span / 2
+            } else {
+                span / 2
+            };
+            let x = if forward {
+                center + delta
+            } else {
+                center - delta
+            };
+            let y = foot + z(21);
+            let zone = rect(x - span / 2, y - z(15), span, z(30));
+            let ink = if enabled {
+                self.controls.add(zone, action);
+                if self.controls.hover == action {
+                    s.rounded(zone, z(6), MINT);
+                    TEAL
+                } else {
+                    DARK
+                }
+            } else {
+                color(0xb6c5cc)
+            };
+            let dx = if forward { z(2) } else { -z(2) };
+            s.stroke(
+                &[(x - dx, y - z(4)), (x + dx, y), (x - dx, y + z(4))],
+                z(2),
+                ink,
             );
         }
     }

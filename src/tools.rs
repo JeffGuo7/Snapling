@@ -162,6 +162,11 @@ pub enum Action {
     Manage,
     Install,
     Library,
+    Layout,
+    Listing(usize),
+    GetPlugin(usize),
+    StoreTab(u8),
+    Reload,
     Languages,
     About,
     Zoom(i8),
@@ -213,6 +218,7 @@ impl Action {
             | Action::Settings
             | Action::Plugin(_)
             | Action::Manage
+            | Action::Listing(_)
             | Action::Library
             | Action::About
             | Action::Languages

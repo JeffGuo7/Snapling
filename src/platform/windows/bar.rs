@@ -1,4 +1,9 @@
+#[path = "home.rs"]
+mod home;
+#[path = "market.rs"]
+mod market;
 use super::*;
+pub use market::STORE_DONE;
 use snapling::plugins::{Catalog, Change, Kind, Plugin, builtins};
 #[path = "plugin_browser.rs"]
 mod plugin_browser;
@@ -65,7 +70,16 @@ fn search_entries(
         "语言" | "界面语言" | "language" | "languages" | "言語" | "언어" | "字号" | "font" => {
             Some(Action::Languages)
         }
-        "插件库" | "插件市场" | "library" | "ストア" | "資料室" | "자료실"
+        "插件库"
+        | "插件商店"
+        | "plugin store"
+        | "store"
+        | "플러그인 스토어"
+        | "插件市场"
+        | "library"
+        | "ストア"
+        | "資料室"
+        | "자료실"
             if search.results.first() == Some(&Action::TranslateText) =>
         {
             Some(Action::Library)
@@ -211,6 +225,8 @@ pub struct Bar {
     pub controls: Controls,
     pub search: tools::Search,
     pub catalog: Catalog,
+    home: home::Home,
+    market: market::Market,
     pub(super) managing: bool,
     filter: Filter,
     pub(super) plugin: Option<usize>,
@@ -247,6 +263,7 @@ struct Resume {
     plugin: Option<usize>,
     managing: bool,
     filter: Filter,
+    store_tab: Option<u8>,
 }
 
 impl Bar {
@@ -276,6 +293,7 @@ impl Bar {
         Some(Self {
             hwnd,
             edit,
+            home: home::Home::load(),
             ..Self::default()
         })
     }
@@ -306,6 +324,7 @@ impl Bar {
             plugin: self.plugin,
             managing: self.managing,
             filter: self.filter,
+            store_tab: self.market.tab,
         })
     }
     pub fn reset(&mut self) {
@@ -325,6 +344,8 @@ impl Bar {
         if !self.visible {
             return;
         }
+        self.home.cancel();
+        self.market.leave();
         self.visible = false;
         DragAcceptFiles(self.hwnd, 0);
         ShowWindow(self.hwnd, SW_HIDE);
@@ -398,15 +419,6 @@ impl Bar {
             .min(self.work.right - self.work.left - z(12));
         self.page = ((self.work.bottom - self.work.top - z(126)) / z(50)).clamp(1, 6) as usize;
         self.edit_font();
-        SetWindowPos(
-            self.edit,
-            null_mut(),
-            z(57),
-            z(18),
-            (self.width - z(139)).max(1),
-            z(26),
-            SWP_NOZORDER | SWP_NOACTIVATE,
-        );
         self.visible = true;
         // Paint the restored view directly, without briefly flashing the home list.
         if let Some(saved) = resume {
@@ -416,9 +428,10 @@ impl Bar {
             self.plugin = saved.plugin;
             self.managing = saved.managing;
             self.filter = saved.filter;
+            self.market.tab = saved.store_tab;
             self.mode(saved.translating, &saved.text, saved.position);
         } else {
-            self.catalog.search(&mut self.search, "", false);
+            self.prepare_mode(false, "", tools::Position::default());
             self.paint();
         }
         // A consumed middle click may leave the source window in the foreground.
@@ -444,17 +457,15 @@ impl Bar {
     // The native edit paints its own caret and text. Repaint the surrounding
     // frame only when visible results, translation direction or controls change.
     fn update_query(&mut self, text: String) -> bool {
-        let mut repaint =
-            self.busy || self.valid || !self.body.is_empty() || self.controls.hover != Action::None;
+        let mut repaint = self.query.is_empty() != text.is_empty()
+            || self.busy
+            || self.valid
+            || !self.body.is_empty()
+            || self.controls.hover != Action::None;
         self.controls.hover = Action::None;
         self.reset();
         if !self.translating {
-            search_entries(
-                &self.catalog,
-                &mut self.pending_search,
-                &text,
-                self.managing.then_some(self.filter),
-            );
+            self.build_results(&text);
             repaint |= self.search != self.pending_search
                 || engine::direction(&self.query) != engine::direction(&text)
                 || self.search.results.iter().any(|action| match *action {
@@ -469,6 +480,23 @@ impl Bar {
         self.query = text;
         repaint
     }
+    fn build_results(&mut self, text: &str) {
+        if self.market.tab.is_some() {
+            self.market
+                .search(&mut self.pending_search, &self.catalog, text);
+        } else {
+            search_entries(
+                &self.catalog,
+                &mut self.pending_search,
+                text,
+                self.managing.then_some(self.filter),
+            );
+            if !self.managing && text.is_empty() {
+                self.home
+                    .arrange(&self.catalog, &mut self.pending_search.results);
+            }
+        }
+    }
     fn prepare_mode(&mut self, active: bool, text: &str, position: tools::Position) {
         self.translating = active;
         if !active {
@@ -477,13 +505,13 @@ impl Bar {
         self.reset();
         self.controls.hover = Action::None;
         self.query = text.to_string();
-        let query = if active { &self.return_query } else { text };
-        search_entries(
-            &self.catalog,
-            &mut self.search,
-            query,
-            self.managing.then_some(self.filter),
-        );
+        if active {
+            let previous = self.return_query.clone();
+            self.build_results(&previous);
+        } else {
+            self.build_results(text);
+        }
+        std::mem::swap(&mut self.search, &mut self.pending_search);
         self.search.restore(tools::TOOLS, position, self.page);
         self.align_page();
     }
@@ -502,6 +530,8 @@ impl Bar {
     fn cue(&self) {
         CUE.set(if let Some(p) = self.active_plugin() {
             p.summary().to_owned()
+        } else if self.shopping() {
+            t("在插件商店搜索").into()
         } else if self.managing && !self.translating {
             t(plugin_browser::PLACEHOLDER).into()
         } else {
@@ -516,12 +546,8 @@ impl Bar {
         self.cue();
         if !self.translating {
             let position = self.search.position(tools::TOOLS);
-            search_entries(
-                &self.catalog,
-                &mut self.search,
-                &self.query,
-                self.managing.then_some(self.filter),
-            );
+            self.build_results(&self.query.clone());
+            std::mem::swap(&mut self.search, &mut self.pending_search);
             self.search.restore(tools::TOOLS, position, self.page);
             self.align_page();
         }
@@ -564,7 +590,7 @@ impl Bar {
             return self.scroll_by(pixels);
         }
         let offset = self.wheel.delta(raw, 1);
-        if self.managing && self.pages().total() > 1 {
+        if (self.managing || self.grid()) && self.pages().total() > 1 {
             let mut changed = false;
             for _ in 0..offset.unsigned_abs().min(self.pages().total() as u32) {
                 changed |= self.turn_page(offset > 0);
@@ -581,6 +607,10 @@ impl Bar {
         let dpi = self.dpi;
         let z = |v: i32| (v * dpi + 48) / 96;
         let w = self.width;
+        if self.shopping() {
+            return self.draw_market();
+        }
+        let grid = self.grid();
         let managing = self.managing && !self.translating;
         let header = z(60) + if managing { z(plugin_browser::TABS) } else { 0 };
         let (slots, visible) = if managing {
@@ -617,12 +647,17 @@ impl Bar {
                 ) + z(29)
             }
         } else {
-            z(16) + row * slots as i32
+            if grid {
+                z(self.grid_height())
+            } else {
+                z(16) + row * slots as i32
+            }
         };
         let foot = header + content;
         let h = foot + z(42);
         let previous = self.previous_row.take().filter(|_| {
-            !self.translating
+            !grid
+                && !self.translating
                 && FRAME.with_borrow(|f| f.as_ref().is_some_and(|s| s.w == w && s.h == h))
         });
         let s = Surface::frame(w, h)?;
@@ -644,6 +679,9 @@ impl Bar {
                 }
                 s.icon(1, z(16), z(15), z(30));
             }
+            if !self.managing && !self.translating && self.query.is_empty() {
+                self.layout_button(&s);
+            }
             languages::globe(&s, &mut self.controls, w - z(76), z(15), dpi);
             s.close_button(&mut self.controls, rect(w - z(41), z(15), z(30), z(30)));
             if managing {
@@ -652,6 +690,9 @@ impl Bar {
             } else if content > 0 {
                 s.fill(rect(pad, header, w - 2 * pad, 1), HAIRLINE);
             }
+        }
+        if grid {
+            self.draw_grid(&s, header, foot);
         }
         let controls = &mut self.controls;
         if self.translating {
@@ -663,7 +704,7 @@ impl Bar {
                     &mut self.scroll,
                 );
             }
-        } else {
+        } else if !grid {
             if self.search.results.is_empty() {
                 s.label(
                     if self.query.is_empty() && self.filter == Filter::Imported {
@@ -726,8 +767,8 @@ impl Bar {
                         tools::Icon::Plugin(106),
                     ),
                     Action::Library => (
-                        t("插件库"),
-                        t("在浏览器中查找、下载或投稿插件"),
+                        t("插件商店"),
+                        t("搜索、安装和更新插件"),
                         tools::Icon::Plugin(106),
                     ),
                     Action::Install => (
@@ -1051,10 +1092,36 @@ impl Bar {
         Some(s)
     }
 
+    unsafe fn fit_edit(&self) {
+        let z = |n: i32| (n * self.dpi + 48) / 96;
+        let mut current = RECT::default();
+        GetClientRect(self.edit, &mut current);
+        let width = (self.width
+            - z(
+                if self.managing || self.translating || !self.query.is_empty() {
+                    139
+                } else {
+                    174
+                },
+            ))
+        .max(1);
+        if current.right != width || current.bottom != z(26) {
+            SetWindowPos(
+                self.edit,
+                null_mut(),
+                z(57),
+                z(18),
+                width,
+                z(26),
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
     pub unsafe fn paint(&mut self) {
         if !self.visible {
             return;
         }
+        self.fit_edit();
         let Some(s) = self.draw(tools::TOOLS) else {
             return;
         };
@@ -1127,6 +1194,7 @@ impl App {
                 plugin: None,
                 managing: false,
                 filter: Filter::All,
+                store_tab: None,
             })
         });
         if action == Action::Wake {
@@ -1200,6 +1268,11 @@ impl App {
             self.bar.align_page();
         }
         match action {
+            Action::Layout => self.bar.layout(),
+            Action::Listing(i) => self.view_listing(i),
+            Action::GetPlugin(i) => self.get_listing(i),
+            Action::StoreTab(tab) => self.bar.store_tab(tab),
+            Action::Reload => self.bar.reload(),
             Action::Manage => self.manage_plugins(),
             Action::Languages => self.language_menu(),
             Action::Zoom(delta) => {
@@ -1225,6 +1298,7 @@ impl App {
             }
             Action::TranslateText => self.translate_query(),
             Action::Submit => self.submit(),
+            Action::Back if self.bar.shopping() => self.bar.leave_market(),
             Action::Back if !self.bar.translating && self.bar.managing => {
                 self.bar.managing = false;
                 self.bar.filter = Filter::All;
@@ -1265,7 +1339,12 @@ impl App {
         }
     }
     pub unsafe fn context_plugin(&mut self, p: POINT) {
-        if let Action::Plugin(i) | Action::Pin(i) | Action::More(i) = self.bar.controls.hit(p) {
+        if let Action::Listing(i) | Action::GetPlugin(i) = self.bar.controls.hit(p) {
+            self.bar.search.select(Action::Listing(i), self.bar.page);
+            self.listing_key(i, VK_APPS);
+        } else if let Action::Plugin(i) | Action::Pin(i) | Action::More(i) =
+            self.bar.controls.hit(p)
+        {
             self.plugin_menu(i);
         }
     }
@@ -1276,6 +1355,12 @@ impl App {
             VK_RETURN | VK_ESCAPE | VK_UP | VK_DOWN | VK_PRIOR | VK_NEXT
         ) || (ctrl && matches!(key, VK_HOME | VK_END | VK_L))
         {
+            return true;
+        }
+        if self.bar.grid() && matches!(key, VK_LEFT | VK_RIGHT | VK_APPS | VK_F1) {
+            return true;
+        }
+        if self.bar.shopping() && key == VK_F5 {
             return true;
         }
         if key == VK_F2
@@ -1291,7 +1376,7 @@ impl App {
         if !self.bar.translating && ctrl && key == VK_I {
             return true;
         }
-        self.bar.managing
+        (self.bar.managing || (self.bar.grid() && ctrl && matches!(key, VK_D | VK_DELETE | VK_S)))
             && !self.bar.translating
             && (matches!(key, VK_TAB | VK_F1 | VK_APPS)
                 || (ctrl
@@ -1314,12 +1399,44 @@ impl App {
                     self.bar.paint()
                 }
             }
+            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN if self.bar.grid() => {
+                let cols = self.bar.columns() as i32;
+                let delta = match key {
+                    VK_LEFT => -1,
+                    VK_RIGHT => 1,
+                    VK_DOWN => cols,
+                    _ => -cols,
+                };
+                if self.bar.step(delta) {
+                    self.bar.paint();
+                }
+            }
             VK_UP | VK_DOWN => {
                 if self.bar.step(if key == VK_UP { -1 } else { 1 }) {
                     self.bar.paint();
                 }
             }
             _ if repeated => (),
+            VK_F5 if self.bar.shopping() => self.bar.reload(),
+            VK_RETURN | VK_F1 | VK_D | VK_DELETE | VK_S | VK_APPS if self.bar.shopping() => {
+                if let Action::Listing(i) = self.bar.search.current() {
+                    self.listing_key(i, key);
+                }
+            }
+            VK_TAB | VK_1..=VK_4 if self.bar.shopping() => {
+                let index = if key == VK_TAB {
+                    (self.bar.market.tab.unwrap_or_default()
+                        + if GetKeyState(VK_SHIFT as i32) < 0 {
+                            3
+                        } else {
+                            1
+                        })
+                        % 4
+                } else {
+                    (key - VK_1) as u8
+                };
+                self.bar.store_tab(index)
+            }
             VK_F2 => self.language_menu(),
             VK_OEM_PLUS | VK_ADD => self.bar_action(Action::Zoom(1)),
             VK_OEM_MINUS | VK_SUBTRACT => self.bar_action(Action::Zoom(-1)),
@@ -1348,7 +1465,7 @@ impl App {
                 };
                 self.bar.filter(filters[at]);
             }
-            VK_F1 | VK_APPS | VK_S | VK_D | VK_DELETE if managing => {
+            VK_F1 | VK_APPS | VK_S | VK_D | VK_DELETE if managing || self.bar.grid() => {
                 if let Action::Plugin(i) = self.bar.search.current() {
                     match key {
                         VK_APPS => self.plugin_menu(i),
@@ -1420,6 +1537,10 @@ fn dynamic_rows_and_scroll() {
         let mut bar = Bar {
             dpi,
             width: z(516),
+            home: home::Home {
+                list: true,
+                ..Default::default()
+            },
             page: 6,
             ..Default::default()
         };
@@ -1635,7 +1756,7 @@ fn find_settings_without_changing_the_empty_launcher_or_submitting_text() {
         bar.update_query(text.into());
         assert_eq!(bar.search.current(), first);
     }
-    assert_eq!(bar.search.results.len(), tools::TOOLS.len());
+    assert_eq!(bar.search.results.len(), tools::TOOLS.len() + 2);
 }
 
 #[test]

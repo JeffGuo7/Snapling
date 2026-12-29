@@ -2,7 +2,7 @@
   "zh-CN": {
     "label": "隐私政策",
     "title": "轻划隐私政策",
-    "date": "2026 年 12 月 28 日生效",
+    "date": "2026 年 12 月 29 日生效",
     "intro": "轻划由独立开发者维护。你可以不注册轻划账号使用本地工具。轻划不内置广告或使用分析服务。以下内容说明在什么操作下，你的数据会离开本机。",
     "sections": [
       [
@@ -23,7 +23,7 @@
       ],
       [
         "可选插件与局域网",
-        "本地插件处理你提供的数据。库存核对在本机读取选定的表格，按你的操作写出结果。只有主动开始局域网传输才会建立共享。网络内能访问共享地址并持有链接的人可收发文件。此通道使用未加密的 HTTP，请仅在可信网络使用，勿分享敏感文件。停止共享可阻止后续访问，但不会撤回已接收的文件。"
+        "打开或刷新插件商店时，轻划会向 plugins.snapling.net 请求目录并缓存在本机。安装或更新时只请求所选插件的文件。搜索词和已安装列表留在本机。本地插件处理你提供的数据。库存核对在本机读取选定的表格，按你的操作写出结果。只有主动开始局域网传输才会建立共享。网络内能访问共享地址并持有链接的人可收发文件。此通道使用未加密的 HTTP，请仅在可信网络使用，勿分享敏感文件。停止共享可阻止后续访问，但不会撤回已接收的文件。"
       ],
       [
         "更新、网站与联系",
@@ -38,7 +38,7 @@
   "en-US": {
     "label": "Privacy policy",
     "title": "Snapling privacy policy",
-    "date": "Effective December 28, 2026",
+    "date": "Effective December 29, 2026",
     "intro": "Snapling is maintained by an independent developer. Local tools work without a Snapling account. There are no built-in ads or usage analytics. These are the actions that can send data off your device.",
     "sections": [
       [
@@ -59,7 +59,7 @@
       ],
       [
         "Optional plugins and the local network",
-        "Local plugins process your input. Inventory check reads selected tables locally and exports on request. Starting LAN transfer opens a share. Anyone with the link and network access can exchange files. Traffic uses unencrypted HTTP. Use a trusted network and avoid sensitive files. Stopping a share does not revoke files already received."
+        "Opening or refreshing the plugin store can fetch the catalog from plugins.snapling.net and cache it locally. Installing or updating requests the selected plugin file. Searches and the list of installed plugins stay on your device. Local plugins process your input. Inventory check reads selected tables locally and exports on request. Starting LAN transfer opens a share. Anyone with the link and network access can exchange files. Traffic uses unencrypted HTTP. Use a trusted network and avoid sensitive files. Stopping a share does not revoke files already received."
       ],
       [
         "Updates, sites and support",
@@ -74,7 +74,7 @@
   "ja-JP": {
     "label": "プライバシーポリシー",
     "title": "Snapling プライバシーポリシー",
-    "date": "2026年12月28日施行",
+    "date": "2026年12月29日施行",
     "intro": "Snapling は個人開発者が運営しています。ローカル機能には Snapling アカウントは不要です。広告や利用状況解析の機能は組み込んでいません。以下にデータが端末の外へ送られる操作を説明します。",
     "sections": [
       [
@@ -95,7 +95,7 @@
       ],
       [
         "プラグインと LAN",
-        "ローカルプラグインは端末で入力を処理します。在庫照合は選択した表を読み込み、指示に応じて出力します。LAN 転送を開始するとリンクを持ちネットワークからアクセスできる人とファイルを交換できます。暗号化されていない HTTP を使うため、信頼できるネットワークに限定し、機密ファイルは扱わないでください。共有を停止しても転送済みのファイルは回収できません。"
+        "ストアを開くか再読み込みすると、plugins.snapling.net から一覧を取得して端末に保存することがあります。インストールや更新時には選択したプラグインをダウンロードします。検索語と導入済みの一覧は端末内に留まります。ローカルプラグインは端末で入力を処理します。在庫照合は選択した表を読み込み、指示に応じて出力します。LAN 転送を開始するとリンクを持ちネットワークからアクセスできる人とファイルを交換できます。暗号化されていない HTTP を使うため、信頼できるネットワークに限定し、機密ファイルは扱わないでください。共有を停止しても転送済みのファイルは回収できません。"
       ],
       [
         "更新、サイト、お問い合わせ",
@@ -110,7 +110,7 @@
   "ko-KR": {
     "label": "개인정보 처리방침",
     "title": "Snapling 개인정보 처리방침",
-    "date": "2026년 12월 28일 시행",
+    "date": "2026년 12월 29일 시행",
     "intro": "Snapling은 개인 개발자가 관리합니다. 로컬 도구는 Snapling 계정 없이 사용할 수 있습니다. 앱에 광고나 사용 분석 기능을 넣지 않았습니다. 아래에서 어떤 동작으로 데이터가 기기 밖으로 전송되는지 설명합니다.",
     "sections": [
       [
@@ -131,7 +131,7 @@
       ],
       [
         "플러그인과 LAN",
-        "로컬 플러그인은 입력을 기기에서 처리합니다. 재고 대조는 선택한 표를 읽고 요청할 때 결과를 저장합니다. LAN 전송을 시작하면 네트워크에서 공유 주소에 접근할 수 있고 링크를 가진 사람이 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰하는 네트워크에서만 사용하고 민감한 파일은 전송하지 마세요. 공유를 중지해도 이미 전송한 파일은 회수되지 않습니다."
+        "스토어를 열거나 새로 고치면 plugins.snapling.net에서 목록을 받아 기기에 저장할 수 있습니다. 설치나 업데이트 시 선택한 플러그인 파일을 받습니다. 검색어와 설치 목록은 기기에만 보관됩니다. 로컬 플러그인은 입력을 기기에서 처리합니다. 재고 대조는 선택한 표를 읽고 요청할 때 결과를 저장합니다. LAN 전송을 시작하면 네트워크에서 공유 주소에 접근할 수 있고 링크를 가진 사람이 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰하는 네트워크에서만 사용하고 민감한 파일은 전송하지 마세요. 공유를 중지해도 이미 전송한 파일은 회수되지 않습니다."
       ],
       [
         "업데이트, 웹사이트 및 문의",
