@@ -172,6 +172,7 @@ impl Registry {
                 }
                 Step::Duplicates { source, .. } => find(source).is_ok(),
                 Step::Match { key, .. } => find(key).is_ok(),
+                Step::Lookup { .. } => return false, // a single header cannot establish a source sheet
                 _ => true,
             };
             if !ok {
@@ -195,12 +196,16 @@ impl Registry {
         }
         true
     }
-    pub fn contextual(&self, lang: usize, grid: Option<&crate::grid::Grid>) -> Vec<Value> {
+    pub fn contextual(&self, lang: usize, book: Option<&crate::book::Book>) -> Vec<Value> {
         self.items
             .values()
             .map(|item| {
                 let mut info = item.summary(lang);
-                info["matches"] = json!(grid.is_some_and(|g| self.fits(g, &item.plans[lang])));
+                let plan = &item.plans[lang];
+                info["matches"] = json!(book.is_some_and(|b| match plan.steps.as_slice() {
+                    [step @ Step::Lookup { .. }] => crate::grid::lookup::resolve(b, step).is_ok(),
+                    _ => self.fits(b.grid(), plan),
+                }));
                 info
             })
             .collect()

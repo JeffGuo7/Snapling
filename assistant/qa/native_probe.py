@@ -29,7 +29,7 @@ def run():
         if result.returncode != 73:
             raise RuntimeError(f"{lang}: native probe failed, exit {result.returncode}")
         print(
-            f"{lang}: native WebView typed task, clarification, mouse edit, review, undo passed",
+            f"{lang}: native WebView typed task, clarification, edit, cross-sheet review, approval and undo passed",
             flush=True,
         )
 

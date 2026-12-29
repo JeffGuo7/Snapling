@@ -2,6 +2,33 @@
 const tags = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR'];
 const languages = ['简体中文', 'English', '日本語', '한국어'];
 const labels = String.raw`
+lookupDone|已补 {0} 格，跳过 {1} 格。|Filled {0} · Skipped {1}|{0} セルを補完、{1} セルをスキップ|{0}개 입력 · {1}개 건너뜀
+lookupDemo|试用跨表补全|Try sheet matching|シート照合を試す|시트 대조 체험
+lookup|匹配补全|Match and fill|照合して補完|대조해 채우기
+lookupIntro|从同一文件的另一张表按编号等信息匹配。只补空白，先预览再确认。|Match by an ID or another shared column in this workbook. Preview before filling empty cells.|同じブックの別シートと番号などを照合します。空欄に入れる内容を先に確認できます。|같은 파일의 다른 시트에서 번호 등으로 대조해요. 빈칸에 넣을 값을 먼저 확인하세요.
+lookupSheet|从哪张表查找|Reference sheet|参照するシート|참조 시트
+lookupPick|请选择工作表|Choose a sheet|シートを選択|시트 선택
+lookupMatch|按哪一列匹配|Match by|照合する列|기준 열
+lookupFields|补全哪些列|Fill blanks in|補完する列|채울 열
+lookupLimit|一次最多选 8 列。|Select up to 8 columns.|一度に 8 列まで選択できます。|한 번에 최대 8개 열을 선택하세요.
+lookupPreview|预览匹配|Preview matches|照合結果を見る|미리 보기
+lookupReview|核对补全内容|Review matches|補完内容を確認|채울 내용 확인
+lookupPath|从「{0}」按「{1}」匹配到「{2}」|Match {0} to {2} by {1}|「{0}」から「{1}」で「{2}」と照合|‘{0}’에서 ‘{1}’ 기준으로 ‘{2}’에 대조
+lookupKept|保留已有内容 {0} 格。只用可见行中的唯一匹配。|Existing values kept · {0}. Unique matches in visible rows only.|入力済みの {0} セルはそのままです。表示行で 1 件だけ一致した値を使います。|입력된 셀 {0}개를 유지해요. 표시된 행에서 하나만 일치하는 값만 사용해요.
+lookupCalculated|另有 {0} 格跟随重算。|Recalculated cells · {0}.|ほかに {0} セルが再計算されます。|셀 {0}개도 다시 계산돼요.
+lookupFound|待填 {0}|Matched {0}|補完 {0}|일치 {0}
+lookupSkipped|已跳过 {0}|Skipped {0}|対象外 {0}|건너뜀 {0}
+lookupValue|准备填入|Proposed value|補完する値|채울 값
+lookupWhy|跳过原因|Reason|理由|사유
+lookupOrigin|来源|Source|参照元|출처
+lookupCommit|填入 {0} 格|Fill cells · {0}|{0} セルに入力|셀 {0}개 채우기
+lookupKey|缺少可用的匹配值|No usable key|照合する値なし|기준값 없음
+lookupMissing|资料表里找不到|No match|一致なし|일치 항목 없음
+lookupDuplicate|资料表有多条匹配|Multiple matches|複数一致|여러 항목이 일치
+lookupNoValue|来源为空或不可用|Missing or restricted source value|参照先が空欄または制限あり|값이 비었거나 제한됨
+lookupLocked|该格不可编辑|Read-only cell|編集不可|읽기 전용 셀
+lookupFull|指定列没有可补的空白。|No empty cells in those columns.|指定した列に空欄はありません。|지정한 열에 빈칸이 없어요.
+lookupUnavailable|需要同一文件里的两张表，匹配列和待补列须同名且可用。请检查表头与空白。|Choose two sheets in this file with matching headers for the key and the fields to fill. Check for empty cells.|同じファイル内の 2 シートで照合列と補完列の見出しを揃え、空欄を確認してください。|같은 파일의 두 시트에 기준 열과 채울 열의 이름이 같아야 해요. 머리글과 빈칸을 확인하세요.
 new|新任务|New task|新しいタスク|새 작업
 drop|想处理哪张表？|Which spreadsheet are we working on?|どの表を編集しますか？|어떤 표를 편집할까요?
 intro|拖入 XLSX、CSV 或 TSV。改动先放在草稿里。|Drop an XLSX, CSV or TSV file. Changes stay in a draft.|XLSX、CSV、TSV をドロップ。変更はまず下書きに保存されます。|XLSX, CSV, TSV를 놓으세요. 변경 사항은 초안에만 적용돼요.

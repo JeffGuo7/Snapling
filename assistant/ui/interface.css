@@ -354,12 +354,19 @@ button.danger {
   border-radius: 10px;
   padding-inline: 19px;
 }
-#demo {
+.practice {
   margin-top: 4px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+.practice button {
   font-size: 13px;
   gap: 5px;
 }
-#demo .iconSvg {
+.practice .iconSvg {
   width: 14px;
   height: 14px;
 }
@@ -1315,7 +1322,7 @@ body.working #app {
   .homeBody p {
     margin-top: 4px;
   }
-  #demo {
+  .practice {
     margin-top: 0;
   }
   #pager {
@@ -1696,5 +1703,151 @@ dialog.wide {
   #questionText {
     font-size: 13px;
     line-height: 18px;
+  }
+}
+
+/* Workbook matching reuses the review dialog and only renders one page. */
+.lookupFields {
+  margin: 0;
+  border: 1px solid var(--edge);
+  padding: 8px;
+  border-radius: 10px;
+  min-inline-size: 0;
+}
+.lookupFields legend {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink);
+  padding: 0 5px;
+}
+#dlgBody label.lookupCheck {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  border-radius: 7px;
+  padding: 7px;
+  cursor: pointer;
+}
+.lookupCheck:hover {
+  background: var(--shade);
+}
+.lookupCheck span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lookupCheck small {
+  margin-left: auto;
+  flex: none;
+}
+#dlgBody label.lookupCheck input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--pine);
+}
+.lookupTitle {
+  overflow-wrap: anywhere;
+}
+#dlgBody p.lookupNote {
+  color: var(--quiet);
+  font-size: 12px;
+  margin-top: -9px;
+}
+.lookupLink {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--pine);
+  background: var(--shade);
+  padding: 10px;
+}
+.lookupLink svg:last-child {
+  margin-left: auto;
+}
+.lookupBar,
+.lookupTabs,
+.lookupNav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lookupBar {
+  justify-content: space-between;
+  gap: 8px;
+}
+.lookupTabs {
+  padding: 3px;
+  background: var(--shade);
+  border-radius: 10px;
+}
+.lookupTabs button {
+  color: var(--quiet);
+  font-size: 13px;
+  padding: 5px 11px;
+  min-height: 29px;
+}
+.lookupTabs [aria-pressed='true'] {
+  color: var(--pine);
+  font-weight: 650;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(4 50 36/0.09);
+}
+.lookupLine {
+  display: grid;
+  grid-template-columns: minmax(66px, 0.95fr) minmax(0, 1fr) minmax(0, 1.7fr) minmax(46px, 0.68fr);
+  font-size: 13px;
+  align-items: center;
+  padding: 7px 12px;
+  gap: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.lookupLine + .lookupLine {
+  border-top: 1px solid var(--edge);
+}
+.lookupList.skip .lookupLine {
+  grid-template-columns: minmax(66px, 0.95fr) minmax(0, 1fr) minmax(0, 2.4fr);
+}
+.lookupLine > span {
+  min-width: 0;
+}
+.lookupLine:not(.diffHead):hover {
+  background: var(--shade);
+}
+.lookupLine .origin,
+.lookupLine.diffHead {
+  font-size: 12px;
+  color: var(--quiet);
+}
+.lookupLine .lookupWhy {
+  color: var(--body);
+}
+.lookupLine .changeAt {
+  font-size: 12px;
+}
+.lookupLine .newValue {
+  font-weight: 600;
+  color: var(--pine);
+}
+@media (max-width: 520px) {
+  .lookupLine {
+    gap: 6px;
+    padding: 7px;
+    font-size: 12px;
+  }
+  .lookupTabs button {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+}
+@media (forced-colors: active) {
+  .lookupTabs button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
   }
 }

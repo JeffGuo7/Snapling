@@ -32,6 +32,13 @@ pub enum Step {
         column: String,
         value: String,
     },
+    /// A single, explicitly reviewed local join against a different visible
+    /// sheet of the same workbook. Headers must exist on both sides.
+    Lookup {
+        sheet: String,
+        key: String,
+        columns: Vec<String>,
+    },
     Set {
         column: String,
         row: u32,
@@ -79,6 +86,7 @@ impl Step {
     pub fn target(&self) -> Option<&str> {
         match self {
             Self::Trim { column } => column.as_deref(),
+            Self::Lookup { .. } => None,
             Self::Fill { column, .. }
             | Self::Assign { column, .. }
             | Self::Replace { column, .. }
@@ -106,6 +114,23 @@ impl Step {
         }
         let ok = match self {
             Self::Trim { .. } => true,
+            Self::Lookup {
+                sheet,
+                key,
+                columns,
+            } => {
+                let field = |s: &str| valid_name(s) && !s.trim().starts_with('@');
+                valid_name(sheet)
+                    && field(key)
+                    && (1..=8).contains(&columns.len())
+                    && columns.iter().enumerate().all(|(i, c)| {
+                        field(c)
+                            && !key.trim().eq_ignore_ascii_case(c.trim())
+                            && columns[..i]
+                                .iter()
+                                .all(|prev| !prev.trim().eq_ignore_ascii_case(c.trim()))
+                    })
+            }
             Self::Set { row, value, .. } => *row > 0 && visible(value, 4096),
             Self::Match {
                 key, equals, value, ..
@@ -150,6 +175,9 @@ impl Plan {
             return Err("steps");
         }
         for step in &self.steps {
+            if self.steps.len() != 1 && matches!(step, Step::Lookup { .. }) {
+                return Err("steps");
+            }
             step.validate()?;
         }
         Ok(())

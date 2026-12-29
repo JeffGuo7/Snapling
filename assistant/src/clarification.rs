@@ -145,6 +145,9 @@ impl Session {
         if !visible(request, 2048) {
             return Err("invalid");
         }
+        if let [step @ Step::Lookup { .. }] = plan.steps.as_slice() {
+            return self.preview_lookup(revision, step, stop);
+        }
         match self.perform(revision, &plan, stop) {
             Ok(()) => Ok(json!({"applied":true})),
             Err("missingValue") => {

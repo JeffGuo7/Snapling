@@ -13,6 +13,7 @@ pub struct Session {
     pub location: Option<String>,
     target: Option<String>,
     pub(crate) question: Option<crate::clarification::Question>,
+    pub(crate) lookup: Option<crate::grid::lookup::Preview>,
     pub page: usize,
     pub changes_only: bool,
     saved: Vec<Arc<Draft>>,
@@ -55,6 +56,7 @@ impl Session {
         self.location = None;
         self.target = None;
         self.question = None;
+        self.lookup = None;
     }
     pub fn check(&self, revision: u64) -> Result<()> {
         if revision == self.revision {
@@ -139,6 +141,10 @@ impl Session {
         if cancel() {
             return Err("cancelled");
         }
+        self.commit_draft(draft)
+    }
+    pub(crate) fn commit_draft(&mut self, draft: Draft) -> Result<()> {
+        let book = self.book.as_mut().ok_or("noBook")?;
         let rest: usize = book
             .sheets
             .iter()
@@ -189,10 +195,11 @@ impl Session {
             json!({"name":b.name,"sample":b.is_sample(),"sheet":b.index,"changed":b.changed(),"unsaved":self.unsaved(),
                 "copySaved":self.copied && !self.unsaved(),"canReplace":b.can_replace(),"formulaColumns":b.formula_columns(),"copyOnly":b.copy_only(),
                 "changesOnly":self.changes_only,
+                "canMatch":crate::grid::lookup::compatible(b),
                 "sheets":b.sheets.iter().map(|s|json!({"name":s.name,"changed":s.draft.changes.len()})).collect::<Vec<_>>(),
                 "view":info,"suggestions":intent::suggestions(g,self.language,b.sample)})
         });
-        json!({"question":self.question.as_ref().map(|q|q.display()),"target":self.target,"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.contextual(self.language,self.book.as_ref().map(Book::grid))})
+        json!({"question":self.question.as_ref().map(|q|q.display()),"target":self.target,"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.contextual(self.language,self.book.as_ref())})
     }
 }
 

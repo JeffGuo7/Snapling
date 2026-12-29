@@ -33,10 +33,31 @@ description: 清理商品名并计算小计
 
 载入后，可点对应工具或输入“运行清理商品名并计算小计”。在示例订单中第一行应得到 79.8。修改数量会重新计算，单次运行可整体撤销。这个声明式子集借鉴 [Agent Skills 的目录形式](https://agentskills.io/specification)，不解释任意自然语言指令。现成例子有[中文](examples/zh-CN/sample-orders/SKILL.md)、[English](examples/en-US/sample-orders/SKILL.md)、[日本語](examples/ja-JP/sample-orders/SKILL.md)和[한국어](examples/ko-KR/sample-orders/SKILL.md)。它们使用同一个 ID，选择与工作表匹配的版本。
 
-- 支持 `trim`、`fill`、`assign`、`replace`、`addColumn`、`set`、`match`、`calculate`、`shipping`、`duplicates` 和 `extension`。准确参数见[动作定义](src/action.rs)与[计划契约](src/planner.rs)。`match` 需要唯一匹配。`@B` 表示可见的 B 列。`set` 的 `row` 是文件中的行号。
+- 支持 `trim`、`fill`、`assign`、`replace`、`addColumn`、`set`、`match`、`lookup`、`calculate`、`shipping`、`duplicates` 和 `extension`。准确参数见[动作定义](src/action.rs)与[计划契约](src/planner.rs)。`match` 需要唯一匹配。`@B` 表示可见的 B 列。`set` 的 `row` 是文件中的行号。
 - `op: skill` 只用于外部计划引用已经批准的步骤。Skill 不能嵌套 Skill 或创建新权限。展开后的完整动作数也不得超过 8。任一步骤失败都不提交本轮草稿。
 - 同一窗口最多载入 24 个扩展。每份文件不超过 32 KiB。推荐工具只根据表头推断，数据格式仍需真正执行时检查。内置指令优先，有重名时请显式用 ID。当前草稿或撤销记录仍依赖的计算插件不能移除。
 - “试用扩展”只在示例表中按需列出相邻 `examples/*.snapling-action` 和 `examples/<语言>/<目录>/SKILL.md`。不自动批准，不扫描系统技能库。
+
+## 让 Skill 提议跨表补全
+
+新建 `product-match/SKILL.md`。下面的示例能在“试用跨表补全”中定位资料表，换成你自己的表名和字段名即可复用。
+
+````markdown
+---
+name: product-match
+description: 匹配商品信息
+---
+
+按货号检查发货单需要补入的商品名和单价。让用户先检查资料来源。
+
+```snapling-actions
+{"steps":[{"op":"lookup","sheet":"商品资料","key":"货号","columns":["商品名","单价"]}]}
+```
+````
+
+`lookup` 只能单独提议。它只访问同一工作簿中另一张可见表，`key` 是双方共有的列名，`columns` 含 1 到 8 个不同的待补列名。列名需要明确，不能用列号、匹配列本身、重复表头或其他文件路径代替。与 `match` 的指定值修改不同，补入值必须有唯一的来源。编号按已读取的内容和数据类型精确匹配。确认时才把可用值一次写入草稿。
+
+无论入口是点击、打字、语音、已载入的 Skill 还是经同意的模型或 MCP 计划，预览都由本机生成，每页 8 项。计划不能自己确认，不能包含路径、脚本和写盘请求。关掉预览、切换工作表或产生新预览都会让旧确认失效。跨表数据不会作为工具结果回传给规划服务，标准输入输出模式的单表工具也不提供这个动作。
 
 ## 自定义两列计算
 

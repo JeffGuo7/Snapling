@@ -120,3 +120,57 @@ fn synthetic_orders() {
         );
     }
 }
+
+#[test]
+#[ignore = "opt-in cross-sheet measurement in the release profile"]
+fn synthetic_dispatch() {
+    const ROWS: usize = 20_000;
+    let mut a = String::from("SKU,Name,Price,Quantity");
+    let mut b = String::from("Name,SKU,Price");
+    for i in 0..ROWS {
+        write!(&mut a, "\nP{i:05},,,2").unwrap();
+        let j = ROWS - i - 1;
+        write!(&mut b, "\nItem{j:05},P{j:05},39.9").unwrap();
+    }
+    let mut book = Book::text(&a).unwrap();
+    let mut other = Book::text(&b).unwrap();
+    other.grid_mut().name = "Catalog".into();
+    book.sheets.extend(other.sheets);
+    let original = book.export().unwrap();
+    let mut s = Session::default();
+    let tick = Instant::now();
+    s.load(Book::xlsx(original).unwrap());
+    let read = tick.elapsed().as_millis();
+    let tick = Instant::now();
+    let result = s
+        .turn(
+            s.revision,
+            "Fill Name and Price from Catalog by SKU",
+            None,
+            &|| false,
+        )
+        .unwrap();
+    let preview = tick.elapsed().as_millis();
+    let bytes = result.to_string().len();
+    assert!(bytes < 4096);
+    assert_eq!(result["lookup"]["fill"], ROWS * 2);
+    assert_eq!(result["lookup"]["deferred"], 0);
+    assert!(!s.unsaved());
+    let tick = Instant::now();
+    s.confirm_lookup(s.revision, &|| false).unwrap();
+    let confirm = tick.elapsed().as_micros();
+    assert_eq!(s.document().unwrap().changed(), 2 * ROWS);
+    let tick = Instant::now();
+    let xlsx = s.document().unwrap().export().unwrap();
+    let export = tick.elapsed().as_millis();
+    let verified = Book::xlsx(xlsx).unwrap();
+    assert_eq!(verified.grid().source(1, 1), "Item00000");
+    assert_eq!(verified.grid().source(ROWS, 1), "Item19999");
+    assert_eq!(verified.grid().source(ROWS / 2, 2), "39.9");
+    assert_eq!(verified.sheets[1].source(1, 0), "Item19999");
+    s.history(true).unwrap();
+    assert!(!s.unsaved());
+    eprintln!(
+        "dispatch rows={ROWS} read_ms={read} preview_ms={preview} confirm_us={confirm} export_verify_ms={export} preview_bytes={bytes}"
+    );
+}

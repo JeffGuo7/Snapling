@@ -49,6 +49,17 @@ def service(use_json=False):
         ) -> Plan:
             """Synthetic local operation, no external services."""
             calls.append((instruction, headers, headerRow, operators, locale))
+            if instruction == "find product details":
+                return Plan(
+                    steps=[
+                        {
+                            "op": "lookup",
+                            "sheet": "商品资料",
+                            "key": "货号",
+                            "columns": ["商品名", "单价"],
+                        }
+                    ]
+                )
             if instruction == "unsafe":
                 return Plan(steps=[{"op": "save", "path": "invalid"}])
             if instruction == "with question":
@@ -168,6 +179,49 @@ def test(use_json):
         )
 
 
+def preview_only():
+    with service(True) as (port, messages, calls), native() as (page, p):
+        click(page, "#lookupDemo")
+        page.locator("#model").click()
+        page.locator("#menu button").last.click()
+        page.fill("dialog input", str(port))
+        page.locator("#dlgActions button.primary").click()
+        enter(page, "按货号从商品资料补全商品名和单价")
+        assert page.locator(".lookupTabs").count() and not messages
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(120)
+        wait(page)
+        enter(page, "find product details")
+        until(page, "dlg.open")
+        assert not messages
+        assert "商品资料" not in page.inner_text("#dlgBody")
+        click(page, "#dlgActions .primary")
+        assert calls == [
+            (
+                "find product details",
+                ["货号", "商品名", "单价", "数量", "订单号"],
+                1,
+                [],
+                "zh-CN",
+            )
+        ]
+        assert page.locator(".lookupTabs").count() and not page.evaluate("doc.unsaved")
+        sent = len(messages)
+        assert val(page, "C2") == "" and val(page, "B2") == ""
+        click(page, ".lookupTabs [data-target=skipped]")
+        click(page, "#dlgActions .primary")
+        assert val(page, "C2") == "39.9" and val(page, "B5") == ""
+        click(page, "#undo")
+        assert len(messages) == sent and len(calls) == 1
+        assert not page.evaluate("doc.unsaved")
+        close(p)
+        assert p.wait(timeout=10) == 0
+        print(
+            "PASS planner receives only active headers, authorized lookup stays local through confirmation and undo"
+        )
+
+
 if __name__ == "__main__":
     test(False)
     test(True)
+    preview_only()

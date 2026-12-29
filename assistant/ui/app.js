@@ -119,7 +119,7 @@ function notify(value, err = false, action = null) {
     };
   }
   hide('notice', false);
-  toastTimer = setTimeout(() => hide('notice'), err ? 6500 : 3400);
+  toastTimer = setTimeout(() => hide('notice'), err || action ? 6500 : 3400);
 }
 $('dismiss').onclick = () => hide('notice');
 function busy(request) {
@@ -335,11 +335,13 @@ function setup() {
       state.excel && ['sheet', t('excel'), () => request('excelWindows'), keyName + '+Shift+O'],
       ['paste', t('paste'), paste, keyName + '+V'],
       ['play', t('demo'), () => request('demo')],
+      ['lookup', t('lookupDemo'), () => request('lookupDemo')],
       doc && ['table', t('header'), changeHeader],
       doc && ['x', t('close'), () => request('close')],
     ]);
   $('open').onclick = () => request('open');
   $('demo').onclick = () => request('demo');
+  $('lookupDemo').onclick = () => request('lookupDemo');
   $('paste').onclick = paste;
   $('excel').onclick = () => request('excelWindows');
   $('copy').onclick = () => request('copy');
@@ -544,6 +546,7 @@ function symbol(op) {
       extension: 'extension',
       shipping: 'formula',
       duplicates: 'duplicates',
+      lookup: 'lookup',
       trim: 'trim',
       fill: 'fill',
       replace: 'change',
@@ -566,6 +569,7 @@ function stepTitle(s) {
       ' → 0'
     );
   if (s.op === 'extension') return s.id + '   ' + s.inputs.map(colName).join(', ') + ' → ' + c;
+  if (s.op === 'lookup') return t('lookup') + '  ' + s.sheet + ' · ' + s.key + ' → ' + s.columns.join(', ');
   if (s.op === 'duplicates') return t('duplicates') + '   ' + colName(s.source) + ' → ' + c;
   if (s.op === 'replace') return c + '   ' + s.from + ' → ' + (s.to || t('emptyCell'));
   if (s.op === 'match')
@@ -864,6 +868,155 @@ function chooseExcel(titles, ctx) {
   });
   pickerDialog(t('fromExcel'), [make('p', '', t('excelNote')), ...options], options[0]);
 }
+function pickLookup() {
+  if (pending) return;
+  if (dlg.open) dlg.close();
+  request('lookupSources');
+}
+function setupLookup(sheets, preset) {
+  const source = make('select');
+  const key = make('select');
+  const list = make('fieldset', 'lookupFields');
+  const checkboxes = () => Array.from(list.querySelectorAll('input:checked'));
+  const sourceField = fieldLabel(t('lookupSheet'), source);
+  const keyField = fieldLabel(t('lookupMatch'), key);
+  const checked = () => checkboxes().map((c) => c.value);
+  const go = dialog(
+    t('lookup'),
+    [make('p', '', t('lookupIntro')), sourceField, keyField, list],
+    t('lookupPreview'),
+    () =>
+      request('step', { step: { op: 'lookup', sheet: source.value, key: key.value, columns: checked() } }),
+    source,
+    true,
+  );
+  function update() {
+    const n = checkboxes().length;
+    go.disabled = !key.value || n < 1 || n > 8;
+    for (const input of list.querySelectorAll('input')) input.disabled = !input.checked && n >= 8;
+  }
+  const fields = () => sheets.find((s) => s.name === source.value)?.fields || [];
+  function updateFields() {
+    list.replaceChildren(make('legend', '', t('lookupFields')));
+    const available = fields().filter((f) => f.name !== key.value && f.blanks);
+    keyField.hidden = !fields().length;
+    list.hidden = !key.value;
+    for (const f of available) {
+      const label = make('label', 'lookupCheck');
+      const box = make('input');
+      box.type = 'checkbox';
+      box.value = f.name;
+      box.checked = preset
+        ? preset.columns.some((c) => c.toLowerCase() === f.name.toLowerCase())
+        : available.length <= 8;
+      box.onchange = update;
+      label.append(box, make('span', '', f.name), make('small', '', t('blanks', f.blanks)));
+      list.append(label);
+    }
+    if (available.length > 8) list.append(make('small', '', t('lookupLimit')));
+    update();
+  }
+  function updateKeys() {
+    const choices = fields().filter((f) => fields().some((other) => other.name !== f.name && other.blanks));
+    const candidates = choices.filter((f) =>
+      /(?:^id$|^sku$|(?:\s|_)id$|code$|编号$|单号$|货号$|编码$|コード$|番号$|品番$|번호$|코드$)/iu.test(
+        f.name,
+      ),
+    );
+    const preferred =
+      choices.find((f) => f.name.toLowerCase() === preset?.key?.toLowerCase()) ||
+      (candidates.length === 1 ? candidates[0] : choices.find((f) => !f.blanks));
+    key.replaceChildren();
+    for (const f of choices) key.add(new Option(f.name, f.name, false, f === preferred));
+    updateFields();
+  }
+  if (sheets.length > 1) source.add(new Option(t('lookupPick'), ''));
+  for (const s of sheets) source.add(new Option(s.name, s.name));
+  source.onchange = updateKeys;
+  key.onchange = updateFields;
+  updateKeys();
+}
+function reviewLookup(data, focus) {
+  const path = t('lookupPath', data.sheet, data.field, data.target);
+  const text =
+    t('lookupKept', data.kept) + (data.recalculated ? ' ' + t('lookupCalculated', data.recalculated) : '');
+  const bar = make('div', 'lookupBar');
+  const tabs = make('div', 'lookupTabs');
+  const page = (skipped, start, anchor) =>
+    request('lookupPage', { skipped, start }, { restoreLookupFocus: anchor });
+  for (const skipped of [false, true]) {
+    const name = skipped ? 'skipped' : 'found';
+    const count = skipped ? data.deferred : data.fill;
+    const b = button(t(skipped ? 'lookupSkipped' : 'lookupFound', count), () => page(skipped, 0, name));
+    b.dataset.target = name;
+    b.setAttribute('aria-pressed', String(skipped === data.skipped));
+    b.disabled = !count;
+    tabs.append(b);
+  }
+  bar.append(tabs);
+  if (data.total > data.size) {
+    const turn = (forward) => {
+      const name = forward ? 'next' : 'prev';
+      const b = button(
+        '',
+        () => page(data.skipped, data.start + (forward ? 1 : -1) * data.size, name),
+        'icon',
+      );
+      b.dataset.target = name;
+      b.append(icon(forward ? 'right' : 'left'));
+      tip(b, t(name));
+      b.disabled = forward ? data.start + data.size >= data.total : data.start === 0;
+      return b;
+    };
+    const count = make(
+      'small',
+      '',
+      Math.floor(data.start / data.size + 1) + ' / ' + Math.ceil(data.total / data.size),
+    );
+    count.setAttribute('aria-live', 'polite');
+    const group = make('div', 'lookupNav');
+    group.append(turn(false), count, turn(true));
+    bar.append(group);
+  }
+  const results = make('div', 'diffList lookupList' + (data.skipped ? ' skip' : ''));
+  results.setAttribute('role', 'table');
+  results.setAttribute('aria-label', path);
+  const head = make('div', 'lookupLine diffHead');
+  head.setAttribute('role', 'row');
+  for (const title of [
+    t('location'),
+    data.field,
+    ...(data.skipped ? [t('lookupWhy')] : [t('lookupValue'), t('lookupOrigin')]),
+  ]) {
+    const col = make('span', '', title);
+    col.setAttribute('role', 'columnheader');
+    head.append(col);
+  }
+  results.append(head);
+  for (const line of data.lines) {
+    const row = make('div', 'lookupLine');
+    row.setAttribute('role', 'row');
+    const loc = make('span', 'changeAt', line.cell);
+    loc.append(make('small', '', line.field));
+    loc.title = line.cell + ' · ' + line.field;
+    row.append(loc, make('span', '', line.key ?? '—'));
+    if (line.reason) row.append(make('span', 'lookupWhy', t(line.reason)));
+    else row.append(make('span', 'newValue', line.value), make('span', 'origin', line.source));
+    for (const cell of row.children) cell.setAttribute('role', 'cell');
+    results.append(row);
+  }
+  const selected =
+    bar.querySelector('[data-target="' + focus + '"]:enabled') ||
+    (focus ? bar.querySelector('[aria-pressed="true"]') : null);
+  dialog(
+    t('lookupReview'),
+    [make('strong', 'lookupTitle', path), make('p', 'lookupNote', text), bar, results],
+    data.fill ? t('lookupCommit', data.fill) : null,
+    data.fill ? () => request('confirmLookup') : null,
+    selected,
+  );
+  dlg.classList.add('wide');
+}
 function columnReport() {
   const list = colSelect(false, active?.dataset?.col ? '@' + active.dataset.col : null);
   dialog(
@@ -928,6 +1081,11 @@ function report(data) {
     }
     nodes.push(row);
   }
+  if (!view.locked && !data.single && doc.canMatch && data.items.some((c) => c.blanks)) {
+    const fill = button('', pickLookup, 'lookupLink');
+    fill.append(icon('lookup'), make('span', '', t('lookup')), icon('right'));
+    nodes.unshift(fill);
+  }
   if (data.single) nodes.push(make('small', '', t('statsNote')));
   else if (!any) nodes.unshift(make('p', '', t('clean')));
   if (view.hidden) nodes.push(make('small', '', t('hidden')));
@@ -941,6 +1099,7 @@ function actions() {
         null,
         ['trim', t('trim'), () => editStep('trim')],
         ['fill', t('fill'), () => editStep('fill')],
+        doc.canMatch && !view.locked && ['lookup', t('lookup'), pickLookup],
         ['formula', t('calculate'), () => editStep('calculate')],
         ['change', t('substitute'), () => editStep('replace')],
         ['duplicates', t('duplicates'), () => editStep('duplicates')],
@@ -951,6 +1110,7 @@ function actions() {
         ['folder', t('open'), () => request('open')],
         ['paste', t('paste'), paste],
         ['play', t('demo'), () => request('demo')],
+        ['lookup', t('lookupDemo'), () => request('lookupDemo')],
         null,
       ];
   menu(
@@ -1335,6 +1495,7 @@ function renderGrid(ctx) {
     'paste',
     'drop',
     'demo',
+    'lookupDemo',
     'sheet',
     'header',
     'chooseEncoding',
@@ -1438,6 +1599,12 @@ function suggest() {
     b.append(icon('extension'), make('span', '', t('tryTools')));
     list.append(b);
   }
+  if (doc.canMatch && view.rows.some((row) => row.cells.some((c) => !c.locked && !c.text))) {
+    const lookup = button('', pickLookup, 'lookupSuggestion');
+    lookup.append(icon('lookup'), make('span', '', t('lookup')));
+    tip(lookup, t('lookupIntro'));
+    list.append(lookup);
+  }
   if (doc.formulaColumns && doc.unsaved) {
     const b = button('', () => setDraft(t('copyLinked')), 'copyFormula');
     b.append(icon('formula'), make('span', '', t('copyLinked')));
@@ -1471,9 +1638,18 @@ function render(ctx, extra) {
   localize();
   if (
     extra?.loaded ||
-    ['close', 'sheet', 'undo', 'redo', 'step', 'pluginStep', 'local', 'confirmPlan', 'replace'].includes(
-      ctx.kind,
-    )
+    [
+      'close',
+      'sheet',
+      'undo',
+      'redo',
+      'step',
+      'pluginStep',
+      'local',
+      'confirmPlan',
+      'confirmLookup',
+      'replace',
+    ].includes(ctx.kind)
   )
     savedLabel = '';
   if (extra?.saved) savedLabel = t('saved', extra.saved);
@@ -1518,7 +1694,9 @@ function render(ctx, extra) {
     setDraft('');
   } else if (extra?.loaded) {
     const keep = ctx.returnToInput || (!ctx.hadDoc && !ctx.fromCell && cmd.value.trim());
-    setDraft(ctx.nextDraft ?? (keep ? cmd.value : extra.demo ? doc.suggestions[0] || '' : ''));
+    setDraft(
+      ctx.nextDraft ?? (keep ? cmd.value : extra.practice || (extra.demo ? doc.suggestions[0] || '' : '')),
+    );
   } else if (ctx.kind === 'close') setDraft('');
   else if (ctx.kind === 'acceptPlugin') {
     notify(t('added'));
@@ -1534,9 +1712,21 @@ function render(ctx, extra) {
     $('scroll').scrollLeft = saved.left;
     $('scroll').scrollTop = saved.top;
   }
+  if (extra?.practice && cmd.value === extra.practice) cmd.select();
   if (extra?.demo && !extra.initial && cmd.value === doc?.suggestions?.[0]) cmd.select();
+  if (extra?.lookupDone) {
+    const { filled, skipped, first } = extra.lookupDone;
+    const next = first
+      ? [
+          t('goTo', first.cell),
+          () => request('page', { start: first.index, changes: false }, { after: first.cell }),
+        ]
+      : null;
+    notify(t('lookupDone', filled, skipped), false, next);
+  }
   if (extra?.warning) notify(message(extra.warning), true);
   needsDismiss = !!(
+    extra?.lookup ||
     extra?.examples ||
     extra?.desktop ||
     extra?.encodings ||
@@ -1550,6 +1740,8 @@ function render(ctx, extra) {
   if (extra?.share) openShare(extra);
   if (extra?.examples) showExtensions(extra.examples);
   if (extra?.review) approve(extra.review);
+  if (extra?.lookupSources) setupLookup(extra.lookupSources, extra.lookupIntent);
+  if (extra?.lookup) reviewLookup(extra.lookup, ctx.restoreLookupFocus);
   fit();
 }
 function reply(msg) {
@@ -1579,6 +1771,11 @@ function reply(msg) {
     return;
   }
   if (msg.extra?.dismissed) return;
+  if (ctx.kind === 'lookupPage') {
+    if (dlg.open && msg.extra?.lookup) reviewLookup(msg.extra.lookup, ctx.restoreLookupFocus);
+    else request('dismiss');
+    return;
+  }
   if (msg.extra?.headers) {
     headerPicker(msg.extra.headers);
     return;

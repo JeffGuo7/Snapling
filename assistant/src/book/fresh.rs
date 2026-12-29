@@ -8,22 +8,10 @@ use std::{
 };
 use zip::{ZipWriter, write::SimpleFileOptions};
 
-const PARTS: [(&str, &str); 5] = [
-    (
-        "[Content_Types].xml",
-        r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>"#,
-    ),
+const PARTS: [(&str, &str); 2] = [
     (
         "_rels/.rels",
         r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
-    ),
-    (
-        "xl/workbook.xml",
-        r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>"#,
-    ),
-    (
-        "xl/_rels/workbook.xml.rels",
-        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#,
     ),
     (
         "xl/styles.xml",
@@ -37,7 +25,7 @@ const PARTS: [(&str, &str); 5] = [
     ),
 ];
 
-pub(super) fn create(grid: &Grid, linked: bool) -> Result<Vec<u8>> {
+fn render_sheet(grid: &Grid, linked: bool) -> Result<String> {
     let links = super::links::Links::new(grid, linked)?;
     let d = &grid.draft;
     let end = letters(d.width - 1);
@@ -90,11 +78,66 @@ pub(super) fn create(grid: &Grid, linked: bool) -> Result<Vec<u8>> {
         xml,
         r#"</sheetData><autoFilter ref="A{header}:{end}{last}"/></worksheet>"#
     );
+    Ok(xml)
+}
+
+pub(super) fn create(sheets: &[Grid], linked: bool) -> Result<Vec<u8>> {
+    if sheets.is_empty() || sheets.len() > 32 {
+        return Err(BAD);
+    }
+    let mut types = String::from(
+        r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>"#,
+    );
+    let mut book = String::from(
+        r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>"#,
+    );
+    let mut rels = String::from(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="styles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+    );
     let mut z = ZipWriter::new(Cursor::new(Vec::new()));
-    for (path, v) in PARTS
-        .into_iter()
-        .chain([("xl/worksheets/sheet1.xml", xml.as_str())])
-    {
+    let mut remaining = 48 * 1024 * 1024usize;
+    for (i, g) in sheets.iter().enumerate() {
+        let n = i + 1;
+        let name = &g.name;
+        if !crate::action::valid_name(name)
+            || name.encode_utf16().count() > 31
+            || name.contains(['[', ']', ':', '*', '?', '/', '\\'])
+            || name.starts_with('\'')
+            || name.ends_with('\'')
+            || sheets[..i]
+                .iter()
+                .any(|s| s.name.eq_ignore_ascii_case(name))
+        {
+            return Err(BAD);
+        }
+        let name = quick_xml::escape::escape(name.as_str());
+        let path = format!("worksheets/sheet{n}.xml");
+        let _ = write!(
+            types,
+            r#"<Override PartName="/xl/{path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#
+        );
+        let _ = write!(
+            book,
+            r#"<sheet name="{name}" sheetId="{n}" r:id="rId{n}"/>"#
+        );
+        let _ = write!(
+            rels,
+            r#"<Relationship Id="rId{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="{path}"/>"#
+        );
+        let xml = render_sheet(g, linked)?;
+        remaining = remaining.checked_sub(xml.len()).ok_or(BIG)?;
+        z.start_file(format!("xl/{path}"), SimpleFileOptions::default())
+            .map_err(|_| BAD)?;
+        z.write_all(xml.as_bytes()).map_err(|_| BAD)?;
+    }
+    types.push_str("</Types>");
+    book.push_str(r#"</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>"#);
+    rels.push_str("</Relationships>");
+    for (path, v) in PARTS.into_iter().chain([
+        ("[Content_Types].xml", types.as_str()),
+        ("xl/workbook.xml", book.as_str()),
+        ("xl/_rels/workbook.xml.rels", rels.as_str()),
+    ]) {
         z.start_file(path, SimpleFileOptions::default())
             .map_err(|_| BAD)?;
         z.write_all(v.as_bytes()).map_err(|_| BAD)?;

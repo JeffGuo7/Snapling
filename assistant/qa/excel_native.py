@@ -36,7 +36,13 @@ def running():
 
 @contextmanager
 def owned_excel():
+    # Quit() may return before a previous disposable instance disappears
+    # from the process list. Observe only, never close an existing session.
+    end = time.monotonic() + 3
     before = running()
+    while before and time.monotonic() < end:
+        time.sleep(0.1)
+        before = running()
     if before:
         raise RuntimeError(
             "Close Excel before running this isolated compatibility test"

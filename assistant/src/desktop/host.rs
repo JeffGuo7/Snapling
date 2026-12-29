@@ -277,6 +277,9 @@ impl Host {
         }
         let rev = input["revision"].as_u64().ok_or("stale")?;
         self.session.check(rev)?;
+        if !matches!(kind, "lookupPage" | "confirmLookup") {
+            self.session.clear_lookup();
+        }
         #[cfg(windows)]
         if kind != "excelRead" {
             self.excel.clear();
@@ -299,6 +302,11 @@ impl Host {
         if matches!(kind, "local" | "share") {
             use snapling_assistant::conversation::{Shortcut, shortcut};
             let command = text(input, "command")?;
+            if kind == "share"
+                && let Some(result) = self.session.lookup_command(rev, command, stop)
+            {
+                return result;
+            }
             if let Some(control) = shortcut(command) {
                 if matches!(control, Shortcut::Copy | Shortcut::FormulaCopy) {
                     let mut result = self.copy(control == Shortcut::FormulaCopy, stop)?;
@@ -312,6 +320,11 @@ impl Host {
         }
         match kind {
             "dismiss" => return Ok(json!({"dismissed":true})),
+            "lookupDemo" => {
+                let (book, prompt) = Book::lookup_example(self.session.language)?;
+                self.load(book, stop)?;
+                return Ok(json!({"loaded":true,"practice":prompt}));
+            }
             "demo" => {
                 self.load(Book::sample(self.session.language)?, stop)?;
                 return Ok(json!({"demo":true,"loaded":true}));
@@ -402,6 +415,15 @@ impl Host {
             "header" => self
                 .session
                 .header(u32::try_from(number(input, "row")?).map_err(|_| "row")?)?,
+            "lookupSources" => return self.session.lookup_sources(stop),
+            "lookupPage" => {
+                return self.session.lookup_page(
+                    rev,
+                    input["skipped"].as_bool().ok_or("invalid")?,
+                    number(input, "start")?,
+                );
+            }
+            "confirmLookup" => return self.session.confirm_lookup(rev, stop),
             "review" => {
                 let grid = self.session.document()?.grid();
                 return Ok(json!({"diff":grid.review(number(input,"start")?)}));

@@ -17,6 +17,7 @@ pub const CONTRACT: &str = r#"You suggest edits to a local spreadsheet. Return a
 {"op":"addColumn","column":"Status","value":"Open"} (new)
 {"op":"match","key":"SKU","equals":"A12","column":"Qty","value":"3"} (one unique exact match)
 {"op":"set","row":3,"column":"Qty","value":"2"} (one absolute row)
+{"op":"lookup","sheet":"Catalog","key":"SKU","columns":["Name","Price"]} (sole step, only when user names a source sheet; preview fills blanks)
 {"op":"replace","column":"Color","from":"a","to":"b"}
 {"op":"calculate","column":"Total","expression":"[Price]*[Qty]+[Shipping]"}
 {"op":"shipping","column":"Shipping","expression":"[Price]*[Qty]","base":"6","threshold":"100"} (free at or above threshold)

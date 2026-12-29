@@ -82,6 +82,10 @@ impl<'a, F: Fn() -> bool> Evaluator<'a, F> {
     }
     pub(super) fn step(&mut self, d: &mut Draft, step: &Step) -> Result<()> {
         *self.at = None;
+        if matches!(step, Step::Lookup { .. }) {
+            // Joins have a dedicated preview plus consent boundary in Session.
+            return Err("lookupReview");
+        }
         let g = self.grid;
         let mut changed = BTreeSet::new();
         if step.derived() {
@@ -191,6 +195,14 @@ impl<'a, F: Fn() -> bool> Evaluator<'a, F> {
                 }
             }
         }
+        self.recalculate(d, changed)
+    }
+
+    pub(super) fn recalculate(
+        &mut self,
+        d: &mut Draft,
+        mut changed: BTreeSet<usize>,
+    ) -> Result<()> {
         *self.at = None;
         // Reorder by dependencies on every rule change. A chain is rejected
         // as a whole if it would make an existing result depend on itself.

@@ -24,6 +24,7 @@ pub mod intent;
 
 pub mod session;
 
+mod lookup;
 pub mod planner;
 
 pub mod mcp;

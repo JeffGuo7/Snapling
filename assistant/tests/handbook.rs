@@ -52,3 +52,38 @@ fn walkthrough_skill_is_a_real_self_contained_extension() {
     let g = s.document().unwrap().grid();
     assert_eq!(g.text(&g.draft, 1, 5), "119.7");
 }
+
+#[test]
+fn reference_skill_in_the_guide_requires_local_review() {
+    let raw = EXTENSIONS
+        .split("````markdown\n")
+        .nth(2)
+        .unwrap()
+        .split_once("\n````")
+        .unwrap()
+        .0;
+    let mut s = Session::default();
+    s.load(Book::lookup_example(0).unwrap().0);
+    s.registry.add(Contribution::decode(raw).unwrap()).unwrap();
+    let response = s
+        .turn(s.revision, "运行匹配商品信息", None, &|| false)
+        .unwrap();
+    assert_eq!(response["lookup"]["fill"], 7);
+    assert_eq!(response["lookup"]["deferred"], 5);
+    assert!(!s.unsaved());
+    s.confirm_lookup(s.revision, &|| false).unwrap();
+    assert_eq!(s.document().unwrap().changed(), 7);
+}
+
+#[test]
+fn all_four_lookup_prompts_match_the_practice_files() {
+    for lang in 0..4 {
+        let (b, prompt) = Book::lookup_example(lang).unwrap();
+        assert!(README.contains(prompt));
+        let mut s = Session::default();
+        s.language = lang;
+        s.load(b);
+        let result = s.turn(s.revision, prompt, None, &|| false).unwrap();
+        assert_eq!(result["lookup"]["fill"], 7);
+    }
+}

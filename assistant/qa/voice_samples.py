@@ -106,7 +106,21 @@ def run():
 if __name__ == "__main__":
     import sys
 
-    if "--plugin" in sys.argv:
+    if "--lookup" in sys.argv:
+        for file in voices(
+            QA / "synthesis-lookup",
+            "Huihui",
+            [
+                "按货号从商品资料补全商品名和单价。",
+                "请帮我按货号补全商品名和单价。",
+                "从商品资料按货号补全商品名和单价。",
+                "按编号补全。",
+                "打开桌面上的发货清单，按货号补全商品名和单价。",
+                "按货号匹配补全商品名和单价。",
+            ],
+        ):
+            print(recognize(file), flush=True)
+    elif "--plugin" in sys.argv:
         for file in voices(
             QA / "synthesis-plugin", "Huihui", ["运行满三件打九折。", "满三件打九折。"]
         ):

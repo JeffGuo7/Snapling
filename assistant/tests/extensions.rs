@@ -136,9 +136,7 @@ fn custom_action_discovery_is_revocable_and_cannot_shadow_a_local_command() {
     s.registry
         .add(make("discount-test", "测试三件九折"))
         .unwrap();
-    let matches = |s: &Session| {
-        s.registry.contextual(0, s.document().ok().map(Book::grid))[0]["matches"] == true
-    };
+    let matches = |s: &Session| s.registry.contextual(0, s.document().ok())[0]["matches"] == true;
     assert!(!matches(&s));
     for raw in [
         "售价\t数量\n10\t3",
@@ -183,7 +181,7 @@ fn header_matching_resolves_new_outputs_in_step_order_without_running_any_operat
     let mut s = Session::default();
     s.load(Book::text(DEMO[0]).unwrap());
     s.registry.add(Contribution::decode(&raw).unwrap()).unwrap();
-    let hints = || s.registry.contextual(0, s.document().ok().map(Book::grid));
+    let hints = || s.registry.contextual(0, s.document().ok());
     assert_eq!(hints()[0]["matches"], true);
     assert!(s.document().unwrap().grid().draft.changes.is_empty());
     s.turn(s.revision, "sample-orders", None, &|| false)

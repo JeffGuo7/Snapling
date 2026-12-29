@@ -1,6 +1,7 @@
 //! Immutable source records and copy-on-write drafts. A candidate must pass
 //! every step (including dependency recalculation) before entering history.
 mod evaluate;
+pub(crate) mod lookup;
 use super::{
     Result,
     action::{Plan, Step},

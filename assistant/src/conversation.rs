@@ -351,6 +351,9 @@ impl Session {
         if stop() {
             return Err("cancelled");
         }
+        if let Some(result) = self.lookup_command(revision, text, stop) {
+            return result;
+        }
         let turn = route(self, text, focus)?;
         match turn {
             Turn::Review => {

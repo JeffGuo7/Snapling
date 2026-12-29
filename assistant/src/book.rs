@@ -3,6 +3,7 @@
 mod fresh;
 mod links;
 mod ooxml;
+mod practice;
 mod save;
 mod text;
 use super::{Result, grid::Grid};
@@ -187,7 +188,7 @@ impl Book {
     fn checked_copy(&self, linked: bool) -> Result<Vec<u8>> {
         let bytes = match self.source.as_ref() {
             Some(source) => ooxml::patch(source, &self.sheets, linked)?,
-            None => fresh::create(self.grid(), linked)?,
+            None => fresh::create(&self.sheets, linked)?,
         };
         if bytes.len() > MAX_BYTES {
             return Err(BIG);

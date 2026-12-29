@@ -184,6 +184,77 @@ def record(folder):
     print("PASS original untouched, XLSX reopened with linked values, layout preserved")
 
 
+def record_match(folder):
+    """One utterance from a clean window to an auditable, partial fill."""
+    from match import build, check_result
+
+    source = folder / "发货清单.xlsx"
+    result = folder / "发货清单 · 已补全.xlsx"
+    build(source)
+    before = source.read_bytes()
+    os.environ["SNAPLING_QA_DESKTOP"] = str(folder)
+    audio = "synthesis-lookup/task-5.wav"
+    with native(pcm=synth(audio)) as (page, p):
+        dev = page.context.new_cdp_session(page)
+        dev.send(
+            "Emulation.setDeviceMetricsOverride",
+            {"width": 884, "height": 676, "deviceScaleFactor": 1.5, "mobile": False},
+        )
+        video = Recording(folder, page)
+        video.caption("告诉轻划，哪份文件要补哪些内容")
+        page.hover("#mic")
+        video.snap(0.88, 0.25)
+        video.say(audio, "发货清单", True)
+        video.commit()
+        until(page, "dlg.open")
+        assert page.locator(".excelOption").count() == 1
+        video.caption("先核对文件名，也可以改这句指令")
+        page.hover(".excelOption")
+        video.snap(2.16, 0.23)
+        click(page, ".excelOption")
+        until(page, "dlg.open && !!document.querySelector('.lookupTabs') && !pending")
+        assert page.evaluate("!doc.unsaved && !view.changed")
+        assert "风铃茶杯" in page.inner_text(".lookupList")
+        video.caption("每个待填的值都能查到来源")
+        page.mouse.move(745, 126)
+        video.snap(2.74, 0.3)
+        page.hover(".lookupTabs [data-target=skipped]")
+        video.snap(0.43)
+        click(page, ".lookupTabs [data-target=skipped]")
+        video.caption("同号多条，或缺少资料，留空等人判断")
+        page.mouse.move(751, 137)
+        assert page.locator(".lookupWhy").count() == 5
+        video.snap(2.64, 0.26)
+        page.hover("#dlgActions .primary")
+        video.snap(0.52)
+        click(page, "#dlgActions .primary")
+        assert val(page, "B2") == "风铃茶杯" and val(page, "B5") == ""
+        video.caption("一次补 7 格，原有名称和单价保留")
+        video.snap(1.85, 0.22)
+        page.hover("#noticeAction")
+        video.snap(0.47)
+        click(page, "#noticeAction")
+        assert page.evaluate("active?.dataset.address==='B5'")
+        video.caption("直接定位缺口，核对后再保存副本")
+        video.snap(1.58, 0.22)
+        page.hover("#copy")
+        video.snap(0.6)
+        page.locator("#copy").click()
+        choose(p, result)
+        wait(page)
+        assert page.evaluate("doc.copySaved && !doc.unsaved")
+        page.mouse.move(280, 393)
+        video.snap(1.94, 0.35)
+        video.write()
+        close(p)
+        assert p.wait(timeout=10) == 0
+    assert before == source.read_bytes()
+    check_result(result)
+    print(
+        "PASS spoken desktop picker, 7 verified matches, 5 exceptions, workbook preserved"
+    )
+
+
 def render(folder):
     data = json.loads((folder / "timeline.json").read_text(encoding="utf8"))
     frames = data["frames"]
@@ -222,7 +293,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             ("Number", 1380, 1104, f"{i + 1:02}   /   {len(captions):02}"),
         ):
             info += f"Dialogue: 0,{timestamp(start)},{timestamp(end)},{style},,0,0,0,,{{\\pos({x},{y})}}{text}\n"
-    info += f"Dialogue: 0,0:00:00.00,{timestamp(duration)},Tag,,0,0,0,,{{\\pos(60,1156)}}轻划助手     /     Windows 本地预览     ·     示例订单与合成语音     ·     操作节选\n"
+    info += f"Dialogue: 0,0:00:00.00,{timestamp(duration)},Tag,,0,0,0,,{{\\pos(60,1156)}}轻划助手     /     Windows 本地预览     ·     示例表格与合成语音     ·     操作节选\n"
     (folder / "captions.ass").write_text(info, encoding="utf-8-sig")
     flags = [
         "ffmpeg",
@@ -292,10 +363,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 if __name__ == "__main__":
     import sys
 
-    if len(sys.argv) == 1:
+    if sys.argv[1:] in ([], ["--match"]):
         directory = Path(mkdtemp(prefix="rehearsal-", dir=QA))
         print(directory, flush=True)
-        record(directory)
+        (record_match if "--match" in sys.argv else record)(directory)
     else:
         directory = (QA / sys.argv[1]).resolve()
         assert directory.parent == QA.resolve() and directory.name.startswith(
