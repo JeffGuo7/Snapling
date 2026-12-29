@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 from statistics import median
+from tempfile import TemporaryDirectory
 
 import psutil
 import win32con
@@ -46,16 +47,23 @@ def stats(processes):
     }
 
 
-def trial(exe, args, long_pause=False):
+def trial(exe, args, long_pause=False, close_after=None):
+    # This directory is empty for each new application instance, so old
+    # profiles and unrelated WebView hosts never affect this test.
+    with TemporaryDirectory(prefix="assistant-lifetime-") as temp:
+        return run(exe, args, long_pause, close_after, Path(temp))
+
+
+def run(exe, args, long_pause, close_after, folder):
     windows = []
     env = os.environ.copy()
     for name in list(env):
         if name.startswith(("SNAPLING_", "WEBVIEW2_", "PYTHON", "NODE_")):
             env.pop(name)
-    env["PATH"] = ""
+    env.update(PATH="", TEMP=str(folder), TMP=str(folder))
     start = time.perf_counter()
     p = subprocess.Popen(
-        [str(exe), *args],
+        [str(exe), "--lang", "zh-CN", *args],
         env=env,
         cwd=exe.parent,
         stdin=subprocess.DEVNULL,
@@ -79,6 +87,26 @@ def trial(exe, args, long_pause=False):
                 time.sleep(0.012)
         assert len(windows) == 1 and p.poll() is None, windows
         startup = round((time.perf_counter() - start) * 1000)
+        assert len(list(folder.glob("Snapling-View-*"))) == 1
+
+        def finish():
+            family = process_family(root)
+            assert win32process.GetWindowThreadProcessId(windows[0])[1] == p.pid
+            requested = time.perf_counter()
+            win32gui.PostMessage(windows[0], win32con.WM_CLOSE, 0, 0)
+            assert p.wait(timeout=12) == 0
+            latency = round((time.perf_counter() - requested) * 1000)
+            _, alive = psutil.wait_procs(family, timeout=7)
+            assert not alive
+            time.sleep(0.16)
+            # A browser still flushing cache data may recreate an already
+            # deleted folder. Check again after its subprocesses have exited.
+            assert not list(folder.glob("Snapling-View-*")), "residual profile"
+            return {"closeToExitMs": latency, "aliveAfterClose": []}
+
+        if close_after is not None:
+            time.sleep(close_after)
+            return {"afterSeconds": close_after, **finish()}
         time.sleep(2.5)
         family = process_family(root)
         a = stats(family)
@@ -120,11 +148,6 @@ def trial(exe, args, long_pause=False):
         assert win32gui.IsWindowVisible(windows[0]) and not win32gui.IsIconic(
             windows[0]
         )
-        family = process_family(root)
-        win32gui.PostMessage(windows[0], win32con.WM_CLOSE, 0, 0)
-        assert p.wait(timeout=12) == 0
-        _, alive = psutil.wait_procs(family, timeout=7)
-        assert not alive
         return {
             "parked": parked,
             "initialScreen": args,
@@ -133,7 +156,7 @@ def trial(exe, args, long_pause=False):
             "family": b,
             "minimized": minimized,
             "cpuChange2.5s": round(b["cpuSeconds"] - a["cpuSeconds"], 4),
-            "aliveAfterClose": [p.pid for p in alive],
+            **finish(),
         }
     finally:
         if p.poll() is None:
@@ -165,5 +188,12 @@ if __name__ == "__main__":
             flush=True,
         )
     report["medianMs"] = median(x["visibleMs"] for x in report["runs"])
+    if "--close" in sys.argv:
+        report["repeatedClose"] = []
+        for i, pause in enumerate([0.22, 0.78, 1.4, 3.5] * 3):
+            args = ["--demo"] if i % 3 == 0 else []
+            result = trial(exe, args, close_after=pause)
+            report["repeatedClose"].append(result)
+            print(i + 1, result, flush=True)
     report["installedAfter"] = stats(snapling)
     Path(sys.argv[2]).write_text(json.dumps(report, indent=2), encoding="utf8")

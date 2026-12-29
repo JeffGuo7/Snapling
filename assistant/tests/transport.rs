@@ -66,4 +66,14 @@ require('./bundle.cjs');
         let grid = s.document().unwrap().grid();
         assert_eq!(grid.text(&grid.draft, 1, 3), "79.8");
     }
+    // A Pi reply can arrive just before its process releases the copied
+    // executable on Windows. Make fixture cleanup observable and bounded.
+    #[cfg(windows)]
+    for _ in 0..80 {
+        if fs::remove_file(stage.join(&node)).is_ok() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    base.close().expect("dispose only the private test runtime");
 }

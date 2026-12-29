@@ -150,6 +150,26 @@ struct Surface {
     _context: wry::WebContext,
 }
 
+// WebView2 may keep writing crash/cache metadata after the visible window
+// closes. Retain only a wait handle to this one profile's browser. It keeps
+// neither the process nor the WebView alive when the view is parked.
+#[cfg(windows)]
+fn browser_process(view: &WebView) -> Option<std::os::windows::io::OwnedHandle> {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
+    use wry::WebViewExtWindows;
+    let mut pid = 0;
+    // SAFETY: on the WebView UI thread with a live view and writable out value.
+    unsafe { view.webview().BrowserProcessId(&mut pid) }.ok()?;
+    if pid == 0 {
+        return None;
+    }
+    // SAFETY: request only the right to wait, with no handle inheritance.
+    // A successful OpenProcess handle is non-null and owned exactly once.
+    let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+    (!handle.is_null()).then(|| unsafe { OwnedHandle::from_raw_handle(handle) })
+}
+
 fn build_surface(
     window: &tao::window::Window,
     profile: &std::path::Path,
@@ -300,6 +320,8 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         &html,
         epoch,
     )?);
+    #[cfg(windows)]
+    let mut browser = surface.as_ref().and_then(|s| browser_process(&s.view));
     let mut checkpoint = None;
     let mut revision = 0;
     let (mut ready, mut dirty, mut pinned) = (false, false, false);
@@ -339,6 +361,10 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 epoch += 1;
                 match build_surface(&window, profile.path(), &proxy, &html, epoch) {
                     Ok(s) => {
+                        #[cfg(windows)]
+                        {
+                            browser = browser_process(&s.view);
+                        }
                         surface = Some(s);
                         ready = false;
                         load_by = Instant::now() + LOAD_LIMIT;
@@ -526,8 +552,17 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     window.set_visible(false);
     drop(surface);
     drop(window);
-    // WebView2 releases handles asynchronously. Retry only this private
-    // process-created profile, never a user directory or a shared profile.
+    // The window is already hidden and all COM references have been released.
+    // Delay only process teardown, not parking or restoring. A stuck browser
+    // cannot keep the host alive indefinitely. Never terminate a browser.
+    #[cfg(windows)]
+    if let Some(handle) = browser {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::Threading::WaitForSingleObject;
+        // SAFETY: the owned wait handle remains live for this bounded call.
+        unsafe { WaitForSingleObject(handle.as_raw_handle(), 2500) };
+    }
+    // Retry only this private process-created profile if a handle is still in use.
     #[cfg(windows)]
     for _ in 0..15 {
         if std::fs::remove_dir_all(profile.path()).is_ok() {
