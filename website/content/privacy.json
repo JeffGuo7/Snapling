@@ -27,7 +27,7 @@
       ],
       [
         "离线配音与个人声音",
-        "安装或更新配音插件时，轻划从 GitHub 下载并验证独立组件。选择在线下载声音包时，插件从 GitHub 获取指定模型。文稿、逐字稿、参考录音和合成音频在本机处理，不上传。只使用自己的声音或经本人授权的录音。选择保存个人声音后，参考录音和逐字稿以未加密文件保存在本机。移除插件会保留声音包和已保存的声音。如需清除，请在插件内分别删除。导出的文件和原始录音由你自行管理。"
+        "安装或更新配音插件时，轻划从 GitHub 下载并验证独立组件。只有你主动下载声音包时，插件才会连接下载源。配音插件 1.1.0 的自动模式可能访问魔搭（ModelScope）、Hugging Face、GitHub 及其内容分发网络（CDN），根据连接情况选择或切换来源。手动选源后只访问所选平台及其 CDN。旧版仅从 GitHub 下载声音包。文稿、逐字稿、参考录音和合成音频在本机处理，不上传。只使用自己的声音或经本人授权的录音。选择保存个人声音后，参考录音和逐字稿以未加密文件保存在本机。移除插件会保留声音包和已保存的声音。如需清除，请在插件内分别删除。导出的文件和原始录音由你自行管理。"
       ],
       [
         "更新、网站与联系",
@@ -67,7 +67,7 @@
       ],
       [
         "Offline narration and saved voices",
-        "Snapling downloads the signed Voiceover component from GitHub and verifies it during installation or updates. If you choose to download a voice pack, the plugin retrieves the model from GitHub. Scripts, transcripts, recordings and generated audio stay on your device. Use your own voice or get the speaker’s permission. Saving a voice stores the reference recording and transcript locally without encryption. Removing the plugin keeps voice packs and saved voices. To erase them, delete them in the plugin first. You manage the original recordings and exported files separately."
+        "Snapling downloads the signed Voiceover component from GitHub and verifies it during installation or updates. The plugin contacts model hosts only when you start a voice pack download. In Voiceover 1.1.0, automatic mode may contact ModelScope, Hugging Face, GitHub and their content delivery networks (CDNs) to select or switch sources based on connection quality. If you choose a source manually, the plugin uses only that platform and its CDN. Earlier versions download voice packs only from GitHub. Scripts, transcripts, recordings and generated audio stay on your device. Use your own voice or get the speaker’s permission. Saving a voice stores the reference recording and transcript locally without encryption. Removing the plugin keeps voice packs and saved voices. To erase them, delete them in the plugin first. You manage the original recordings and exported files separately."
       ],
       [
         "Updates, sites and support",
@@ -107,7 +107,7 @@
       ],
       [
         "オフラインの音声合成と保存した音声",
-        "ナレーションのインストールや更新時に、Snapling は GitHub から専用プログラムを取得し、署名を検証します。音声パックのダウンロードを選ぶと、プラグインは GitHub からモデルを取得します。原稿、書き起こし、録音、合成した音声は端末内で処理し、外部に送信しません。ご自身の声か、話者の許可を得た録音をお使いください。音声の保存を選ぶと、参照用の録音と書き起こしは暗号化せずに端末に保存されます。プラグインを削除しても音声パックと保存済みの音声は残ります。消去する場合は事前にプラグイン内で削除してください。元の録音と書き出したファイルは別途管理してください。"
+        "ナレーションのインストールや更新時に、Snapling は GitHub から専用プログラムを取得し、署名を検証します。プラグインが配信元に接続するのは、音声パックのダウンロードを開始したときだけです。ナレーション 1.1.0 の自動選択では、接続状況に応じて配信元を選択または変更するため、ModelScope、Hugging Face、GitHub と各社のコンテンツ配信ネットワーク（CDN）に接続する場合があります。手動で選んだ場合は、その配信元とその CDN にのみ接続します。旧版では GitHub からのみ音声パックを取得します。原稿、書き起こし、録音、合成した音声は端末内で処理し、外部に送信しません。ご自身の声か、話者の許可を得た録音をお使いください。音声の保存を選ぶと、参照用の録音と書き起こしは暗号化せずに端末に保存されます。プラグインを削除しても音声パックと保存済みの音声は残ります。消去する場合は事前にプラグイン内で削除してください。元の録音と書き出したファイルは別途管理してください。"
       ],
       [
         "更新、サイト、お問い合わせ",
@@ -147,7 +147,7 @@
       ],
       [
         "오프라인 더빙 및 저장된 음성",
-        "더빙을 설치하거나 업데이트할 때 Snapling은 GitHub에서 별도 프로그램을 받아 서명을 확인합니다. 음성 팩 다운로드를 선택하면 플러그인이 GitHub에서 모델을 받습니다. 대본, 녹취록, 녹음 및 생성한 음성은 기기에서 처리하며 업로드하지 않습니다. 본인 또는 화자의 동의를 받은 목소리만 사용하세요. 음성 저장을 선택하면 참조용 녹음과 녹취록이 암호화되지 않은 상태로 기기에 저장됩니다. 플러그인을 제거해도 음성 팩과 저장한 음성은 유지됩니다. 지우려면 플러그인에서 먼저 삭제하세요. 원본 녹음과 내보낸 파일은 따로 관리해야 합니다."
+        "더빙을 설치하거나 업데이트할 때 Snapling은 GitHub에서 별도 프로그램을 받아 서명을 확인합니다. 플러그인은 사용자가 음성 팩 다운로드를 시작할 때만 다운로드 출처에 연결합니다. 더빙 1.1.0의 자동 선택 모드에서는 연결 상태에 따라 출처를 선택하거나 변경하기 위해 ModelScope, Hugging Face, GitHub 및 각 플랫폼의 콘텐츠 전송 네트워크(CDN)에 연결할 수 있습니다. 출처를 직접 지정하면 해당 플랫폼과 그 CDN에만 연결합니다. 이전 버전은 GitHub에서만 음성 팩을 다운로드합니다. 대본, 녹취록, 녹음 및 생성한 음성은 기기에서 처리하며 업로드하지 않습니다. 본인 또는 화자의 동의를 받은 목소리만 사용하세요. 음성 저장을 선택하면 참조용 녹음과 녹취록이 암호화되지 않은 상태로 기기에 저장됩니다. 플러그인을 제거해도 음성 팩과 저장한 음성은 유지됩니다. 지우려면 플러그인에서 먼저 삭제하세요. 원본 녹음과 내보낸 파일은 따로 관리해야 합니다."
       ],
       [
         "업데이트, 웹사이트 및 문의",
