@@ -76,7 +76,7 @@ def check(lang):
     assert f'<code id="checksum">{RELEASE["sha256"]}</code>' in html
     assert f'Windows x64 · v{VERSION} · {RELEASE["bytes"] / 2**20:.1f} MiB' in html
     assert re.search(r'<p class="version"><span id="desktop-version">[^<]*' + re.escape(VERSION), html)
-    assert {"contact", "email", "copy-email", "email-status"} <= page.ids
+    assert {"install-help", "contact", "email", "copy-email", "email-status"} <= page.ids
     assert "#contact" in page.urls and "https://github.com/JeffGuo7/Snapling/issues/new/choose" in page.urls
     email = re.search(r'id="email" href="(mailto:([^?"]+)\?subject=Snapling)" dir="ltr">([^<]+)</a>', html)
     assert email and email[2] == email[3] and re.fullmatch(r"[a-zA-Z0-9.+_-]+@[a-zA-Z0-9.-]+", email[2])

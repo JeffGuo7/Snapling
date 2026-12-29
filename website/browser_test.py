@@ -302,6 +302,15 @@ def gestures(page):
     assert page.locator("#versions a").last.get_attribute("href").endswith("#v=0.8")
     page.locator(".questions summary").first.click()
     expect(page.locator(".questions details p").first).to_be_visible()
+    setup = page.locator("#install-help")
+    expect(setup.locator("summary")).to_contain_text("Windows")
+    expect(setup.locator("summary")).to_contain_text("5")
+    setup.locator("summary").click()
+    expect(setup.locator("p")).to_be_hidden()
+    page.evaluate("location.hash='install-help'")
+    expect(setup.locator("p")).to_be_visible()
+    page.go_back()
+    page.wait_for_url("**/#contact")
 
 
 def check(browser, base, code, language):

@@ -12,6 +12,17 @@ fn deny_restricted_session_before_installation() {
     assert!(integrity().is_ok());
 }
 
+// Run from a throwaway low-integrity directory on a Windows CI host.
+// No installer resources are embedded in the Rust test binary.
+#[test]
+#[ignore = "requires a low-integrity executable on Windows"]
+fn restricted_launch_stops_before_resources_or_staging() {
+    assert!(integrity().unwrap() < 0x2000);
+    for (silent, update) in [(false, false), (true, false), (false, true)] {
+        assert_eq!(install(silent, update).unwrap_err().code(), 0x2000_0005);
+    }
+}
+
 #[test]
 fn standard_windows_folder_and_quota_are_resolvable() {
     let path = local_data().unwrap();

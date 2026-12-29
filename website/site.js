@@ -11,6 +11,11 @@ if (primary && desktop && id(desktop)) {
   alternate.href = "#start";
   alternate.textContent = "Windows";
 }
+function showInstallHelp() {
+  if (location.hash === "#install-help" && id("install-help")) id("install-help").open = true;
+}
+showInstallHelp();
+window.addEventListener("hashchange", showInstallHelp);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 function menus() {

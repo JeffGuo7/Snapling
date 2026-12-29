@@ -24,6 +24,8 @@ function Install-SnaplingRelease([string]$Folder, [string]$Version, [string]$Dig
         $file.VersionInfo.ProductVersion -ne $Version) {
         throw "Installer check failed for $Version."
     }
+    python -I scripts/check-setup-integrity.py $file.FullName
+    if ($LASTEXITCODE) { throw 'Installation blocked by file integrity preflight.' }
     $options = @{}
     if ($TestTemp) {
         # Override only the test process. Neither the parent nor the machine is changed.

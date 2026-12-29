@@ -77,7 +77,24 @@ jobs:
         run: python3 scripts/desktop-smoke.py
       - name: Test installer permissions, staging and error messages
         if: runner.os == 'Windows'
-        run: cargo +stable test --locked --release --example snapling-setup
+        run: |
+          cargo +stable test --locked --release --example snapling-setup
+          if ($LASTEXITCODE) { throw 'Setup tests failed' }
+          # Use only a disposable copy of the test runner. Never relabel a package.
+          $artifacts = cargo +stable test --locked --release --example snapling-setup --no-run --message-format=json
+          if ($LASTEXITCODE) { throw 'Could not locate setup test binary' }
+          $test = @($artifacts | ConvertFrom-Json | Where-Object { $_.executable -and $_.profile.test -and $_.target.name -eq 'snapling-setup' })
+          if ($test.Count -ne 1) { throw 'Expected one setup test executable' }
+          python -I scripts/check-setup-integrity.py $test[0].executable
+          if ($LASTEXITCODE) { throw 'Normal test file failed preflight' }
+          $low = Join-Path $env:RUNNER_TEMP 'setup-low-test.exe'
+          Copy-Item -LiteralPath $test[0].executable -Destination $low
+          icacls $low /setintegritylevel L
+          if ($LASTEXITCODE) { throw 'Could not mark the test fixture low' }
+          python -I scripts/check-setup-integrity.py $low
+          if ($LASTEXITCODE -ne 0x20000005) { throw 'Low file label was not detected' }
+          & $low --ignored --exact native::tests::restricted_launch_stops_before_resources_or_staging
+          if ($LASTEXITCODE) { throw 'Restricted startup regression' }
       - name: Check plugin imports and translated labels against the native host
         shell: bash
         run: cargo +stable run --locked --release --example check_plugins -- skills/snapling-plugin/assets/*.snapling

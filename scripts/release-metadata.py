@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import json
+import subprocess
+import sys
 from pathlib import Path
 import tomllib
 
@@ -58,7 +60,14 @@ def main():
         MANIFEST.write_bytes(payload)
     elif MANIFEST.read_bytes() != payload:
         raise ValueError("Published metadata differs from the candidate")
-    print("Checked all five installers and checksum files for", VERSION)
+    print("Checked all five installers and checksum files for", VERSION, flush=True)
+    if sys.platform == "win32":
+        # Local NTFS integrity labels do not travel with GitHub release assets.
+        # Report local execution restrictions without rejecting verified bytes.
+        check = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/check-setup-integrity.py"),
+                                str(args.folder / "Snapling-Setup-x64.exe")])
+        if check.returncode:
+            print("Local setup preflight failed. Do not run the EXE in this folder.", file=sys.stderr)
 
 
 if __name__ == "__main__":

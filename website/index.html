@@ -22,7 +22,7 @@
   <link rel="icon" href="${base}assets/swift.svg">
   <link rel="stylesheet" href="${base}site.css?v=6">
   <link rel="preload" as="font" href="${base}assets/$lang.woff2" type="font/woff2" crossorigin>
-  <script type="module" src="${base}site.js?v=6"></script>
+  <script type="module" src="${base}site.js?v=7"></script>
 </head>
 <body id="top">
   $icons
@@ -182,6 +182,7 @@
         <div class="questions">
           <h3>$firstRun</h3>
           <ol class="steps">$guideSteps</ol>
+          <details id="install-help"><summary>$setupQuestion$plus</summary><p>$setupAnswer</p></details>
           $faq
         </div>
       </div>

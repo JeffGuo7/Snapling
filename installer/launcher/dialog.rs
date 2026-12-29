@@ -29,7 +29,10 @@ fn locale(id: u16) -> usize {
 impl Problem {
     pub fn code(&self) -> i32 {
         match self {
-            Self::Restricted | Self::Update => 5,
+            // Bit 29 marks an application-defined code. Keep Win32 ERROR_ACCESS_DENIED
+            // (5) distinct from a preflight rejection before any installation I/O.
+            Self::Restricted => 0x2000_0005,
+            Self::Update => 5,
             Self::Space(_) => 112,
             Self::Path => 206,
             Self::Package => 13,
@@ -46,10 +49,10 @@ impl Problem {
                 "업데이트하지 못했습니다. Snapling을 종료하고 다시 시도하거나 snapling.net에서 최신 버전을 다운로드하세요.",
             ],
             Self::Restricted => [
-                "Windows 限制了此安装程序的写入权限，安装尚未开始。请从 snapling.net 下载官方安装包，保存到个人「下载」文件夹后打开。受管理的设备请联系管理员。",
-                "Windows has restricted this installer. Setup has not started. Download Snapling from snapling.net to your personal Downloads folder and open it there. On a managed device, contact your administrator.",
-                "Windows により書き込みが制限されています。インストールは開始されていません。snapling.net から個人の「ダウンロード」フォルダーに保存して開いてください。管理対象の端末では管理者にご相談ください。",
-                "Windows에서 쓰기를 제한해 설치를 시작하지 않았습니다. snapling.net에서 설치 파일을 개인 다운로드 폴더에 받아 여세요. 관리되는 기기는 관리자에게 문의하세요.",
+                "Windows 正在以低完整性运行安装器，安装尚未开始。\n\n已有轻划？请在「关于轻划」中检查更新。首次安装请从 https://snapling.net/ 重新下载到个人「下载」文件夹，再从文件资源管理器打开。若仍受限，请联系设备管理员。",
+                "Windows started Setup at low integrity. Installation has not begun.\n\nAlready using Snapling? Check for updates in About Snapling. For a new install, download a fresh copy from https://snapling.net/ to your Downloads folder and open it in File Explorer. If the restriction persists, contact your administrator.",
+                "Windows がインストーラーを低い整合性レベルで起動したため、インストールは開始されていません。\n\nお使いの方は「Snapling について」で更新を確認してください。初回は https://snapling.net/ から個人の「ダウンロード」に再度ダウンロードし、エクスプローラーで開いてください。制限が続く場合は管理者にご相談ください。",
+                "Windows에서 설치 프로그램을 낮은 무결성 수준으로 실행하여 설치를 시작하지 않았습니다.\n\n이미 설치했다면 ‘Snapling 정보’에서 업데이트를 확인하세요. 처음 설치한다면 https://snapling.net/ 에서 개인 다운로드 폴더로 다시 받아 파일 탐색기에서 여세요. 제한이 계속되면 관리자에게 문의하세요.",
             ],
             Self::Profile(_) => [
                 "无法在当前用户的本地应用数据目录中准备安装文件。请检查该目录是否可写，以及磁盘是否有可用空间。",
@@ -92,6 +95,11 @@ impl Problem {
             Self::Profile(e) | Self::Start(e) | Self::Launch(e) => {
                 format!("{}\n\n{e}", message[lang])
             }
+            Self::Restricted => format!(
+                "{}\n\n[SL-LOW-INTEGRITY · {:#010X}]",
+                message[lang],
+                self.code()
+            ),
             _ => message[lang].into(),
         }
     }
@@ -122,6 +130,19 @@ pub fn show(problem: &Problem) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restricted_setup_has_a_stable_code_distinct_from_write_failures() {
+        let issue = Problem::Restricted;
+        assert_eq!(issue.code(), 0x2000_0005);
+        assert_eq!(Problem::Profile(io::Error::from_raw_os_error(5)).code(), 5);
+        assert_eq!(Problem::Update.code(), 5);
+        for lang in 0..4 {
+            let text = issue.message(lang);
+            assert!(text.contains("SL-LOW-INTEGRITY") && text.contains("0x20000005"));
+            assert!(text.contains("https://snapling.net/"));
+        }
+    }
 
     #[test]
     fn all_error_states_have_four_localized_messages() {
