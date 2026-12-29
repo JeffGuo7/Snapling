@@ -122,7 +122,21 @@ fn main() {
                     .unwrap()
                     .success()
             );
-            println!("cargo:rustc-link-arg={}", object.display());
+            // Pull the Cocoa bridge in only when native entry points are referenced.
+            // An unconditional object file also reaches unrelated setup examples.
+            let out = object.parent().unwrap();
+            let archive = out.join("libsnapling_vision.a");
+            assert!(
+                Command::new("xcrun")
+                    .args(["ar", "crs"])
+                    .arg(&archive)
+                    .arg(&object)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+            println!("cargo:rustc-link-search=native={}", out.display());
+            println!("cargo:rustc-link-lib=static=snapling_vision");
             println!("cargo:rustc-link-lib=objc");
             for framework in [
                 "Foundation",
