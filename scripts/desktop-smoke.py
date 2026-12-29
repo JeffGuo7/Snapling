@@ -5,6 +5,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 
 root = Path(__file__).resolve().parents[1]
 source = root / "src/platform/unix"
@@ -18,12 +19,15 @@ else:
 html = (source / "desktop.html").read_text("utf8")
 app = (source / "desktop.js").read_text("utf8")
 probe = """
-const check=()=>{
+// A CI desktop can occlude the WebView and suspend animation frames.
+// Observe the actual insertion of a tool and read its final label.
+const toolObserver=new MutationObserver(()=>{
     const tile=document.querySelector(".tile");
-    if(!tile){requestAnimationFrame(check);return}
+    if(!tile)return;
+    toolObserver.disconnect();
     send("probe",{name:tile.textContent,lang:document.documentElement.lang});
-};
-requestAnimationFrame(check);
+});
+toolObserver.observe(document.body,{childList:true,subtree:true});
 """
 labels = (source / "unix-labels.txt").read_text("utf8").splitlines()
 table = [line.split("\t") for line in (root / "locales/ui.tsv").read_text("utf8").splitlines()
@@ -49,12 +53,17 @@ for col, lang in enumerate(["zh-CN", "en-US", "ja-JP", "ko-KR"]):
             print(json.dumps(obj), file=proc.stdin, flush=True)
 
         try:
+            started = time.monotonic()
             write([html.replace("/*APP*/", app + probe)])
             for step in ("ready", "search", "probe"):
-                raw = events.get(timeout=30)
+                try:
+                    raw = events.get(timeout=90 if step == "ready" else 30)
+                except queue.Empty as error:
+                    raise TimeoutError(f"{lang}: waiting for {step}, exit={proc.poll()}") from error
                 assert raw, (step, proc.poll())
                 msg = json.loads(raw)
                 assert msg["action"] == step, msg
+                print(lang, step, f"{time.monotonic() - started:.2f}s", flush=True)
                 if step == "probe":
                     assert msg["name"] == title and msg["lang"] == lang
                     break
