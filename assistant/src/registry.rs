@@ -147,11 +147,25 @@ impl Registry {
     pub fn list(&self, lang: usize) -> Vec<Value> {
         self.items.values().map(|item| item.summary(lang)).collect()
     }
+    pub(crate) fn skill(&self, id: &str, lang: usize) -> Result<&Plan> {
+        let item = self.get(id)?;
+        if item.wasm.is_some() {
+            return Err(BAD);
+        }
+        Ok(&item.plans[lang])
+    }
+    pub(crate) fn has_operator(&self, id: &str) -> bool {
+        self.get(id).is_ok_and(|item| item.wasm.is_some())
+    }
     pub fn suggestions(&self, lang: usize) -> Vec<Value> {
-        self.items
-            .values()
-            .filter(|p| p.wasm.is_some())
-            .map(|p| json!({"id":p.id,"suggestedOutput":p.plans[lang].steps[0].target()}))
-            .collect()
+        self.items.values().map(|p| {
+            let plan=&p.plans[lang];
+            if let [Step::Extension{inputs,column,..}]=&plan.steps[..] && p.wasm.is_some(){
+                json!({"kind":"extension","id":p.id,"title":p.names[lang],"suggestedInputs":inputs,"suggestedOutput":column})
+            }else{
+                // Do not send Markdown, plugin bytes or the values in a skill.
+                json!({"kind":"skill","id":p.id,"title":p.names[lang],"steps":plan.steps.len()})
+            }
+        }).collect()
     }
 }

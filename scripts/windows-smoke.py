@@ -20,9 +20,16 @@ ROOT = Path(__file__).resolve().parent.parent
 STORE = os.environ.get('SNAPLING_QA_STORE') == '1'
 OUT = ROOT / 'target' / ('store-smoke' if STORE else 'ui-smoke')
 LOCALES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
+PROBE = not STORE and os.environ.get('SNAPLING_QA_ASSISTANT_PROBE') == '1'
+PROBE_EXE = ROOT / 'target' / 'studio-qa' / 'assistant-probe.exe'
 
 
 def build():
+    if PROBE:
+        PROBE_EXE.parent.mkdir(exist_ok=True, parents=True)
+        subprocess.run(['rustc', '--edition=2024', str(ROOT/'assistant/qa/launcher.rs'),
+                        '-o', str(PROBE_EXE)], check=True, cwd=ROOT)
+        os.environ['SNAPLING_ASSISTANT_SHA256'] = hashlib.sha256(PROBE_EXE.read_bytes()).hexdigest()
     cmd = ['cargo', 'test', '--locked', '--release', '--bin', 'snapling',
            '--no-run', '--message-format=json']
     out = subprocess.check_output(cmd, cwd=ROOT)
@@ -55,6 +62,9 @@ process.stdin.on('data', chunk => {
         (kernel / 'lan.cjs').write_text(f'import("{fixture}")', encoding='utf8')
     exe = folder / 'snapling-test.exe'
     shutil.copyfile(artifact, exe)
+    if PROBE:
+        assert hashlib.sha256(PROBE_EXE.read_bytes()).hexdigest() == os.environ['SNAPLING_ASSISTANT_SHA256']
+        shutil.copyfile(PROBE_EXE, folder / 'snapling-assistant.exe')
     settings_dir = folder / 'LocalState' if STORE else folder
     settings_dir.mkdir(exist_ok=True)
     (settings_dir / 'preferences.json').write_text(json.dumps({'language': language}))
@@ -204,6 +214,15 @@ process.stdin.on('data', chunk => {
             wait(lambda: not g.IsWindow(dialog))
 
         home()
+        if PROBE:
+            aliases = dict(zip(LOCALES, ['助手', 'assistant', 'アシスタント', '도우미']))
+            shot(bar, 'assistant')
+            enter(aliases[language])
+            marker = folder / 'assistant-started'
+            wait(lambda: not g.IsWindowVisible(bar) and marker.is_file()
+                 and marker.read_text('utf8') == language)
+            print(language, 'assistant search, pinned launcher and UI locale passed', flush=True)
+            home()
         pref = settings_dir / 'preferences.json'
         initial = pref.read_bytes()
         assert ours(host)

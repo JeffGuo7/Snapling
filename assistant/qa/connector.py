@@ -1,92 +1,146 @@
 """Use only synthetic data on an ephemeral loopback port and the MCP reference SDK."""
-from contextlib import contextmanager
+
 import socket
 import threading
 import time
+from contextlib import contextmanager
+
 import uvicorn
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel,ConfigDict
-from desktop import native, click, enter, wait, until, val
-from windows import close,confirm
+from pydantic import BaseModel, ConfigDict
+from windows import close, confirm
+
+from desktop import click, enter, native, until, val, wait
 
 
 class Plan(BaseModel):
-    model_config=ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra="forbid")
     steps: list[dict]
 
 
 @contextmanager
 def service(use_json=False):
-    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1",0))
-        port=s.getsockname()[1]
-        messages=[]
-        calls=[]
-        app=FastMCP("plan-preview",host="127.0.0.1",port=port,log_level="WARNING",json_response=use_json)
-        @app.tool(annotations=ToolAnnotations(readOnlyHint=True,destructiveHint=False,openWorldHint=False),structured_output=True)
-        def snapling_sheet_plan(instruction:str,headers:list[str],headerRow:int,operators:list[dict],locale:str)->Plan:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        messages = []
+        calls = []
+        app = FastMCP(
+            "plan-preview",
+            host="127.0.0.1",
+            port=port,
+            log_level="WARNING",
+            json_response=use_json,
+        )
+
+        @app.tool(
+            annotations=ToolAnnotations(
+                readOnlyHint=True, destructiveHint=False, openWorldHint=False
+            ),
+            structured_output=True,
+        )
+        def snapling_sheet_plan(
+            instruction: str,
+            headers: list[str],
+            headerRow: int,
+            operators: list[dict],
+            locale: str,
+        ) -> Plan:
             """Synthetic local operation, no external services."""
-            calls.append((instruction,headers,headerRow,operators,locale))
-            if instruction=="unsafe":
-                return Plan(steps=[{"op":"save","path":"invalid"}])
-            if instruction=="delayed":
+            calls.append((instruction, headers, headerRow, operators, locale))
+            if instruction == "unsafe":
+                return Plan(steps=[{"op": "save", "path": "invalid"}])
+            if instruction == "delayed":
                 time.sleep(1.1)
-            return Plan(steps=[dict(op="calculate",column="商品金额",expression="[单价]*[数量]")])
-        asgi=app.streamable_http_app()
-        async def record(scope,receive,send):
-            if scope["type"]=="http":messages.append(scope["method"])
-            await asgi(scope,receive,send)
-        server=uvicorn.Server(uvicorn.Config(record,log_level="warning",access_log=False,ws="none"))
-        worker=threading.Thread(target=server.run,kwargs={"sockets":[s]},daemon=True)
+            return Plan(
+                steps=[
+                    {
+                        "op": "calculate",
+                        "column": "商品金额",
+                        "expression": "[单价]*[数量]",
+                    }
+                ]
+            )
+
+        asgi = app.streamable_http_app()
+
+        async def record(scope, receive, send):
+            if scope["type"] == "http":
+                messages.append(scope["method"])
+            await asgi(scope, receive, send)
+
+        server = uvicorn.Server(
+            uvicorn.Config(record, log_level="warning", access_log=False, ws="none")
+        )
+        worker = threading.Thread(
+            target=server.run, kwargs={"sockets": [s]}, daemon=True
+        )
         worker.start()
         try:
-            end=time.monotonic()+5
-            while not server.started and time.monotonic()<end:time.sleep(.02)
+            end = time.monotonic() + 5
+            while not server.started and time.monotonic() < end:
+                time.sleep(0.02)
             assert server.started
-            yield port,messages,calls
+            yield port, messages, calls
         finally:
-            server.should_exit=True
+            server.should_exit = True
             worker.join(timeout=6)
             assert not worker.is_alive()
 
 
 def test(use_json):
-    with service(use_json) as (port,messages,calls),native(["--demo"]) as (page,p):
+    with service(use_json) as (port, messages, calls), native(["--demo"]) as (page, p):
         page.locator("#model").click()
         page.locator("#menu button").last.click()
-        page.fill('dialog input',str(port))
+        page.fill("dialog input", str(port))
         page.locator("#dlgActions button.primary").click()
-        enter(page,"计算每个商品的金额")
-        until(page,'dlg.open')
+        enter(page, "计算每个商品的金额")
+        until(page, "dlg.open")
         assert not messages
-        assert page.locator('dialog').inner_text().find("风铃茶杯")==-1
-        assert "127.0.0.1:"+str(port) in page.locator('dialog').inner_text()
-        page.keyboard.press('Escape')
+        assert page.locator("dialog").inner_text().find("风铃茶杯") == -1
+        assert "127.0.0.1:" + str(port) in page.locator("dialog").inner_text()
+        page.keyboard.press("Escape")
         assert not messages
-        page.press("#command","Enter")
-        until(page,'dlg.open')
-        click(page,"#dlgActions button.primary")
-        assert calls==[("计算每个商品的金额",["商品","单价","数量","运费","订单号"],1,[],"zh-CN")],(calls,messages,page.locator("#notice").inner_text())
-        assert messages==["POST"]*4+["DELETE"]
-        assert float(val(page,"F2"))==79.8
-        rev=page.evaluate("state.revision")
-        enter(page,'unsafe')
-        click(page,"#dlgActions button.primary")
-        assert page.evaluate("state.revision")==rev and page.evaluate("!document.querySelector('#notice').hidden")
-        enter(page,'delayed')
+        page.press("#command", "Enter")
+        until(page, "dlg.open")
+        click(page, "#dlgActions button.primary")
+        assert calls == [
+            (
+                "计算每个商品的金额",
+                ["商品", "单价", "数量", "运费", "订单号"],
+                1,
+                [],
+                "zh-CN",
+            )
+        ], (calls, messages, page.locator("#notice").inner_text())
+        assert messages == ["POST"] * 5 + ["DELETE"]
+        assert float(val(page, "F2")) == 79.8
+        rev = page.evaluate("state.revision")
+        enter(page, "unsafe")
+        click(page, "#dlgActions button.primary")
+        assert page.evaluate("state.revision") == rev and page.evaluate(
+            "!document.querySelector('#notice').hidden"
+        )
+        enter(page, "delayed")
         page.locator("#dlgActions button.primary").click()
-        until(page,"pending?.kind==='confirmPlan'")
+        until(page, "pending?.kind==='confirmPlan'")
         page.wait_for_timeout(230)
         page.keyboard.press("Escape")
         wait(page)
-        assert page.evaluate("state.revision")==rev
+        assert page.evaluate("state.revision") == rev
         page.wait_for_timeout(1250)
-        assert page.evaluate("state.revision")==rev
-        close(p);confirm(p,True);assert p.wait(timeout=5)==0
-        print("PASS: MCP client", "JSON" if use_json else "SSE", "approval, minimal fields, session teardown, rejection and cancellation")
+        assert page.evaluate("state.revision") == rev
+        close(p)
+        confirm(p, True)
+        assert p.wait(timeout=5) == 0
+        print(
+            "PASS: MCP client",
+            "JSON" if use_json else "SSE",
+            "approval, minimal fields, session teardown, rejection and cancellation",
+        )
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     test(False)
     test(True)

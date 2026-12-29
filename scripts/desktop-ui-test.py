@@ -1,5 +1,6 @@
 """Exercise the shared macOS/Linux UI without a desktop, network or credentials."""
 import json
+import time
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -31,6 +32,7 @@ window.webkit = {messageHandlers:{snapling:{postMessage(data){
     }
     if(action==="search"){
         const items = req.page.startsWith("store") ? catalog : tools;
+        result.assistant = req.page === 'home' && state.assistant && req.text === "assistant";
         result.ids = items.filter(p=>req.page==="store3" ? p.status==="更新" :
             p.id.includes(req.text)).map(p=>p.id);
     }
@@ -39,6 +41,15 @@ window.webkit = {messageHandlers:{snapling:{postMessage(data){
     queueMicrotask(()=>window.reply({...result,seq}));
 }}}};
 """
+
+
+def wait_for_event(page, predicate):
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if page.evaluate(predicate):
+            return
+        page.wait_for_timeout(20)
+    raise AssertionError(predicate)
 
 
 def check(page, i, lang):
@@ -95,7 +106,17 @@ def check(page, i, lang):
     assert page.locator("textarea").input_value() == "https://example.invalid/"
     assert page.url == "about:blank"
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
-    print(lang, "keyboard, composition, shelf, store, diagnostics and QR passed")
+    page.keyboard.press("Escape")
+    page.evaluate("state.assistant=true")
+    query.fill("assistant")
+    wait_for_event(page, "rows[0]?.assistant===true")
+    query.press("Enter")
+    wait_for_event(page, "calls.some(r=>r.action==='assistant'&&!r.text)")
+    query.fill("Check this table")
+    query.press("Control+Shift+Enter")
+    wait_for_event(page, "calls.some(r=>r.action==='assistant'&&r.text==='Check this table')")
+    assert page.evaluate("calls.filter(r=>r.action==='assistant').length===2")
+    print(lang, "keyboard, composition, shelf, store, diagnostics, QR and optional assistant passed")
 
 
 with sync_playwright() as driver:

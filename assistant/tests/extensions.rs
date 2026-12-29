@@ -80,3 +80,44 @@ fn skills_cannot_add_host_privileges() {
             .is_err()
     );
 }
+
+#[test]
+fn a_proposal_can_combine_enabled_skills_and_wasm_but_not_request_privileges() {
+    use snapling_assistant::planner;
+    let mut s = Session::default();
+    s.load(Book::text(DEMO[0]).unwrap());
+    let group = r#"{"steps":[{"op":"skill","id":"sample-orders"},{"op":"extension","id":"bulk-price","column":"折后价","inputs":["单价","数量"]},{"op":"calculate","column":"优惠","expression":"([单价]-[折后价])*[数量]"}]}"#;
+    assert!(planner::decode(group, &s).is_err());
+    s.registry
+        .add(Contribution::decode(SKILLS[0]).unwrap())
+        .unwrap();
+    s.registry.add(Contribution::decode(BULK).unwrap()).unwrap();
+    let payload = planner::payload(&s, "按技能整理再核对优惠").unwrap();
+    assert!(payload.contains("sample-orders") && payload.contains("bulk-price"));
+    assert!(
+        !payload.contains("SL-401")
+            && !payload.contains("snapling-actions")
+            && !payload.contains("wasm")
+    );
+    for op in [
+        r#"{"op":"skill","id":"sample-orders","script":"test"}"#,
+        r#"{"op":"skill","id":"bulk-price"}"#,
+        r#"{"op":"skill","id":"nonexistent"}"#,
+        r#"{"op":"extension","id":"sample-orders","column":"x","inputs":["单价","数量"]}"#,
+        r#"{"op":"skill","id":"sample-orders"},{"op":"skill","id":"sample-orders"},{"op":"trim"}"#,
+    ] {
+        assert!(
+            planner::decode(&format!(r#"{{"steps":[{op}]}}"#), &s).is_err(),
+            "{op}"
+        );
+    }
+    let plan = planner::decode(group, &s).unwrap();
+    assert_eq!(plan.steps.len(), 6);
+    s.perform(s.revision, &plan, &|| false).unwrap();
+    assert_eq!(value(&s, 1, 5), "87.8");
+    assert_eq!(value(&s, 3, 7), "11.25");
+    assert_eq!(value(&s, 3, 8), "5");
+    s.history(true).unwrap();
+    assert!(!s.unsaved());
+    assert_eq!(s.document().unwrap().grid().draft.width, 5);
+}

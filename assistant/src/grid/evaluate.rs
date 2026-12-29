@@ -111,26 +111,57 @@ impl<'a, F: Fn() -> bool> Evaluator<'a, F> {
                 None => (0..d.width)
                     .filter(|&c| !g.hidden_cols[c] && !d.derived(c))
                     .collect(),
-                Some(target) => vec![g.target(
-                    d,
-                    target,
-                    matches!(step, Step::Assign { .. } | Step::Fill { .. }),
-                )?],
+                Some(target) if matches!(step, Step::AddColumn { .. }) => {
+                    if g.lookup(d, target) != Err("column") || target.starts_with('@') {
+                        return Err("existing");
+                    }
+                    vec![g.target(d, target, true)?]
+                }
+                Some(target) => vec![g.lookup(d, target)?],
             };
             for c in columns {
                 if d.derived(c) {
                     return Err("computed");
                 }
                 let all = matches!(step, Step::Trim { column: None });
-                if let Step::Set { row, value, .. } = step {
-                    let r = g
-                        .rows
-                        .binary_search_by_key(row, |v| v.number)
-                        .map_err(|_| "row")?;
+                if matches!(step, Step::Set { .. } | Step::Match { .. }) {
+                    let (r, value) = match step {
+                        Step::Set { row, value, .. } => (
+                            g.rows
+                                .binary_search_by_key(row, |v| v.number)
+                                .map_err(|_| "row")?,
+                            value,
+                        ),
+                        Step::Match {
+                            key, equals, value, ..
+                        } => {
+                            let k = g.lookup(d, key)?;
+                            let mut found = None;
+                            for index in g.header + 1..g.rows.len() {
+                                self.checkpoint()?;
+                                if g.rows[index].hidden {
+                                    continue;
+                                }
+                                if g.locked(index, k) {
+                                    *self.at =
+                                        Some(format!("{}{}", letters(k), g.rows[index].number));
+                                    return Err("locked");
+                                }
+                                if g.text(d, index, k).trim() == equals.trim()
+                                    && found.replace(index).is_some()
+                                {
+                                    return Err("multipleMatches");
+                                }
+                            }
+                            (found.ok_or("noMatch")?, value)
+                        }
+                        _ => return Err("invalid"),
+                    };
                     if r <= g.header || g.rows[r].hidden {
                         return Err("row");
                     }
                     self.write(d, r, c, Entry::input(value)?)?;
+                    d.target_cell = Some((r, c));
                     changed.insert(c);
                     continue;
                 }
@@ -150,7 +181,9 @@ impl<'a, F: Fn() -> bool> Evaluator<'a, F> {
                             }
                             Entry::plain(&s.replace(from, to))
                         }
-                        Step::Assign { value, .. } => Entry::input(value)?,
+                        Step::Assign { value, .. } | Step::AddColumn { value, .. } => {
+                            Entry::input(value)?
+                        }
                         Step::Fill { value, .. } if s.trim().is_empty() => Entry::input(value)?,
                         _ => continue,
                     };

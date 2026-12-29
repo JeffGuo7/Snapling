@@ -76,11 +76,11 @@ impl Book {
     /// cannot be called through a planner action or through the MCP transport.
     pub fn replace_with_backup(&self) -> Result<PathBuf> {
         use std::fs::{self, OpenOptions};
-        if !self.can_replace() {
-            return Err("busyFile");
-        }
         let source = self.source.as_ref().ok_or("format")?;
         let file = self.path.as_deref().ok_or("format")?;
+        if self.copy_only() {
+            return Err("busyFile");
+        }
         if self.changed() == 0 {
             return Err("unchanged");
         }

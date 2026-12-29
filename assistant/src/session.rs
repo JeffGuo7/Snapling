@@ -11,6 +11,8 @@ pub struct Session {
     pub language: usize,
     pub revision: u64,
     pub location: Option<String>,
+    target: Option<String>,
+    pub(crate) question: Option<crate::clarification::Question>,
     pub page: usize,
     pub changes_only: bool,
     saved: Vec<Arc<Draft>>,
@@ -51,6 +53,8 @@ impl Session {
     pub fn advance(&mut self) {
         self.revision += 1;
         self.location = None;
+        self.target = None;
+        self.question = None;
     }
     pub fn check(&self, revision: u64) -> Result<()> {
         if revision == self.revision {
@@ -58,6 +62,17 @@ impl Session {
         } else {
             Err("stale")
         }
+    }
+    /// Only used for a one-cell selection supplied by the user-picked Excel
+    /// window. A missing/hidden address deliberately leaves no fallback cell.
+    pub fn cursor(&mut self, row: u32, column: u32) -> Option<String> {
+        let col = column.checked_sub(1)? as usize;
+        let grid = self.book.as_ref()?.grid();
+        let r = grid.rows.binary_search_by_key(&row, |x| x.number).ok()?;
+        let (index, address) = grid.locate(r, col, self.changes_only)?;
+        self.page = index;
+        self.target = Some(address.clone());
+        Some(address)
     }
     pub fn select(&mut self, index: usize) -> Result<()> {
         let b = self.book.as_mut().ok_or("noBook")?;
@@ -131,14 +146,26 @@ impl Session {
             .filter(|(i, _)| *i != book.index)
             .map(|(_, s)| s.cost())
             .sum();
-        if rest + book.grid().cost() > 64 * 1024 * 1024 {
+        // Charge the resulting history, not the current (evictable) undo
+        // stack. Keep at least one undo for every successful transaction.
+        let remaining = (64usize * 1024 * 1024).saturating_sub(rest);
+        if book.grid().draft.cost() + draft.cost() > remaining {
             return Err("tooBig");
         }
-        book.grid_mut().commit(draft);
+        book.grid_mut().commit_limited(draft, remaining);
         if !book.grid().dirty() {
             self.changes_only = false
         }
+        let target = book
+            .grid()
+            .draft
+            .target_cell
+            .and_then(|(r, c)| book.grid().locate(r, c, self.changes_only));
         self.advance();
+        if let Some((index, cell)) = target {
+            self.page = index;
+            self.target = Some(cell);
+        }
         Ok(())
     }
     pub fn remove(&mut self, id: &str) -> Result<()> {
@@ -163,9 +190,9 @@ impl Session {
                 "copySaved":self.copied && !self.unsaved(),"canReplace":b.can_replace(),"copyOnly":b.copy_only(),
                 "changesOnly":self.changes_only,
                 "sheets":b.sheets.iter().map(|s|json!({"name":s.name,"changed":s.draft.changes.len()})).collect::<Vec<_>>(),
-                "view":info,"suggestions":intent::suggestions(g,self.language)})
+                "view":info,"suggestions":intent::suggestions(g,self.language,b.sample)})
         });
-        json!({"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.list(self.language)})
+        json!({"question":self.question.as_ref().map(|q|q.display()),"target":self.target,"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.list(self.language)})
     }
 }
 

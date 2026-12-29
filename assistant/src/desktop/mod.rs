@@ -5,6 +5,7 @@ pub(crate) mod excel;
 mod host;
 mod mcp_client;
 mod pi;
+mod sources;
 mod speech;
 
 use host::{Host, Job, TITLE};
@@ -138,10 +139,63 @@ impl Drop for Dispatcher {
     }
 }
 
+/// A minimized top-level Win32 window does not hide Wry's child
+/// controller. WebView2 only accepts suspension while that child is hidden.
+/// Never block the event loop waiting for suspend to succeed.
+#[cfg(windows)]
+fn minimize(view: &WebView, hidden: bool) {
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::ICoreWebView2_3, TrySuspendCompletedHandler,
+    };
+    use windows::core::Interface;
+    use wry::{MemoryUsageLevel, WebViewExtWindows};
+    let core = view.webview().cast::<ICoreWebView2_3>();
+    if hidden {
+        let _ = view.set_memory_usage_level(MemoryUsageLevel::Low);
+        if view.set_visible(false).is_ok()
+            && let Ok(core) = core
+        {
+            let complete = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
+            // SAFETY: COM calls run on the UI thread owning this controller.
+            // The callback owns no window references and cannot outlive any borrows.
+            let _ = unsafe { core.TrySuspend(&complete) };
+        }
+    } else {
+        if let Ok(core) = core {
+            // SAFETY: the original controller and apartment are still alive here.
+            let _ = unsafe { core.Resume() };
+        }
+        // Visibility also auto-resumes if the asynchronous request raced a restore.
+        let _ = view.set_visible(true);
+        let _ = view.set_memory_usage_level(MemoryUsageLevel::Normal);
+    }
+}
+
 pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut event_loop = EventLoopBuilder::<Ui>::with_user_event().build();
     let app = Host::new();
     let mut language = app.session.language;
+    let html = page();
+    #[cfg(debug_assertions)]
+    let probe = app.demo
+        && app.initial.is_none()
+        && app.draft.is_empty()
+        && std::env::var_os("SNAPLING_QA_PROBE").as_deref() == Some(std::ffi::OsStr::new("1"));
+    #[cfg(debug_assertions)]
+    let mut probe_passed = false;
+    #[cfg(debug_assertions)]
+    let html = if probe {
+        html.replace(
+            "</body>",
+            concat!(
+                "<script nonce=\"snapling\">\n",
+                include_str!("../../qa/probe.js"),
+                "\n</script></body>"
+            ),
+        )
+    } else {
+        html
+    };
     let bounds = event_loop
         .primary_monitor()
         .map(|m| m.size().to_logical::<f64>(m.scale_factor()))
@@ -167,7 +221,7 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut context = wry::WebContext::new(Some(profile.path().to_path_buf()));
     let first = std::cell::Cell::new(true);
     let builder = WebViewBuilder::new_with_web_context(&mut context)
-        .with_html(page())
+        .with_html(html)
         .with_focused(true)
         .with_incognito(true)
         .with_background_color((251, 253, 251, 255))
@@ -223,7 +277,10 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         builder.build_gtk(window.default_vbox().ok_or("gtk")?)?
     };
     let (mut ready, mut dirty, mut pinned) = (false, false, false);
+    #[cfg(windows)]
+    let mut sleeping = false;
     let mut editing = false;
+    let mut modal = false;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
     event_loop.run_return(|event, _, flow| {
         if !ready && std::time::Instant::now() >= deadline {
@@ -236,6 +293,20 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             ControlFlow::WaitUntil(deadline)
         };
         match event {
+            #[cfg(windows)]
+            Event::WindowEvent {
+                event: WindowEvent::Resized(size),
+                ..
+            } if ready => {
+                let hidden = size.width == 0 && size.height == 0 || window.is_minimized();
+                if hidden != sleeping
+                    && (!hidden
+                        || (!dispatcher.busy && dispatcher.speech.is_none() && !modal && !editing))
+                {
+                    minimize(&view, hidden);
+                    sleeping = hidden;
+                }
+            }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
@@ -254,6 +325,16 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 };
                 let kind = value["kind"].as_str().unwrap_or("");
                 match kind {
+                    #[cfg(debug_assertions)]
+                    "qaPass" | "qaFail" if probe => {
+                        probe_passed = kind == "qaPass"
+                            && !dirty
+                            && value["lang"].as_u64() == Some(language as u64);
+                        if !probe_passed {
+                            eprintln!("Native probe failed at {:?}", value["phase"]);
+                        }
+                        *flow = ControlFlow::Exit;
+                    }
                     "init" if !ready => {
                         ready = true;
                         *flow = ControlFlow::Wait;
@@ -270,6 +351,21 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                         dispatcher.post(&view, Job::Input(value));
                     }
                     "init" => (),
+                    "active" => {
+                        // Only advise the OS on inactive views. Never suspend
+                        // a pending save or record session on a focus change.
+                        #[cfg(windows)]
+                        {
+                            use wry::{MemoryUsageLevel, WebViewExtWindows};
+                            let level = if value["focused"].as_bool() == Some(false) {
+                                MemoryUsageLevel::Low
+                            } else {
+                                MemoryUsageLevel::Normal
+                            };
+                            let _ = view.set_memory_usage_level(level);
+                        }
+                    }
+                    "modal" => modal = value["open"].as_bool().unwrap_or(false),
                     "editing" => editing = value["dirty"].as_bool().unwrap_or(false),
                     "cancel" => dispatcher.cancel(),
                     "pin" => {
@@ -290,6 +386,9 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                     }
                     _ => dispatcher.post(&view, Job::Input(value)),
                 }
+            }
+            Event::UserEvent(Ui::File(_)) if modal => {
+                emit(&view, json!({"type":"notice","error":"busy"}))
             }
             Event::UserEvent(Ui::File(_)) if editing => {
                 emit(&view, json!({"type":"notice","error":"editFirst"}))
@@ -348,6 +447,11 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         thread::sleep(std::time::Duration::from_millis(50));
     }
     drop(profile);
+    #[cfg(debug_assertions)]
+    if probe {
+        // Dedicated success sentinel: a normal close or missing probe must fail CI.
+        std::process::exit(if probe_passed { 73 } else { 1 });
+    }
     if !ready {
         return Err("WebView initialization timed out".into());
     }

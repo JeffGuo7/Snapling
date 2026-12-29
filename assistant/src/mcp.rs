@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use std::io::{self, BufRead, Read, Write};
 
 const LIMIT: u64 = 192 * 1024;
+pub const STATELESS_VERSION: &str = "2026-07-28";
 const VERSION: &str = "2025-11-25";
 const TOOL: &str = "snapling_sheet_preview";
 
@@ -16,7 +17,7 @@ fn tool() -> Value {
         "properties":{"table":{"type":"string","maxLength":65536},"locale":{"type":"string","enum":LANGUAGES},
             "command":{"type":"string","maxLength":2048},
             "plan":{"type":"object","properties":{"steps":{"type":"array","minItems":1,"maxItems":8,
-                "items":{"type":"object","properties":{"op":{"type":"string","enum":["trim","fill","assign","set","replace","calculate","shipping","duplicates"]}},"required":["op"]}}},"required":["steps"],"additionalProperties":false}},
+                "items":{"type":"object","properties":{"op":{"type":"string","enum":["trim","fill","assign","set","match","addColumn","replace","calculate","shipping","duplicates"]}},"required":["op"]}}},"required":["steps"],"additionalProperties":false}},
         "required":["table"]},
         "annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}})
 }
@@ -87,8 +88,19 @@ impl Channel {
             return Some(error(&Value::Null, -32600, "Invalid Request"));
         }
         let params = &r["params"];
-        let result = match r["method"].as_str()? {
-            "initialize" if !self.initialized => {
+        let version = params["_meta"].get("io.modelcontextprotocol/protocolVersion");
+        let modern = version.is_some();
+        if let Some(value) = version
+            && value != STATELESS_VERSION
+        {
+            let mut reply = error(id, -32022, "Unsupported protocol version");
+            reply["error"]["data"] = json!({"supported":[STATELESS_VERSION],"requested":value});
+            return Some(reply);
+        }
+        let mut result = match r["method"].as_str()? {
+            "server/discover" if modern => json!({"supportedVersions":[STATELESS_VERSION],
+                "capabilities":{"tools":{}}}),
+            "initialize" if !modern && !self.initialized => {
                 self.initialized = true;
                 let v = match params["protocolVersion"].as_str() {
                     Some(s @ ("2024-11-05" | "2025-03-26" | "2025-06-18")) => s,
@@ -98,7 +110,7 @@ impl Channel {
                     "serverInfo":{"name":"snapling-local","version":env!("CARGO_PKG_VERSION")}})
             }
             "ping" => json!({}),
-            _ if !self.ready => return Some(error(id, -32002, "Not initialized")),
+            _ if !modern && !self.ready => return Some(error(id, -32002, "Not initialized")),
             "tools/list" => json!({"tools":[tool()]}),
             "tools/call" if params["name"] == TOOL => match preview(&params["arguments"]) {
                 Ok(body) => {
@@ -109,6 +121,10 @@ impl Channel {
             "tools/call" => return Some(error(id, -32602, "Unknown tool")),
             _ => return Some(error(id, -32601, "Method not found")),
         };
+        if modern {
+            result["resultType"] = json!("complete");
+            result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":{"name":"snapling-local","version":env!("CARGO_PKG_VERSION")}});
+        }
         Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
     }
 }

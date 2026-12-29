@@ -27,7 +27,7 @@ fn transcripts_with_dropped_punctuation() {
 fn generated_actions_work_in_each_language() {
     for (lang, data) in DEMO.iter().enumerate() {
         let mut b = Book::text(data).unwrap();
-        let suggestions = suggestions(b.grid(), lang);
+        let suggestions = suggestions(b.grid(), lang, true);
         assert_eq!(suggestions.len(), 3);
         for cmd in suggestions {
             run(&mut b, &cmd, lang)
@@ -83,4 +83,33 @@ fn adjusts_once_and_recovers_from_typos() {
             "{raw}"
         );
     }
+}
+
+#[test]
+fn imported_books_do_not_suggest_demo_values_or_commands_from_headers() {
+    use snapling_assistant::session::Session;
+    for (lang, data) in DEMO.iter().enumerate() {
+        let mut s = Session::default();
+        s.language = lang;
+        s.load(Book::text(data).unwrap());
+        let commands = suggestions(s.document().unwrap().grid(), lang, false);
+        assert!(commands.iter().all(|item| !item.contains(['8', '6', '1'])));
+        let calc = s.turn(s.revision, &commands[0], None, &|| false).unwrap();
+        assert_eq!(calc["asked"], true, "{commands:?}");
+        s.answer(s.revision, "7", &|| false).unwrap();
+        let next = suggestions(s.document().unwrap().grid(), lang, false);
+        assert_eq!(
+            s.turn(s.revision, &next[0], None, &|| false).unwrap()["report"]["single"],
+            true,
+            "{next:?}"
+        );
+        assert_eq!(
+            s.turn(s.revision, &next[1], None, &|| false).unwrap()["report"]["single"],
+            false,
+            "{next:?}"
+        );
+    }
+    let b = Book::text("X，清理首尾空格，再把运费改成88\t运费\nItem\t2").unwrap();
+    let commands = suggestions(b.grid(), 0, false);
+    assert!(commands.iter().all(|s| !s.contains("88")));
 }

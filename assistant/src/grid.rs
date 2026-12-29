@@ -53,13 +53,14 @@ pub struct Draft {
     rules: Vec<Rule>,
     pub width: usize,
     pub steps: Vec<Step>,
+    pub(crate) target_cell: Option<(usize, usize)>,
     bytes: usize,
     // Number of consecutive corrections to the same atomic turn. Its base
     // precedes them in undo history and can be evicted with that history.
     corrections: usize,
 }
 impl Draft {
-    fn derived(&self, col: usize) -> bool {
+    pub(crate) fn derived(&self, col: usize) -> bool {
         self.rules.iter().any(|r| r.out == col)
     }
     pub(crate) fn shipping_rule(&self) -> Option<Step> {
@@ -70,7 +71,7 @@ impl Draft {
         let first = rules.next()?;
         rules.next().is_none().then(|| first.step.clone())
     }
-    fn cost(&self) -> usize {
+    pub(crate) fn cost(&self) -> usize {
         self.bytes + self.changes.len() * 80 + 1024
     }
 }
@@ -200,10 +201,14 @@ impl Grid {
             .sum()
     }
     pub fn commit(&mut self, next: Draft) {
+        self.commit_limited(next, MAX_HISTORY_BYTES)
+    }
+    pub(crate) fn commit_limited(&mut self, next: Draft, remaining: usize) {
+        let limit = remaining.min(MAX_HISTORY_BYTES);
         self.future.clear();
         self.past
             .push(std::mem::replace(&mut self.draft, Arc::new(next)));
-        while self.past.len() > 1 && (self.cost() > MAX_HISTORY_BYTES || self.past.len() > 40) {
+        while self.past.len() > 1 && (self.cost() > limit || self.past.len() > 40) {
             self.past.remove(0);
         }
     }
@@ -353,6 +358,7 @@ impl Grid {
             d.corrections = 0;
             d
         };
+        d.target_cell = None;
         let mut evaluator = evaluate::Evaluator::new(self, reg, stop, at);
         for step in &plan.steps {
             if stop() {
@@ -401,6 +407,33 @@ impl Grid {
         json!({"start":start,"pageSize":PER_PAGE,"count":count,"lines":lines,"earlier":history})
     }
 
+    /// Locate one real record within the filtered pager. Row numbers on disk
+    /// need not be consecutive, and a workbook can have hidden rows/columns.
+    pub(crate) fn locate(&self, r: usize, c: usize, changed: bool) -> Option<(usize, String)> {
+        if r <= self.header
+            || r >= self.rows.len()
+            || c >= self.draft.width
+            || self.hidden_cols[c]
+            || self.rows[r].hidden
+        {
+            return None;
+        }
+        let shown = |i: usize| {
+            !self.rows[i].hidden
+                && (!changed
+                    || self
+                        .draft
+                        .changes
+                        .range((i, 0)..=(i, MAX_COLS))
+                        .next()
+                        .is_some())
+        };
+        if !shown(r) {
+            return None;
+        }
+        let index = (self.header + 1..r).filter(|&i| shown(i)).count();
+        Some((index, format!("{}{}", letters(c), self.rows[r].number)))
+    }
     pub fn snapshot(&self, start: usize, changed: bool) -> Value {
         let d = &self.draft;
         let header = self.rows[self.header].number;

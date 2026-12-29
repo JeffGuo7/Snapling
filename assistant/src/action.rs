@@ -18,6 +18,20 @@ pub enum Step {
         column: String,
         value: String,
     },
+    /// Introduce a new literal column. Never used implicitly for an
+    /// unrecognised column name, including in planner output.
+    AddColumn {
+        column: String,
+        value: String,
+    },
+    /// Change exactly one full-key match. A duplicate or missing key is an
+    /// error for the entire transaction, not an instruction to update all.
+    Match {
+        key: String,
+        equals: String,
+        column: String,
+        value: String,
+    },
     Set {
         column: String,
         row: u32,
@@ -69,6 +83,8 @@ impl Step {
             | Self::Assign { column, .. }
             | Self::Replace { column, .. }
             | Self::Set { column, .. }
+            | Self::Match { column, .. }
+            | Self::AddColumn { column, .. }
             | Self::Calculate { column, .. }
             | Self::Shipping { column, .. }
             | Self::Duplicates { column, .. }
@@ -91,9 +107,17 @@ impl Step {
         let ok = match self {
             Self::Trim { .. } => true,
             Self::Set { row, value, .. } => *row > 0 && visible(value, 4096),
-            Self::Fill { value, .. } | Self::Assign { value, .. } => {
-                !value.trim().is_empty() && visible(value, 1024)
+            Self::Match {
+                key, equals, value, ..
+            } => {
+                valid_name(key)
+                    && !equals.trim().is_empty()
+                    && visible(equals, 512)
+                    && visible(value, 4096)
             }
+            Self::Fill { value, .. }
+            | Self::Assign { value, .. }
+            | Self::AddColumn { value, .. } => !value.trim().is_empty() && visible(value, 1024),
             Self::Replace { from, to, .. } => {
                 !from.is_empty() && visible(from, 256) && visible(to, 256)
             }

@@ -173,7 +173,62 @@ enum Style {
     Pad(usize),
     Review,
 }
-fn styles(source: &str) -> Result<Vec<Style>> {
+// Keep inventory reconciliation conservative. In the spreadsheet editor
+// we can use the underlying amount when the display merely adds a currency
+// symbol. Scaling commas, percentages, conditions, dates and fractions
+// continue to require inspection.
+fn currency_format(mask: &str) -> bool {
+    if mask.len() > 192 || !mask.chars().any(|c| "$¥￥₩£€元円원".contains(c)) {
+        return false;
+    }
+    let mut display = String::new();
+    let mut iter = mask.chars();
+    while let Some(c) = iter.next() {
+        match c {
+            '[' => {
+                let mut attr = String::new();
+                loop {
+                    match iter.next() {
+                        Some(']') => break,
+                        Some(c) => attr.push(c),
+                        None => return false,
+                    }
+                }
+                if attr.eq_ignore_ascii_case("red") || attr.eq_ignore_ascii_case("black") {
+                    continue;
+                }
+                let Some(symbol) = attr.strip_prefix('$') else {
+                    return false;
+                };
+                let symbol = if let Some((currency, locale)) = symbol.split_once('-') {
+                    if locale.is_empty() || !locale.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return false;
+                    }
+                    currency
+                } else {
+                    symbol
+                };
+                if !matches!(
+                    symbol,
+                    "$" | "¥" | "￥" | "₩" | "£" | "€" | "元" | "円" | "원"
+                ) {
+                    return false;
+                }
+            }
+            '#' | '0' | '.' | ',' | ';' => display.push(c),
+            ' ' | '"' | '\\' | '(' | ')' | '_' | '-' | '$' | '¥' | '￥' | '₩' | '£' | '€'
+            | '元' | '円' | '원' => (),
+            _ => return false,
+        }
+    }
+    display.split(';').all(|section| {
+        let (base, frac) = section.split_once('.').unwrap_or((section, ""));
+        matches!(base, "#,##0" | "0")
+            && frac.len() <= 6
+            && frac.bytes().all(|c| matches!(c, b'0' | b'#'))
+    })
+}
+fn styles(source: &str, editor: bool) -> Result<Vec<Style>> {
     let mut custom = HashMap::new();
     let mut result = Vec::new();
     let mut formats = false;
@@ -190,7 +245,9 @@ fn styles(source: &str) -> Result<Vec<Style>> {
                     let style = if (2..=64).contains(&mask.len()) && mask.bytes().all(|c| c == b'0')
                     {
                         Style::Pad(mask.len())
-                    } else if mask.bytes().all(|c| b"#0,. ".contains(&c)) {
+                    } else if mask.bytes().all(|c| b"#0,. ".contains(&c))
+                        || (editor && currency_format(&mask))
+                    {
                         Style::Standard
                     } else {
                         Style::Review
@@ -204,6 +261,7 @@ fn styles(source: &str) -> Result<Vec<Style>> {
                     let id = attr(&e, "numFmtId")?.unwrap_or_else(|| "0".into());
                     result.push(match id.as_str() {
                         "0" | "1" | "2" | "3" | "4" | "49" => Style::Standard,
+                        "37" | "38" | "39" | "40" if editor => Style::Standard,
                         _ => custom.get(&id).copied().unwrap_or(Style::Review),
                     });
                 }
@@ -228,12 +286,52 @@ fn column(reference: &str) -> Result<usize> {
     n.checked_sub(1).ok_or(BAD)
 }
 
+// Some exporters write an f64 price such as 9.8 using 16 or 17 digits.
+// Only shorten an exact serialization of the *same* binary number. Long IDs,
+// exponent notation and genuinely precise decimals stay flagged for review.
+// This changes the editor's view only. The original XML is left intact.
+fn short_decimal(raw: &str) -> Option<String> {
+    if !(17..=26).contains(&raw.len()) {
+        return None;
+    }
+    let (before, after) = raw.strip_prefix('-').unwrap_or(raw).split_once('.')?;
+    if before.len() > 12
+        || before.is_empty()
+        || (before.starts_with('0') && before.len() > 1)
+        || !before
+            .bytes()
+            .chain(after.bytes())
+            .all(|c| c.is_ascii_digit())
+        || !(16..=17).contains(
+            &(before.trim_start_matches('0').len()
+                + if before == "0" {
+                    after.trim_start_matches('0').len()
+                } else {
+                    after.len()
+                }),
+        )
+    {
+        return None;
+    }
+    let n = raw.parse::<f64>().ok()?;
+    let compact = n.to_string();
+    if compact.len() >= raw.len()
+        || compact.split_once('.')?.1.len() > 10
+        || compact.bytes().filter(u8::is_ascii_digit).count() > 15
+        || format!("{:.*}", after.len(), n) != raw
+    {
+        return None;
+    }
+    Some(compact)
+}
+
 fn worksheet(
     name: String,
     source: &str,
     strings: &[String],
     styles: &[Style],
     budget: &mut Budget,
+    editor: bool,
 ) -> Result<Sheet> {
     let mut sheet = Sheet::new(name);
     let mut number = 0u32;
@@ -317,6 +415,11 @@ fn worksheet(
                                     Style::Pad(n) if number.bytes().all(|c| c.is_ascii_digit()) => {
                                         number = format!("{number:0>n$}")
                                     }
+                                    Style::Standard if editor && !formula => {
+                                        if let Some(compact) = short_decimal(&number) {
+                                            number = compact;
+                                        }
+                                    }
                                     Style::Standard => (),
                                     _ => suspect = true,
                                 }
@@ -370,10 +473,15 @@ fn worksheet(
 }
 
 pub(super) fn read(data: &[u8]) -> Result<Book> {
-    Book::new(read_sheets(data)?)
+    Book::new(decode_sheets(data, false)?)
 }
 
+/// For editing, expose unscaled currency values while keeping formulas marked.
 pub fn read_sheets(data: &[u8]) -> Result<Vec<Sheet>> {
+    decode_sheets(data, true)
+}
+
+fn decode_sheets(data: &[u8], editor: bool) -> Result<Vec<Sheet>> {
     if data.len() > MAX_BYTES {
         return Err(SIZE);
     }
@@ -392,7 +500,7 @@ pub fn read_sheets(data: &[u8]) -> Result<Vec<Sheet>> {
         Vec::new()
     };
     let styles = if archive.index_for_name("xl/styles.xml").is_some() {
-        styles(&xml(&mut archive, "xl/styles.xml", &mut remaining)?)?
+        styles(&xml(&mut archive, "xl/styles.xml", &mut remaining)?, editor)?
     } else {
         Vec::new()
     };
@@ -400,7 +508,7 @@ pub fn read_sheets(data: &[u8]) -> Result<Vec<Sheet>> {
     let mut result = Vec::new();
     for (name, path) in names {
         let source = xml(&mut archive, &path, &mut remaining)?;
-        let mut s = worksheet(name, &source, &strings, &styles, &mut budget)?;
+        let mut s = worksheet(name, &source, &strings, &styles, &mut budget, editor)?;
         s.part = Some(path);
         if !s.rows.is_empty() {
             result.push(s)
@@ -504,4 +612,75 @@ pub fn export(report: &Report, selected: &[usize]) -> Result<Vec<u8>> {
     )
     .map_err(|_| SAVE)?;
     zip.finish().map(|c| c.into_inner()).map_err(|_| SAVE)
+}
+
+#[cfg(test)]
+mod editor_styles {
+    use super::*;
+
+    #[test]
+    fn decimal_noise_only_in_editable_binary_prices() {
+        assert_eq!(short_decimal("9.800000000000001").as_deref(), Some("9.8"));
+        assert_eq!(
+            short_decimal("-9.8000000000000007").as_deref(),
+            Some("-9.8")
+        );
+        for raw in [
+            "12345678901234567",
+            "007.800000000000001",
+            "9.800000000000002",
+            "0.12345678901234567",
+            "9.8e-16",
+            "9111111111111111.0",
+        ] {
+            assert_eq!(short_decimal(raw), None, "{raw}");
+        }
+        let xml = r#"<worksheet><sheetData><row r="1"><c r="A1"><v>9.800000000000001</v></c><c r="B1"><f>49/5</f><v>9.800000000000001</v></c><c r="C1" t="inlineStr"><is><t>9.800000000000001</t></is></c></row></sheetData></worksheet>"#;
+        for editor in [false, true] {
+            let sheet = worksheet(
+                "orders".into(),
+                xml,
+                &[],
+                &[],
+                &mut Budget::default(),
+                editor,
+            )
+            .unwrap();
+            let cells = &sheet.rows[0].cells;
+            assert_eq!(cells[0].suspect, !editor);
+            assert_eq!(
+                cells[0].text,
+                if editor { "9.8" } else { "9.800000000000001" }
+            );
+            assert!(cells[1].suspect);
+            assert_eq!(cells[1].text, "9.800000000000001");
+            assert_eq!(cells[2].text, "9.800000000000001");
+        }
+    }
+
+    #[test]
+    fn currency_display_never_unlocks_formulas_or_changes_inventory_import() {
+        for mask in [
+            r###""￥"#,##0.00"###,
+            r#"[$¥-804]#,##0.00;[Red]([$¥-804]#,##0.00)"#,
+            "$0.00",
+            "₩#,##0",
+        ] {
+            assert!(currency_format(mask), "{mask}");
+        }
+        for mask in [
+            "$0.00%",
+            "$#,##0,,",
+            "yyyy年m月d日",
+            "₩0E00",
+            "[<=5]$0",
+            "$0.00/0",
+            "[$-409]mm:ss",
+        ] {
+            assert!(!currency_format(mask), "{mask}");
+        }
+        let sample = r#"<styleSheet><numFmts><numFmt numFmtId="164" formatCode="¥0.00"/></numFmts><cellXfs><xf numFmtId="164"/></cellXfs></styleSheet>"#;
+        assert!(matches!(styles(sample, false).unwrap()[0], Style::Review));
+        assert!(matches!(styles(sample, true).unwrap()[0], Style::Standard));
+    }
 }

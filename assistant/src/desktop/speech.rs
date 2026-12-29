@@ -165,12 +165,29 @@ fn capture(signal: &Control, notify: &mut impl FnMut(Value)) -> Result<Vec<u8>> 
     #[cfg(debug_assertions)]
     if let Some(path) = std::env::var_os("SNAPLING_TEST_PCM") {
         let pcm = snapling_assistant::book::read_file(std::path::Path::new(&path), 12_000_000)?;
+        let rate = u32::from_le_bytes(pcm.get(..4).ok_or(MIC)?.try_into().map_err(|_| MIC)?);
+        if !(8000..=192000).contains(&rate) {
+            return Err(MIC);
+        }
+        let mut position = 4;
         let start = Instant::now();
         notify(json!({"type":"recording"}));
         while signal.load(Ordering::Acquire) == RECORDING && start.elapsed().as_secs() < TIME_LIMIT
         {
             thread::sleep(Duration::from_millis(50));
-            notify(json!({"type":"level","value":0.18,"seconds":start.elapsed().as_secs()}));
+            let end = (4 + (start.elapsed().as_millis() * u128::from(rate) / 1000) as usize * 2)
+                .min(pcm.len());
+            let peak = pcm[position..end]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| i16::from_le_bytes(*b).unsigned_abs())
+                .max()
+                .unwrap_or(0);
+            position = end;
+            notify(
+                json!({"type":"level","value":f32::from(peak)/32768.,"seconds":start.elapsed().as_secs()}),
+            );
         }
         return Ok(pcm);
     }

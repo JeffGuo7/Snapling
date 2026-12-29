@@ -2,7 +2,7 @@
 //! service, probes ports, imports configuration, follows a redirect or forwards
 //! model keys. One approved request owns exactly one protocol session.
 use serde_json::{Value, json};
-use snapling_assistant::Result;
+use snapling_assistant::{Result, mcp::STATELESS_VERSION};
 use std::{
     io::{BufRead, BufReader, Read},
     sync::{
@@ -82,6 +82,7 @@ impl Session {
         let config = Agent::config_builder()
             .proxy(None)
             .max_redirects(0)
+            .http_status_as_error(false)
             .timeout_connect(Some(Duration::from_secs(2)))
             .timeout_global(Some(Duration::from_secs(8)))
             .max_response_header_size(16 * 1024)
@@ -94,7 +95,7 @@ impl Session {
             stop,
         }
     }
-    fn call(mut self, arguments: Value) -> Result<String> {
+    fn initialize_legacy(&mut self) -> Result<()> {
         let init = self.request(
             1,
             "initialize",
@@ -110,6 +111,23 @@ impl Session {
             return Err(INVALID);
         }
         self.request(0, "notifications/initialized", json!({}))?;
+        Ok(())
+    }
+    fn call(mut self, arguments: Value) -> Result<String> {
+        // The only retry is a metadata-only compatibility probe. Never
+        // resend user data or a tool call if a request times out or fails.
+        self.version = Some(STATELESS_VERSION.into());
+        let response = self.request(4, "server/discover", json!({}))?;
+        if response.is_null() {
+            self.version = None;
+            self.initialize_legacy()?;
+        } else if !response["supportedVersions"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|item| item == STATELESS_VERSION))
+            || !response["capabilities"]["tools"].is_object()
+        {
+            return Err(INVALID);
+        }
         let list = self.request(2, "tools/list", json!({}))?;
         let mut matches = list["tools"]
             .as_array()
@@ -131,7 +149,15 @@ impl Session {
         Ok(content.to_string())
     }
     fn request(&mut self, id: u32, method: &str, params: Value) -> Result<Value> {
+        let modern = self.version.as_deref() == Some(STATELESS_VERSION);
         let mut msg = json!({"jsonrpc":"2.0","method":method,"params":params});
+        if modern {
+            msg["params"]["_meta"] = json!({
+               "io.modelcontextprotocol/protocolVersion":STATELESS_VERSION,
+               "io.modelcontextprotocol/clientInfo":{"name":"snapling-assistant","version":env!("CARGO_PKG_VERSION")},
+               "io.modelcontextprotocol/clientCapabilities":{}
+            });
+        }
         if id != 0 {
             msg["id"] = json!(id);
         }
@@ -142,6 +168,12 @@ impl Session {
             .header("content-type", "application/json");
         if let Some(v) = self.version.as_deref() {
             req = req.header("MCP-Protocol-Version", v)
+        }
+        if modern {
+            req = req.header("Mcp-Method", method);
+            if method == "tools/call" {
+                req = req.header("Mcp-Name", TOOL)
+            }
         }
         if let Some(token) = self.session.as_deref() {
             req = req.header("Mcp-Session-Id", token)
@@ -156,6 +188,31 @@ impl Session {
             } else {
                 Err(INVALID)
             };
+        }
+        if method == "server/discover" && response.status() == StatusCode::BAD_REQUEST {
+            let mut response_body = vec![];
+            response
+                .body_mut()
+                .as_reader()
+                .take(MAX + 1)
+                .read_to_end(&mut response_body)
+                .map_err(|_| FAILED)?;
+            if response_body.len() > MAX as usize {
+                return Err(INVALID);
+            }
+            if let Ok(doc) = serde_json::from_slice::<Value>(&response_body)
+                && doc["jsonrpc"] == "2.0"
+                && doc.get("error").is_some()
+            {
+                let code = doc["error"]["code"].as_i64().ok_or(INVALID)?;
+                // Legacy servers usually signal a missing session or an
+                // invalid JSON-RPC request. Do not downgrade on new protocol
+                // validation errors (including unsupported version).
+                if !matches!(code, -32600 | -32601 | -32002) {
+                    return Err(INVALID);
+                }
+            }
+            return Ok(Value::Null);
         }
         if response.status() != StatusCode::OK {
             return Err(INVALID);
@@ -195,6 +252,7 @@ impl Session {
             || reply.get("method").is_some()
             || reply.get("error").is_some()
             || !reply["result"].is_object()
+            || (modern && reply["result"]["resultType"] != "complete")
         {
             return Err(INVALID);
         }

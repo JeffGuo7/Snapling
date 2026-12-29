@@ -7,7 +7,7 @@ use crate::{
     action::{Plan, Step},
     compute::decimal,
     grid::{Grid, letters},
-    intent::{amount, field, normalize, simplify},
+    intent::{amount, field, normalize, simplify, value_for},
     session::Session,
     visible,
 };
@@ -40,7 +40,11 @@ fn corrected(previous: &[Step], text: &str, fill_only: bool) -> Result<Plan> {
             || (!fill_only
                 && matches!(
                     s,
-                    Step::Assign { .. } | Step::Set { .. } | Step::Shipping { .. }
+                    Step::Assign { .. }
+                        | Step::Set { .. }
+                        | Step::Shipping { .. }
+                        | Step::Match { .. }
+                        | Step::AddColumn { .. }
                 ))
     });
     let step = matches.next().ok_or("context")?;
@@ -48,7 +52,11 @@ fn corrected(previous: &[Step], text: &str, fill_only: bool) -> Result<Plan> {
         return Err("context");
     }
     let target = match step {
-        Step::Fill { value, .. } | Step::Assign { value, .. } | Step::Set { value, .. } => value,
+        Step::Fill { value, .. }
+        | Step::Assign { value, .. }
+        | Step::Set { value, .. }
+        | Step::Match { value, .. }
+        | Step::AddColumn { value, .. } => value,
         Step::Shipping { base, .. } => base,
         _ => return Err("context"),
     };
@@ -109,6 +117,21 @@ fn route(session: &Session, input: &str, focus: Option<&str>) -> Result<Turn> {
         | "找出空白"
         | "看看这张表"
         | "分析一下"
+        | "看看这个表格"
+        | "检查一下这个表格"
+        | "处理这张表格"
+        | "处理一下这个表格"
+        | "整理这个表格"
+        | "把这个表格整理一下"
+        | "把这张表整理一下"
+        | "整理一下这个表格"
+        | "把这个表格的这些信息做好"
+        | "把这个表格的信息做好"
+        | "帮我整理一下表格"
+        | "整理一下表格"
+        | "检查这份表格"
+        | "看看这份表格"
+        | "看看表格"
         | "检查空白"
         | "检查数据"
         | "检查一下数据"
@@ -143,20 +166,20 @@ fn route(session: &Session, input: &str, focus: Option<&str>) -> Result<Turn> {
         .or_else(||pattern!(r"^このセルを(.+?)に変更$").captures(text))
         .or_else(||pattern!(r"^이 셀을 (.+?)(?:으)?로 변경$").captures(text)){
         let addr=pattern!(r"^([A-Z]{1,3})([1-9][0-9]{0,6})$").captures(focus.unwrap_or_default()).ok_or("chooseCell")?;
-        return Ok(Turn::Apply(Plan::single(Step::Set{column:format!("@{}",&addr[1]),row:addr[2].parse().map_err(|_|"row")?,value:amount(&c[1])})))
+        return Ok(Turn::Apply(Plan::single(Step::Set{column:format!("@{}",&addr[1]),row:addr[2].parse().map_err(|_|"row")?,value:value_for(g,&format!("@{}",&addr[1]),&c[1])?})))
     }
     if let Some(c)=pattern!(r"^(?:把|将)?(?:刚刚|刚才|之前)(?:填的|填入的|补的|填进去的)(?:值|数字)?(?:改为|改成|改到|换成|换为|设为)(.+)$").captures(text){
         return Ok(Turn::Correct(corrected(&g.draft.steps,&c[1],true)?))
     }
-    if let Some(c)=pattern!(r"(?i)^(?:(?:把|将)?(?:刚才的|刚才那个|刚刚的|上一步的值|这个值))?(?:改为|改成|更正为|换成|换为|应该是|还是用|make it |change that to |change it to )(.+)$").captures(text)
+    if let Some(c)=pattern!(r"(?i)^(?:(?:把)?(?:包邮门槛|免邮门槛|门槛)(?:改成|改为|设为|提高到|降到)|改成满|满|freefrom|threshold)([0-9一二两三四五六七八九〇零十百千点.]+)(?:元)?(?:包邮|免邮|免运费)?$").captures(&compact){
+        let mut rule=g.draft.shipping_rule().ok_or("context")?;
+        if let Step::Shipping{threshold,..}=&mut rule{*threshold=amount(&c[1])}
+        return Ok(Turn::Apply(Plan::single(rule)))
+    }
+    if let Some(c)=pattern!(r"(?i)^(?:(?:把|将)?(?:刚才的|刚才那个|刚刚的|上一步的值|这个值))?(?:改为|改成|更正为|换成|换为|应该是|还是用|make it |change that to |change it to)(.+)$").captures(text)
         .or_else(||pattern!(r"^さっきの値を(.+?)に変更$").captures(text))
         .or_else(||pattern!(r"^방금 값을 (.+?)(?:으)?로 변경$").captures(text)){
         return Ok(Turn::Correct(corrected(&g.draft.steps,&c[1],false)?))
-    }
-    if let Some(c)=pattern!(r"(?i)^(?:(?:把)?(?:包邮门槛|免邮门槛|门槛)(?:改成|改为|设为|提高到|降到)|改成满|满|freefrom|threshold)([0-9]+(?:\.[0-9]+)?)(?:元)?(?:包邮|免邮|免运费)?$").captures(&compact){
-        let mut rule=g.draft.shipping_rule().ok_or("context")?;
-        if let Step::Shipping{threshold,..}=&mut rule{*threshold=c[1].to_string()}
-        return Ok(Turn::Apply(Plan::single(rule)))
     }
     let mut plan = session.plan(input)?;
     if let [Step::Assign { column, value }] = plan.steps.as_slice()
@@ -270,7 +293,7 @@ impl Session {
             Turn::Summary(i) => return report(self.document()?.grid(), Some(i), stop),
             Turn::History(prev) => self.history(prev)?,
             Turn::Sheet(index) => self.select(index)?,
-            Turn::Apply(plan) => self.perform(revision, &plan, stop)?,
+            Turn::Apply(plan) => return self.try_intent(revision, text, plan, stop),
             Turn::Correct(plan) => self.perform_turn(revision, &plan, true, stop)?,
         }
         Ok(json!({"applied":true}))

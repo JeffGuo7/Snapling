@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use snapling_assistant::{
     Result,
     action::{Plan, Step},
-    book::{Book, read_file, save_new},
-    intent::{DEMO, LANGUAGES},
+    book::{Book, EncodedTable, Input, read_file, save_new},
+    intent::LANGUAGES,
     planner,
     registry::Contribution,
     session::Session,
@@ -25,12 +25,15 @@ pub enum Job {
 pub struct Host {
     pub session: Session,
     pub initial: Option<PathBuf>,
+    extra_inputs: bool,
     pub demo: bool,
     pub draft: String,
     connection: Option<Selected>,
     share: Option<(Planner, String, u64)>,
     pub output: Option<PathBuf>,
     pending: Option<Contribution>,
+    encoded: Option<EncodedTable>,
+    choices: Vec<super::sources::Choice>,
     #[cfg(windows)]
     excel: Vec<super::excel::Candidate>,
 }
@@ -89,7 +92,7 @@ impl Host {
                     result.draft = value
                 }
             } else if !arg.to_string_lossy().starts_with('-') {
-                result.initial = Some(PathBuf::from(arg))
+                result.extra_inputs |= result.initial.replace(PathBuf::from(arg)).is_some()
             }
         }
         result
@@ -127,6 +130,10 @@ impl Host {
         selected.pick_file().ok_or("cancelled")
     }
     fn file(&mut self, path: &Path, stop: &impl Fn() -> bool) -> Result<Value> {
+        self.encoded = None;
+        self.choices.clear();
+        self.pending = None;
+        self.share = None;
         let extension = path.extension().unwrap_or_default();
         if extension.eq_ignore_ascii_case("snapling-action")
             || path
@@ -140,7 +147,14 @@ impl Host {
             self.pending = Some(item);
             return Ok(json!({"review":summary}));
         }
-        self.load(Book::open(path)?, stop)?;
+        match Book::begin(path)? {
+            Input::Ready(book) => self.load(book, stop)?,
+            Input::Choose(file) => {
+                let choices = file.choices()?;
+                self.encoded = Some(file);
+                return Ok(json!({"encodings":choices}));
+            }
+        }
         Ok(json!({"loaded":true}))
     }
     fn copy(&mut self, stop: &impl Fn() -> bool) -> Result<Value> {
@@ -222,6 +236,10 @@ impl Host {
         if kind == "init" {
             self.connection = Selected::active();
             let draft = std::mem::take(&mut self.draft);
+            if self.extra_inputs || (self.demo && self.initial.is_some()) {
+                self.initial = None;
+                return Ok(json!({"warning":"oneFile","initial":draft}));
+            }
             if let Some(path) = self.initial.take() {
                 // Even an unreadable startup item leaves the window, speech
                 // status and file picker usable. Never discard a typed draft.
@@ -234,7 +252,7 @@ impl Host {
             }
             if self.demo {
                 self.demo = false;
-                self.load(Book::text(DEMO[self.session.language])?, stop)?;
+                self.load(Book::sample(self.session.language)?, stop)?;
                 return Ok(json!({"demo":true,"loaded":true,"initial":draft}));
             }
             return Ok(json!({"initial":draft}));
@@ -245,6 +263,12 @@ impl Host {
         if kind != "excelRead" {
             self.excel.clear();
         }
+        if kind != "desktopRead" {
+            self.choices.clear()
+        }
+        if kind != "chooseEncoding" {
+            self.encoded = None
+        }
         if kind != "confirmPlan" {
             self.share = None
         }
@@ -252,8 +276,9 @@ impl Host {
             self.pending = None
         }
         match kind {
+            "dismiss" => return Ok(json!({"dismissed":true})),
             "demo" => {
-                self.load(Book::text(DEMO[self.session.language])?, stop)?;
+                self.load(Book::sample(self.session.language)?, stop)?;
                 return Ok(json!({"demo":true,"loaded":true}));
             }
             #[cfg(windows)]
@@ -283,11 +308,31 @@ impl Host {
                 book.index = selected;
                 book.restrict_to_copy();
                 self.load(book, stop)?;
+                if let Some((r, c)) = identity.cursor {
+                    self.session.cursor(r, c);
+                }
                 return Ok(json!({"loaded":true,"fromExcel":true}));
+            }
+            "desktopFiles" => {
+                self.choices = super::sources::desktop(text(input, "command")?, stop)?;
+                return Ok(
+                    json!({"desktop":self.choices.iter().map(|choice|choice.summary()).collect::<Vec<_>>()}),
+                );
+            }
+            "desktopRead" => {
+                let index = number(input, "index")?;
+                let picked = std::mem::take(&mut self.choices);
+                let path = picked.into_iter().nth(index).ok_or("stale")?.into_path()?;
+                return self.file(&path, stop);
             }
             "open" | "plugin" => {
                 let path = self.pick(kind == "plugin")?;
                 return self.file(&path, stop);
+            }
+            "chooseEncoding" => {
+                let file = self.encoded.take().ok_or("stale")?;
+                self.load(file.choose(number(input, "index")?)?, stop)?;
+                return Ok(json!({"loaded":true}));
             }
             "paste" => {
                 self.load(Book::text(text(input, "table")?)?, stop)?;
@@ -319,6 +364,8 @@ impl Host {
                 self.session.changes_only = input["changes"].as_bool().unwrap_or(false);
             }
             "undo" | "redo" => self.session.history(kind == "undo")?,
+            "answer" => return self.session.answer(rev, text(input, "command")?, stop),
+            "cancelQuestion" => return self.session.cancel_question(rev),
             "local" => {
                 return self.session.turn(
                     rev,
@@ -402,7 +449,11 @@ impl Host {
             Job::File(p) => self.file(&p, &stop),
         };
         match result {
-            Ok(extra) if extra.get("diff").is_some() || extra.get("report").is_some() => {
+            Ok(extra)
+                if extra.get("diff").is_some()
+                    || extra.get("report").is_some()
+                    || extra.get("dismissed").is_some() =>
+            {
                 json!({"type":"reply","extra":extra})
             }
             Ok(extra) => {

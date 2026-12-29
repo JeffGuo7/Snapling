@@ -1,12 +1,12 @@
 //! Read-only bridge to a user-picked *window*, never GetActiveObject.
-//! Only asks Excel for workbook identity, saved state and active sheet. The
+//! Only asks Excel for workbook identity, saved state, active sheet and cell coordinates. The
 //! API has no property PUT or method call. Drafts always export a new file.
 use serde::{Deserialize, Serialize};
 use snapling_assistant::Result;
 use std::{
     io::{Read, Write},
     os::windows::process::CommandExt,
-    path::{Component, Path, PathBuf, Prefix},
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -26,7 +26,6 @@ use windows::{
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, LPARAM},
-    Storage::FileSystem::GetDriveTypeW,
     System::Threading::{
         OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     },
@@ -51,6 +50,7 @@ pub(super) struct Candidate {
 pub(super) struct Identity {
     pub path: PathBuf,
     pub sheet: String,
+    pub cursor: Option<(u32, u32)>,
 }
 
 fn class_is(hwnd: HWND, expected: &str) -> bool {
@@ -159,23 +159,10 @@ fn string(obj: &IDispatch, name: PCWSTR) -> Result<String> {
     String::from_utf16(&value).map_err(|_| GONE)
 }
 fn is_local(path: &Path) -> bool {
-    if !path.is_absolute()
-        || !path
+    super::sources::local_drive(path)
+        && path
             .extension()
-            .is_some_and(|s| s.eq_ignore_ascii_case("xlsx"))
-        || path.components().any(|c| matches!(c, Component::ParentDir))
-    {
-        return false;
-    }
-    let Some(Component::Prefix(prefix)) = path.components().next() else {
-        return false;
-    };
-    let Prefix::Disk(letter) = prefix.kind() else {
-        return false;
-    };
-    let drive = [u16::from(letter), b':' as u16, b'\\' as u16, 0];
-    // SAFETY: drive is the root of an absolute Win32 path, nul-terminated.
-    matches!(unsafe { GetDriveTypeW(drive.as_ptr()) }, 2 | 3)
+            .is_some_and(|v| v.eq_ignore_ascii_case("xlsx"))
 }
 struct Apartment;
 impl Drop for Apartment {
@@ -183,6 +170,26 @@ impl Drop for Apartment {
         // SAFETY: matches successful CoInitializeEx on this same thread.
         unsafe { CoUninitialize() };
     }
+}
+// Read only coordinates, never Value, text or a global Application.ActiveCell.
+// A multi-cell selection must not be interpreted as a single-cell edit.
+fn cursor(window: &IDispatch, sheet: &str) -> Option<(u32, u32)> {
+    let selection = IDispatch::try_from(&get(window, w!("Selection")).ok()?).ok()?;
+    let count = i32::try_from(&get(&selection, w!("Count")).ok()?).ok()?;
+    if count != 1 {
+        return None;
+    }
+    let cell = IDispatch::try_from(&get(window, w!("ActiveCell")).ok()?).ok()?;
+    let parent = IDispatch::try_from(&get(&cell, w!("Parent")).ok()?).ok()?;
+    if string(&parent, w!("Name")).ok()? != sheet {
+        return None;
+    }
+    let row = i32::try_from(&get(&cell, w!("Row")).ok()?).ok()?;
+    let col = i32::try_from(&get(&cell, w!("Column")).ok()?).ok()?;
+    if row <= 0 || col <= 0 {
+        return None;
+    }
+    Some((row as u32, col as u32))
 }
 fn probe(h: HWND, pid: u32) -> Result<Identity> {
     if h.is_null() || pid_of(h) != pid || !class_is(h, "XLMAIN") || !excel_process(pid) {
@@ -226,7 +233,18 @@ fn probe(h: HWND, pid: u32) -> Result<Identity> {
     if sheet.len() > 256 || sheet.is_empty() {
         return Err(GONE);
     }
-    Ok(Identity { path, sheet })
+    let cursor = cursor(&window, &sheet);
+    let latest = IDispatch::try_from(&get(&window, w!("ActiveSheet"))?).map_err(|_| GONE)?;
+    if string(&latest, w!("Name"))? != sheet
+        || !bool::try_from(&get(&book, w!("Saved"))?).map_err(|_| GONE)?
+    {
+        return Err(GONE);
+    }
+    Ok(Identity {
+        path,
+        sheet,
+        cursor,
+    })
 }
 
 /// Office can be modal or busy. Isolate its COM call to bound its lifetime,

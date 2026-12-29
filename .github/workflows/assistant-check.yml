@@ -1,0 +1,63 @@
+name: Desktop assistant preview
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'assistant/**'
+      - 'src/companion.rs'
+      - 'src/assistant.rs'
+      - 'src/inventory/**'
+      - '.github/workflows/assistant-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Native assistant (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel, macos-26, ubuntu-24.04]
+    defaults:
+      run:
+        working-directory: assistant
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install WebKitGTK and audio headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev pkg-config xvfb xauth dbus-x11
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+      - name: Check source formatting
+        if: runner.os == 'Linux'
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable fmt --manifest-path speech/Cargo.toml --check
+      - name: Run headless engine tests
+        run: cargo +stable test --locked --no-default-features
+      - name: Lint native client
+        run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - name: Exercise the native host and integrations
+        run: cargo +stable test --locked --all-targets
+      - run: cargo +stable build --locked
+      - name: Test metadata and stateless protocol with no PATH
+        shell: bash
+        run: python3 qa/stateless.py
+      - name: Exercise WebKitGTK in four languages
+        if: runner.os == 'Linux'
+        run: dbus-run-session -- xvfb-run -a python3 qa/native_probe.py
+      - name: Exercise WebView2 or WKWebView in four languages
+        if: runner.os != 'Linux'
+        shell: bash
+        run: python3 qa/native_probe.py

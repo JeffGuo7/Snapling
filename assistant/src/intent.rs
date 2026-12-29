@@ -7,15 +7,16 @@ use super::{
     registry::Registry,
     visible,
 };
-use regex::{Captures, Regex};
-use std::sync::OnceLock;
 
 macro_rules! pattern {
     ($re:literal) => {{
-        static RE: OnceLock<Regex> = OnceLock::new();
-        RE.get_or_init(|| Regex::new($re).expect("static expression"))
+        static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        RE.get_or_init(|| regex::Regex::new($re).expect("static expression"))
     }};
 }
+mod values;
+pub(crate) use values::{amount, value_for};
+use values::{row_numbers, spoken_amounts};
 const UNKNOWN: &str = "unknown";
 pub const LANGUAGES: [&str; 4] = ["zh-CN", "en-US", "ja-JP", "ko-KR"];
 pub const DEMO: [&str; 4] = [
@@ -92,7 +93,7 @@ pub fn columns(g: &Grid) -> [Option<String>; 4] {
         known(g, NAME),
     ]
 }
-pub fn suggestions(g: &Grid, lang: usize) -> Vec<String> {
+pub fn suggestions(g: &Grid, lang: usize, sample: bool) -> Vec<String> {
     let [price, qty, ship, _] = columns(g);
     let mut out = Vec::new();
     let trim = [
@@ -101,7 +102,8 @@ pub fn suggestions(g: &Grid, lang: usize) -> Vec<String> {
         "前後の空白を削除",
         "앞뒤 공백 제거",
     ][lang];
-    if let Some(c) = &ship
+    if sample
+        && let Some(c) = &ship
         && let Ok(i) = g.lookup(&g.draft, c)
         && (g.header + 1..g.rows.len())
             .any(|r| !g.rows[r].hidden && g.text(&g.draft, r, i).trim().is_empty())
@@ -129,7 +131,7 @@ pub fn suggestions(g: &Grid, lang: usize) -> Vec<String> {
         {
             out.push(format!("{title} = {expression}"))
         }
-        if let Some(c) = ship {
+        if sample && let Some(c) = ship {
             out.push(
                 [
                     format!("{c} 6 元，满 100 包邮"),
@@ -141,10 +143,27 @@ pub fn suggestions(g: &Grid, lang: usize) -> Vec<String> {
             );
         }
     }
-    if out.is_empty() {
+    let paid = PAID[lang];
+    if g.lookup(&g.draft, paid).is_ok() {
+        out.push(
+            [
+                format!("汇总{paid}"),
+                format!("Sum {paid}"),
+                format!("合計 {paid}"),
+                format!("집계 {paid}"),
+            ][lang]
+                .clone(),
+        );
+    }
+    if !sample {
+        // Never put unknown workbook headers into a command string. A
+        // header could look like another instruction in a compound task.
+        out.push(["检查表格", "Check table", "表を確認", "표 검사"][lang].into());
+        out.push(trim.into());
+    } else if out.is_empty() {
         out.push(trim.into())
     }
-    if let Some(first) = g.names(&g.draft).iter().find(|s| !s.is_empty()) {
+    if sample && let Some(first) = g.names(&g.draft).iter().find(|s| !s.is_empty()) {
         out.push(
             [
                 format!("标记{first}重复项"),
@@ -182,52 +201,6 @@ pub(crate) fn field(g: &Grid, name: &str) -> String {
     }
     w.into()
 }
-pub(crate) fn amount(s: &str) -> String {
-    let v = s
-        .trim()
-        .trim_end_matches(['元', '块', '円', '원'])
-        .trim()
-        .trim_end_matches("块钱");
-    if !v.is_empty()
-        && v.chars()
-            .all(|c| "一二三四五六七八九十百千两零".contains(c))
-        && let Some(n) = cjk_number(v)
-    {
-        return n.to_string();
-    }
-    v.trim().to_owned()
-}
-fn cjk_number(s: &str) -> Option<u32> {
-    if let Ok(n) = s.parse::<u32>() {
-        return Some(n);
-    }
-    let mut v = 0u32;
-    let mut unit = 0;
-    let mut prev = 10_000;
-    for c in s.chars() {
-        if let Some(d) = "零一二三四五六七八九".chars().position(|x| x == c) {
-            unit = d as u32;
-            continue;
-        }
-        if c == '两' {
-            unit = 2;
-            continue;
-        }
-        let scale = match c {
-            '十' => 10,
-            '百' => 100,
-            '千' => 1000,
-            _ => return None,
-        };
-        if scale >= prev {
-            return None;
-        }
-        prev = scale;
-        v += (if unit == 0 { 1 } else { unit }) * scale;
-        unit = 0;
-    }
-    Some(v + unit)
-}
 pub(crate) fn normalize(input: &str) -> String {
     let s: String = input
         .chars()
@@ -241,27 +214,27 @@ pub(crate) fn normalize(input: &str) -> String {
             _ => c,
         })
         .collect();
-    let s = pattern!(r"([零一二两三四五六七八九十百千]{1,10})(元|块|包邮|免运费|行|件|个|%)")
-        .replace_all(&s, |c: &Captures<'_>| {
-            cjk_number(&c[1])
-                .map(|n| format!("{n}{}", &c[2]))
-                .unwrap_or_else(|| c[0].to_string())
-        });
+    let s = pattern!(r"(?i)^(set this cell to|change that to|change it to)([0-9])")
+        .replace(&s, "$1 $2");
+    let s = row_numbers(&s);
     s.trim()
-        .trim_end_matches([';', '。', '！', '!', '?', '？'])
+        .trim_end_matches([';', '。', '！', '!', '?', '？', '.'])
         .trim()
         .to_owned()
 }
 fn shipping(s: &str, g: &Grid) -> Result<Option<Step>> {
-    let s = s.replace(' ', "");
+    let s = spoken_amounts(&s.replace(' ', ""));
     let reg = pattern!(
-        r"(?i)^(?:把|将)?(运费|快递费|邮费|物流费|shipping|freight|送料|배송비)(?:按|每单|改成|改为|设为|是|收取|为|设置为|统一|=|:)*([0-9]+(?:\.[0-9]+)?)(?:元|块钱|块|円|원)?(?:[,;](?:满|达到|freefrom)?|满|达到|freefrom)([0-9]+(?:\.[0-9]+)?)(?:元|块钱|块|円|원)?(?:以上)?(?:就)?(?:包邮|免邮|免运费|で無料|이상무료)?$"
+        r"(?i)^(?:把|将)?(运费|快递费|邮费|物流费|shippingcost|shipping|freight|送料|배송비)(?:按|每单|改成|改为|设为|是|收取|为|设置为|统一|=|:|を|は|는|를|is|of|to)*([0-9]+(?:\.[0-9]+)?)(?:元|块钱|块|円|원)?(?:にして|に変更|으로)?(?:[,;](?:满|达到|freefrom)?|满|达到|freefrom)([0-9]+(?:\.[0-9]+)?)(?:元|块钱|块|円|원)?(?:以上)?(?:就)?(?:包邮|免邮|免运费|で無料|이상무료|이상무료배송)?$"
     );
     let reverse = pattern!(
-        r"^满([0-9]+(?:\.[0-9]+)?)(?:元)?(?:包邮|免邮|免运费)[,;]?(?:否则|不满[0-9]+|其他|不足[0-9]+)?(?:收取|收)?(?:运费)?([0-9]+(?:\.[0-9]+)?)(?:元)?(?:运费)?$"
+        r"^满([0-9]+(?:\.[0-9]+)?)(?:元)?(?:包邮|免邮|免运费)[,;]?(?:否则|(?:不满|不足)([0-9]+(?:\.[0-9]+)?)(?:元)?|其他)?(?:收取|收)?(?:运费)?([0-9]+(?:\.[0-9]+)?)(?:元)?(?:运费)?$"
     );
     let (col, base, threshold) = if let Some(c) = reverse.captures(&s) {
-        (field(g, "运费"), c[2].to_string(), c[1].to_string())
+        if c.get(2).is_some_and(|v| v.as_str() != &c[1]) {
+            return Err(UNKNOWN);
+        }
+        (field(g, "运费"), c[3].to_string(), c[1].to_string())
     } else if (s.contains("免")
         || s.contains("包邮")
         || s.to_ascii_lowercase().contains("freefrom")
@@ -269,7 +242,18 @@ fn shipping(s: &str, g: &Grid) -> Result<Option<Step>> {
         || s.contains("무료"))
         && let Some(c) = reg.captures(&s)
     {
-        (field(g, &c[1]), c[2].to_string(), c[3].to_string())
+        (
+            field(
+                g,
+                if c[1].eq_ignore_ascii_case("shippingcost") {
+                    "shipping cost"
+                } else {
+                    &c[1]
+                },
+            ),
+            c[2].to_string(),
+            c[3].to_string(),
+        )
     } else {
         return Ok(None);
     };
@@ -323,7 +307,7 @@ fn expression(g: &Grid, text: &str) -> String {
 }
 pub(crate) fn simplify(s: &str) -> &str {
     let re = pattern!(
-        r"^(?:(?:请你|请|帮我|麻烦你|给我|你来|轻划|先|再|然后|接着|最后|同时|帮忙|请帮忙|我想|我要|我需要|please |then )[, ]*)+"
+        r"(?i)^(?:(?:请你|请|帮我|麻烦你|给我|你来|轻划|先|再|然后|接着|最后|同时|帮忙|请帮忙|我想|我要|我需要|please |then )[, ]*)+"
     );
     re.find(s).map_or(s, |m| &s[m.end()..])
 }
@@ -374,28 +358,51 @@ fn single(g: &Grid, lang: usize, s: &str) -> Result<Step> {
     )
     .captures(t)
     {
+        let column = format!("@{}", &m[1]);
         return Ok(Step::Set {
-            column: format!("@{}", &m[1]),
+            value: value_for(g, &column, &m[3])?,
+            column,
             row: m[2].parse().map_err(|_| "row")?,
-            value: m[3].into(),
         });
     }
-    if let Some(m) =
-        pattern!(r"^第([1-9][0-9]{0,6})行(?:的)?(.+?)(?:改为|改成|设置成|设为|填入|填上|设成)(.+)$")
-            .captures(c)
+    if let Some(m) = pattern!(
+        r"^第([1-9][0-9]{0,6})行(?:的)?\s*(.+?)(?:改为|改成|设置成|设为|填入|填上|设成)(.+)$"
+    )
+    .captures(t)
     {
+        let column = field(g, &m[2]);
         return Ok(Step::Set {
-            column: field(g, &m[2]),
+            value: value_for(g, &column, &m[3])?,
+            column,
             row: m[1].parse().map_err(|_| "row")?,
-            value: amount(&m[3]),
         });
     }
-    if let Some(m)=pattern!(r"^(?:空白的?|空着的|缺失的?|空的)(.+?)(?:统一)?(?:补成|补为|填上|填入|填充为|填成|填为|改成|设为|设置为|填)(.+)$").captures(c)
-        .or_else(||pattern!(r"^(.+?)(?:的|里|中)?(?:空白格|空白项|空白|空格|为空的|缺失值|为空|空值|没填的)(?:的|处)?(?:统一)?(?:补成|补为|填上|填入|填充为|填成|填为|改成|设为|设置为|填|补)(.+)$").captures(c))
+    if let Some(m)=pattern!(r"^(.+?)(?:等于|为|是|=)(.+?)(?:的|这一行的|那行的)(.+?)(?:改为|改成|设为|填入|填上|设成)(.+)$").captures(t)
+        .or_else(||pattern!(r"(?i)^where (.+?)\s*=\s*(.+?)(?:,)? set (.+?) to (.+)$").captures(t))
+        .or_else(||pattern!(r"^(.+?)が(.+?)の行の(.+?)を(.+?)に変更$").captures(t))
+        .or_else(||pattern!(r"^(.+?)(?:가|이) (.+?)(?:인) 행의 (.+?)(?:을|를) (.+?)(?:으)?로 변경$").captures(t)) {
+        let column=field(g,&m[3]);
+        return Ok(Step::Match {
+            key:field(g,&m[1]),
+            equals:m[2].trim().to_string(),
+            value:value_for(g,&column,&m[4])?,
+            column,
+        });
+    }
+    if let Some(m)=pattern!(r"^(?:新增|新建|增加|加)(?:一列|一栏)\s*([^,;=]+?)\s*[, ]?(?:统一|全部|都)?(?:填入|填成|填上|设为|设置为|填)(.+)$").captures(t)
+        .or_else(||pattern!(r"(?i)^add column (.+?) with (.+)$").captures(t))
+        .or_else(||pattern!(r"^(.+?)列を追加して(.+?)で埋める$").captures(t))
+        .or_else(||pattern!(r"^(.+?) 열 추가 후 (.+?)(?:으)?로 채우기$").captures(t)) {
+        let column=m[1].trim().to_string();
+        return Ok(Step::AddColumn {value:value_for(g,&column,&m[2])?,column})
+    }
+    if let Some(m)=pattern!(r"^(?:空白的?|空着的|缺失的?|空的)\s*(.+?)\s*(?:统一)?(?:补成|补为|填上|填入|填充为|填成|填为|改成|设为|设置为|填)(.+)$").captures(t)
+        .or_else(||pattern!(r"^(.+?)\s*(?:的|里|中)?(?:空白格|空白项|空白|空格|为空的|缺失值|为空|空值|没填的)(?:的|处)?\s*(?:统一)?(?:补成|补为|填上|填入|填充为|填成|填为|改成|设为|设置为|填|补)(.+)$").captures(t))
         .or_else(||pattern!(r"(?i)^fill (?:blank |empty |blanks in )(.+?) (?:with|using) (.+)$").captures(t))
         .or_else(||pattern!(r"^(.+?)の空欄を(.+?)で埋める$").captures(t))
         .or_else(||pattern!(r"^(.+?) 빈칸을 (.+?)(?:으)?로 채우기$").captures(t)){
-        return Ok(Step::Fill{column:field(g,&m[1]),value:amount(&m[2])})
+        let column=field(g,&m[1]);
+        return Ok(Step::Fill{value:value_for(g,&column,&m[2])?,column})
     }
     if let Some(m) = pattern!(r"^(.+?)(?:里的|中的|的)(.+?)(?:替换成|替换为|换成|改成)(.+)$")
         .captures(t)
@@ -440,27 +447,49 @@ fn single(g: &Grid, lang: usize, s: &str) -> Result<Step> {
             expression: expr,
         });
     }
+    let spoken = spoken_amounts(c);
     if let Some(m) =
-        pattern!(r"^(.+?)(?:全部|统一)?(?:设置为|设为|改成|改为|设成|填成)(?:每单)?([^,;]+)$")
-            .captures(c)
-            .or_else(|| pattern!(r"(?i)^set (.+?) to ([^,;]+)$").captures(t))
+        pattern!(r"^(.+?)(?:统一|全部|都)?打([1-9](?:\.[0-9]|[0-9])?)折$").captures(&spoken)
     {
-        let value = amount(&m[2]);
-        if !value.contains(['*', '×', '+', '乘', '加', '/', '除']) {
-            return Ok(Step::Assign {
-                column: field(g, &m[1]),
-                value,
-            });
-        }
+        let column = field(g, &m[1]);
+        let n = m[2].replace('.', "");
+        let pct = if n.len() == 1 { format!("{n}0") } else { n };
+        return Ok(Step::Calculate {
+            expression: format!("[{column}]*{pct}%"),
+            column,
+        });
     }
     if let Some(m) =
         pattern!(r"^(.+?)(?:改成|改为|设为|设置为|按)?每(?:件|个)([0-9]+(?:\.[0-9]+)?)(?:元|块)?$")
-            .captures(c)
+            .captures(&spoken)
     {
         let quantity = known(g, QTY).ok_or("column")?;
         return Ok(Step::Calculate {
             column: field(g, &m[1]),
             expression: format!("[{quantity}]*{}", &m[2]),
+        });
+    }
+    if let Some(m) =
+        pattern!(r"^(.+?)\s*(?:全部|统一)?(?:设置为|设为|改成|改为|设成|填成)\s*(?:每单)?(.+)$")
+            .captures(t)
+            .or_else(|| pattern!(r"(?i)^set (.+?) to (.+)$").captures(t))
+    {
+        let column = field(g, &m[1]);
+        let raw = m[2].trim();
+        if raw.contains(['*', '×', '+', '乘', '加', '/', '除', '÷'])
+            && !raw.starts_with(['“', '「', '"'])
+        {
+            // A spoken calculation still needs a known target or an explicit
+            // formula. Never infer a new column from a mistyped imperative.
+            g.lookup(&g.draft, &column)?;
+            return Ok(Step::Calculate {
+                column,
+                expression: expression(g, raw),
+            });
+        }
+        return Ok(Step::Assign {
+            value: value_for(g, &column, raw)?,
+            column,
         });
     }
     // Short dictation often loses the comma between a result name and
@@ -530,7 +559,7 @@ pub fn parse(command: &str, g: &Grid, reg: &Registry, lang: usize) -> Result<Pla
     let s = simplify(&normalized);
     let s=pattern!(r"(?i)^(?:把|将)?(?:当前(?:的)?(?:excel|表格|表|工作表|工作簿)|这张表格?|这个表格?|excel(?:表格|表)?)(?:里的|中的|上的|里面的|的|里|中|上|里面|,|，|\s)+").replace(s,"");
     let s = simplify(&s);
-    if pattern!(r"(?i)(不要|别改|不需要|不用|请勿|不要再|do not|don't|instead of|しないで|하지 마)")
+    if pattern!(r"(?i)(不要|别改|别把|别将|别动|不改|不需要|不用|请勿|不想|禁止|do not|don't|instead of|しないで|하지 마)")
         .is_match(s)
     {
         return Err(UNKNOWN);

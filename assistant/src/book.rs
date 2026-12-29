@@ -3,11 +3,13 @@
 mod fresh;
 mod ooxml;
 mod save;
+mod text;
 use super::{Result, grid::Grid};
 pub use save::{read_file, save_new};
 use sha2::{Digest, Sha256};
 use snapling::inventory::{self, MAX_BYTES};
 use std::path::{Path, PathBuf};
+pub use text::{EncodedTable, Input};
 const BAD: &str = "workbook";
 const BIG: &str = "tooBig";
 
@@ -18,10 +20,17 @@ pub struct Book {
     pub path: Option<PathBuf>,
     source: Option<Vec<u8>>,
     copy_only: bool,
+    pub(crate) sample: bool,
     pub digest: Option<[u8; 32]>,
 }
 impl Book {
     pub fn open(path: &Path) -> Result<Self> {
+        match Self::begin(path)? {
+            Input::Ready(book) => Ok(book),
+            Input::Choose(_) => Err("encoding"),
+        }
+    }
+    pub fn begin(path: &Path) -> Result<Input> {
         let is_xlsx = match path
             .extension()
             .and_then(|s| s.to_str())
@@ -38,15 +47,34 @@ impl Book {
         let mut book = if is_xlsx {
             Self::xlsx(raw)?
         } else {
-            Self::text(std::str::from_utf8(&raw).map_err(|_| "format")?)?
+            match text::unicode(&raw)? {
+                Some(decoded) => Self::text(&decoded)?,
+                None => {
+                    return Ok(Input::Choose(EncodedTable {
+                        bytes: raw,
+                        path: path.to_path_buf(),
+                    }));
+                }
+            }
         };
-        book.name = path
+        book.identify(path, digest)?;
+        Ok(Input::Ready(book))
+    }
+    fn identify(&mut self, path: &Path, digest: [u8; 32]) -> Result<()> {
+        self.name = path
             .file_name()
             .and_then(|n| n.to_str())
             .ok_or("format")?
             .to_owned();
-        book.path = Some(path.to_owned());
-        book.digest = Some(digest);
+        self.path = Some(path.to_owned());
+        self.digest = Some(digest);
+        Ok(())
+    }
+
+    /// Only the built-in exercise may suggest arbitrary demo prices.
+    pub fn sample(lang: usize) -> Result<Self> {
+        let mut book = Self::text(crate::intent::DEMO.get(lang).ok_or("invalid")?)?;
+        book.sample = true;
         Ok(book)
     }
 
@@ -100,6 +128,7 @@ impl Book {
             path: None,
             source,
             copy_only: false,
+            sample: false,
             digest: None,
         })
     }

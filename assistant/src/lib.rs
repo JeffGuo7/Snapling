@@ -1,6 +1,7 @@
 //! Local, permission-bounded tasks shared by the desktop and stdio adapter.
 #![deny(unsafe_code)]
 pub mod action;
+mod clarification;
 mod compute;
 pub mod conversation;
 pub mod grid;

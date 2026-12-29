@@ -1,10 +1,17 @@
 // Each entry is authored in zh-CN, en-US, ja-JP and ko-KR, in that order.
-const tags=['zh-CN','en-US','ja-JP','ko-KR'];
-const languages=['简体中文','English','日本語','한국어'];
-const labels=String.raw`
+const tags = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR'];
+const languages = ['简体中文', 'English', '日本語', '한국어'];
+const labels = String.raw`
 new|新任务|New task|新しいタスク|새 작업
-drop|把表格拖到这里|Drop a spreadsheet here|ここに表をドロップ|스프레드시트를 여기에 놓으세요
-intro|支持 XLSX、CSV 和 TSV，保存前只改草稿。|XLSX, CSV or TSV. Changes stay in a draft until you save.|XLSX、CSV、TSV に対応。保存するまで原本は変わりません。|XLSX, CSV, TSV 지원. 저장할 때까지 원본은 그대로 유지됩니다.
+drop|想处理哪张表？|Which spreadsheet are we working on?|どの表を編集しますか？|어떤 표를 편집할까요?
+intro|拖入 XLSX、CSV 或 TSV。改动先放在草稿里。|Drop an XLSX, CSV or TSV file. Changes stay in a draft.|XLSX、CSV、TSV をドロップ。変更はまず下書きに保存されます。|XLSX, CSV, TSV를 놓으세요. 변경 사항은 초안에만 적용돼요.
+desktop|桌面上的表格|Desktop spreadsheets|デスクトップの表|바탕 화면의 표
+deskNone|没有匹配的文件。请选择下方的桌面表格，或手动打开其他文件。|No exact match. Pick a desktop file or open another file.|一致するファイルがありません。下の一覧から選ぶか、別のファイルを開いてください。|일치하는 파일이 없어요. 목록에서 선택하거나 다른 파일을 여세요.
+noDesktopFiles|桌面上没找到可用的本地表格。请手动选择文件。|No local spreadsheets were found on the desktop. Open a file instead.|デスクトップにローカルの表が見つかりません。ファイルを選んでください。|바탕 화면에 로컬 표가 없어요. 파일을 직접 선택하세요.
+deskPick|只列出本机桌面上的表格，点击文件名才会读取。|Local desktop files only. Nothing is read until you choose a file.|デスクトップ上のローカルの表だけを表示します。名前を選ぶと読み込みます。|바탕 화면의 로컬 표만 표시합니다. 이름을 눌러야 내용을 읽습니다.
+deskApply|选定文件后在本地草稿中执行|Apply to a local draft after choosing a file|選択後にローカルの下書きで実行|파일 선택 후 로컬 초안에 적용
+deskTask|要继续的指令|Continue with|続ける指示|이어서 할 작업
+deskHelp|可先说「打开桌面上的订单，检查表格」，再确认文件。也可以在 Excel 单选一格，读取后说「把这一格改成 5」。|Try “Open desktop Orders, check table”, then confirm the file. For Windows Excel, select one cell, import the workbook and say “Set this cell to 5”.|「デスクトップの注文を開いて、表を確認」と入力し、ファイルを選びます。Windows の Excel では読み込み前にセルを選び「このセルを5に変更」と言えます。|“바탕 화면의 주문을 열고 표 검사”를 입력하고 파일을 선택하세요. Windows Excel에서는 한 셀을 선택하고 불러온 뒤 “이 셀을 5로 변경”이라고 말해 보세요.
 open|选择表格|Open file|ファイルを開く|파일 열기
 paste|粘贴数据|Paste data|表を貼り付け|데이터 붙여넣기
 pasteLabel|粘贴带表头的内容|Paste a table with headers|見出しを含む表を貼り付け|머리글이 포함된 표 붙여넣기
@@ -18,7 +25,7 @@ local|本机处理|On device|この端末|기기에서 처리
 online|使用模型|Use AI|AI を使う|AI 사용
 onlineName|AI 规划|AI planner|AI プラン|AI 계획
 command|输入任务|Describe a task|操作を入力|작업 입력
-placeholder|想怎么处理表格？可以打字，也可以说话。|What would you like to do? Type or speak.|表をどう編集しますか？文字でも音声でも入力できます。|표를 어떻게 바꿀까요? 입력하거나 말해 보세요.
+placeholder|打字或说话，试试「打开桌面上的订单，检查表格」|Type or say “Open desktop Orders, check table”|入力または音声で「デスクトップの注文を開いて、表を確認」|입력하거나 말해 보세요. “바탕 화면의 주문을 열고 표 검사”
 readyText|输入下一步，或点上方的建议|Type the next step or choose a suggestion|次の操作を入力するか、候補を選んでください|다음 작업을 입력하거나 위의 제안을 선택하세요
 offlineText|输入下一步，例如把 B2 改成 20|Try changing B2 to 20 with B2 = 20|次の操作を入力　例　B2 = 20|다음 작업을 입력하세요. 예시 B2 = 20
 draftHint|仅修改草稿|Draft only|下書きのみ|초안만 수정
@@ -89,6 +96,15 @@ sampleCommands|清理首尾空格；把空白运费填成 8\n实付 = 单价 × 
 shortcuts|打开　Ctrl + O　　保存副本　Ctrl + S\n麦克风　Alt + M　　停止　Esc|Open　Ctrl + O　　Save copy　Ctrl + S\nMicrophone　Alt + M　　Cancel　Esc|開く　Ctrl + O　　コピーを保存　Ctrl + S\nマイク　Alt + M　　中止　Esc|열기　Ctrl + O　　사본 저장　Ctrl + S\n마이크　Alt + M　　중지　Esc
 trim|清理首尾空格|Trim whitespace|前後の空白を削除|앞뒤 공백 제거
 fill|填补空白|Fill blanks|空欄を埋める|빈칸 채우기
+addColumn|新增一列|Add a column|列を追加|열 추가
+existing|已有同名列，请换一个列名。|That column exists. Use a different name.|同じ列名があります。別の名前にしてください。|같은 이름의 열이 있어요. 다른 이름을 사용하세요.
+noMatch|找不到完全匹配的可见行，请核对内容和大小写。|No visible row matches exactly. Check spelling and case.|表示中の行に完全一致がありません。大文字小文字も確認してください。|일치하는 표시 행이 없어요. 대소문자를 확인하세요.
+multipleMatches|有多行符合条件，未修改。请用唯一编号或指定行号。|More than one row matches. Use a unique ID or a row number.|複数行が該当するため変更しません。固有の ID か行番号で指定してください。|일치하는 행이 여럿이라 변경하지 않았어요. 고유 ID 또는 행 번호로 지정하세요.
+question|「{0}」有 {1} 处空白，填多少再继续？|What value should fill the {1} blanks in {0}?|「{0}」の空欄 {1} 件に入れる数値は？|‘{0}’ 열의 빈칸 {1}개를 어떤 숫자로 채울까요?
+questionSingle|「{0}」有 1 处空白，填多少再继续？|What value should fill the blank in {0}?|「{0}」の空欄 1 件に入れる数値は？|‘{0}’ 열의 빈칸을 어떤 숫자로 채울까요?
+questionHint|输入或说出一个数字|Type or say a number|数値を入力するか話してください|숫자를 입력하거나 말하세요
+resumeHint|补空白并继续|Fill and continue|補完して続行|채우고 계속
+replyNumber|请给出一个明确的数字，或取消后手动修改。|Enter one number, or cancel to edit manually.|数値を 1 つ指定するか、キャンセルして手動で編集してください。|숫자 하나만 입력하거나 취소 후 직접 편집하세요.
 assign|设置整列|Set column|列を設定|열 값 설정
 set|编辑单元格|Edit a cell|セルを編集|셀 수정
 substitute|替换文字|Replace text|文字を置換|텍스트 바꾸기
@@ -111,6 +127,8 @@ dupCol|查重|Check|確認|확인
 calcCol|计算结果|Result|計算結果|계산 결과
 editFirst|先按回车确认编辑，或按 Esc 取消。|Press Enter to finish editing, or Esc to cancel.|Enter で編集を確定するか、Esc で取り消してください。|Enter로 편집을 마치거나 Esc로 취소하세요.
 multiline|此单元格含换行，请在原表中编辑，避免丢失内容。|Edit multi-line cells in the original to preserve line breaks.|改行を保持するため元の表で編集してください。|줄바꿈이 있는 셀은 원본에서 편집하세요.
+encoding|选择文件编码|Choose file encoding|文字コードを選択|인코딩 선택
+encodingHelp|文件使用了其他编码。请核对预览中的文字和数字，再载入。|Review the text and numbers before opening this non-UTF-8 file.|UTF-8 以外のファイルです。文字と数値を確認してから開いてください。|UTF-8 이외의 파일입니다. 문자와 숫자를 확인한 뒤 여세요.
 excel|从 Excel 读取|From Excel|Excel から|Excel에서 읽기
 fromExcel|选择已打开的工作簿|Choose an open workbook|開いているブックを選択|열린 통합 문서 선택
 excelNote|读取所选本地 XLSX 的已保存版本，定位到当前工作表。编辑后另存为副本。|Reads the saved local XLSX and selects its active sheet. Edits are saved as a copy.|ローカル XLSX の保存済みの内容を読み、現在のシートを表示します。変更はコピーに保存します。|저장된 로컬 XLSX에서 현재 시트를 엽니다. 편집은 사본에 저장됩니다.
@@ -206,10 +224,16 @@ microphone|无法打开麦克风，请检查设备和麦克风权限。|Check mi
 silence|没有听清，请再试一次。|No clear speech. Try again.|聞き取れませんでした。もう一度お試しください。|잘 들리지 않았습니다. 다시 시도하세요.
 speechInput|语音无法识别，可重试或打字。|Could not transcribe. Try again or type.|文字起こしできません。再試行するか入力してください。|음성을 인식하지 못했습니다. 다시 시도하거나 입력하세요.
 speechTimeout|语音识别超时，请缩短录音。|Try a shorter recording.|録音時間を短くしてください。|더 짧게 녹음해 보세요.
-`.trim().split('\n').reduce((out,s)=>{
-  const [k,...v]=s.split('|'); if(!k||out[k]||v.length!==4) throw Error('locale '+k);
-  out[k]=v.map(s=>s.replaceAll('\\n','\n')); return out;
-},Object.create(null));
-let lang=0;
-const t=(k,...args)=>(labels[k]||labels.invalid)[lang].replace(/\{(\d+)\}/g,(_,i)=>args[i]??'');
-const message=code=>t(({row:'rowError',expression:'mathError',steps:'tooMany'})[code]||code);
+`
+  .trim()
+  .split('\n')
+  .reduce((out, s) => {
+    const [k, ...v] = s.split('|');
+    if (!k || out[k] || v.length !== 4) throw Error('locale ' + k);
+    out[k] = v.map((s) => s.replaceAll('\\n', '\n'));
+    return out;
+  }, Object.create(null));
+let lang = 0;
+const t = (k, ...args) =>
+  (labels[k] || labels.invalid)[lang].replace(/\{(\d+)\}/g, (_, i) => args[i] ?? '');
+const message = (code) => t({ row: 'rowError', expression: 'mathError', steps: 'tooMany' }[code] || code);
