@@ -34,6 +34,8 @@ elif "message" in request:
 else:
     save = request["save"]
     action = Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN
+    if request.get("folder"):
+        action = Gtk.FileChooserAction.SELECT_FOLDER
     dialog = Gtk.FileChooserNative.new(request["title"], None, action, None, None)
     dialog.set_local_only(True)
     if save:

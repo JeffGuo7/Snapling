@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "studio.clip-shelf",
+  "version": "1.0.0",
+  "name": "剪贴板暂存",
+  "description": "主动粘贴并暂存 20 条文字，随时回拷，关闭即清空",
+  "aliases": [
+    "文字暂存",
+    "jiantieban",
+    "clip stash",
+    "テキスト一時保存",
+    "문구 보관"
+  ],
+  "icon": "clip-shelf",
+  "capability": "clip-shelf",
+  "locales": {
+    "en-US": {
+      "name": "Clipboard shelf",
+      "description": "Paste and reuse up to 20 snippets. Closing the tool clears them."
+    },
+    "ja-JP": {
+      "name": "クリップ一時保存",
+      "description": "文字を貼り付けて最大20件を再利用。閉じると消去されます。"
+    },
+    "ko-KR": {
+      "name": "클립보드 보관함",
+      "description": "직접 붙여넣은 문구를 최대 20개 보관합니다. 닫으면 삭제됩니다."
+    }
+  }
+}

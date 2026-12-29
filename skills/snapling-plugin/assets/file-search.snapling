@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "studio.file-search",
+  "version": "1.0.0",
+  "name": "文件搜索",
+  "description": "按文件名和多个关键词查找所选目录的最近文件",
+  "aliases": [
+    "找文件",
+    "wenjiansousuo",
+    "file finder",
+    "ファイル探し",
+    "파일 찾기"
+  ],
+  "icon": "file-search",
+  "capability": "file-search",
+  "locales": {
+    "en-US": {
+      "name": "File search",
+      "description": "Find recent files in a folder by one or more words in the name."
+    },
+    "ja-JP": {
+      "name": "ファイル検索",
+      "description": "フォルダ内のファイル名を複数のキーワードで検索。"
+    },
+    "ko-KR": {
+      "name": "파일 검색",
+      "description": "선택한 폴더에서 파일 이름의 여러 단어로 검색합니다."
+    }
+  }
+}

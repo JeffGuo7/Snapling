@@ -85,14 +85,7 @@ impl Market {
         search.first = 0;
         search.results.clear();
         for (i, row) in self.rows.iter().enumerate() {
-            let kind = row.field("mode");
-            let show = match self.tab {
-                Some(1) => !matches!(kind, "prompt" | "lan-transfer"),
-                Some(2) => kind == "prompt",
-                Some(3) => row.status(c) == Status::Update,
-                _ => true,
-            };
-            if show && row.matches(&q) {
+            if row.visible(self.tab.unwrap_or_default(), c, &q) {
                 search.results.push(Action::Listing(i));
             }
         }
@@ -265,7 +258,12 @@ impl Bar {
             row.icon.paint(&s, z(20), y + z(8), z(32));
             let style = DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
             let state = row.status(&self.catalog);
-            let name = format!("{}   ·   {}", row.localized("name"), row.field("version"));
+            let name = format!(
+                "{}   ·   {}   ·   {}",
+                row.localized("name"),
+                row.field("version"),
+                t(row.scope())
+            );
             s.text(
                 &name,
                 rect(z(64), y + z(3), w - z(169), z(22)),
@@ -500,10 +498,12 @@ impl App {
             }
             Event::Cache(rows) => Some(rows),
             Event::Rows(Ok(rows)) => {
+                snapling::about::record_refresh(true);
                 b.market.last = Some(Instant::now());
                 Some(rows)
             }
             Event::Rows(Err(err)) => {
+                snapling::about::record_refresh(false);
                 b.market.last = None;
                 b.market.error = Some(err);
                 None

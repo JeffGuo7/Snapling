@@ -40,32 +40,67 @@ fn get(url: &str, limit: usize) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+#[derive(Default)]
+pub(super) struct Refresh(Option<Receiver<Result<Vec<Listing>>>>);
+
+fn cached(path: &std::path::Path) -> Option<Vec<Listing>> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .ok()?
+        .take(library::INDEX_LIMIT as u64 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    library::parse(&bytes)
+}
+
 impl Host {
-    pub(super) fn refresh(&mut self) -> Result<()> {
+    // Only the host owns the catalog. The worker receives no query, credential or UI handle.
+    pub(super) fn refresh(&mut self, start: bool) -> Result<Value> {
         let path = self.path.with_file_name("plugin-index.json");
-        match get(&format!("{STORE}catalog.json"), library::INDEX_LIMIT).and_then(|data| {
-            let rows = library::parse(&data).ok_or(INVALID)?;
-            let _ =
-                fs::create_dir_all(path.parent().unwrap()).and_then(|_| home::save(&path, &data));
-            Ok(rows)
-        }) {
-            Ok(rows) => {
-                self.rows = rows;
-                self.offline = false;
+        if start && self.refresh.0.is_none() {
+            if self.rows.is_empty() {
+                self.rows = cached(&path).unwrap_or_default();
             }
-            Err(e) => {
-                self.offline = true;
-                if self.rows.is_empty() {
-                    self.rows = fs::metadata(&path)
-                        .ok()
-                        .filter(|m| m.len() <= library::INDEX_LIMIT as u64)
-                        .and_then(|_| fs::read(path).ok())
-                        .and_then(|b| library::parse(&b))
-                        .ok_or(e)?;
+            let (tx, rx) = mpsc::sync_channel(1);
+            std::thread::Builder::new()
+                .name("plugin-library".into())
+                .spawn(move || {
+                    let result = get(&format!("{STORE}catalog.json"), library::INDEX_LIMIT)
+                        .and_then(|data| {
+                            let rows = library::parse(&data).ok_or(INVALID)?;
+                            let _ = fs::create_dir_all(path.parent().unwrap())
+                                .and_then(|_| home::save(&path, &data));
+                            Ok(rows)
+                        });
+                    let _ = tx.send(result);
+                })
+                .map_err(|_| NETWORK)?;
+            self.refresh.0 = Some(rx);
+        }
+        if let Some(rx) = &self.refresh.0 {
+            let result = match rx.try_recv() {
+                Err(TryRecvError::Empty) => {
+                    return Ok(if start {
+                        json!({"refreshing":true,"store":self.listings()})
+                    } else {
+                        json!({"refreshing":true})
+                    });
                 }
+                Err(TryRecvError::Disconnected) => Err(NETWORK.into()),
+                Ok(result) => result,
+            };
+            self.refresh.0 = None;
+            self.offline = result.is_err();
+            snapling::about::record_refresh(result.is_ok());
+            match result {
+                Ok(rows) => self.rows = rows,
+                Err(e) if self.rows.is_empty() => return Err(e),
+                _ => (),
             }
         }
-        Ok(())
+        Ok(json!({"store":self.listings(),"offline":self.offline}))
     }
     pub(super) fn install(&mut self, id: &str, import: bool) -> Result<()> {
         let (mut plugins, author) = if import {
@@ -100,10 +135,18 @@ impl Host {
             } else {
                 "安装"
             };
-            let instruction = if let Kind::Model(s) = &p.kind {
-                s.as_str()
-            } else {
-                ""
+            let instruction = match &p.kind {
+                Kind::Model(s) => s.as_str(),
+                Kind::Window(LocalTool::Clips) => {
+                    t("仅保存主动暂存的文字，不监听剪贴板，关闭工具即清空。")
+                }
+                Kind::Window(LocalTool::Shots) => {
+                    t("仅列出所选目录中的 PNG 和 JPEG。点预览时在本机读取所选图片，不上传。")
+                }
+                Kind::Window(LocalTool::Find) => {
+                    t("仅查看所选文件夹及子目录内的文件名和修改时间，不读取文件内容。")
+                }
+                _ => "",
             };
             let msg = format!(
                 "{}  {}  ·  {}\n{}\n{}\n{}\n{}",

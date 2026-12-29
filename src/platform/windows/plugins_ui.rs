@@ -108,6 +108,15 @@ fn permissions(p: &Plugin) -> &'static str {
         Kind::Window(snapling::plugins::LocalTool::Rename) => {
             t("确认后会更改选中的本机文件名。关闭窗口前可撤销。")
         }
+        Kind::Window(snapling::plugins::LocalTool::Clips) => {
+            t("仅保存主动暂存的文字，不监听剪贴板，关闭工具即清空。")
+        }
+        Kind::Window(snapling::plugins::LocalTool::Shots) => {
+            t("仅列出所选目录中的 PNG 和 JPEG。点预览时在本机读取所选图片，不上传。")
+        }
+        Kind::Window(snapling::plugins::LocalTool::Find) => {
+            t("仅查看所选文件夹及子目录内的文件名和修改时间，不读取文件内容。")
+        }
         Kind::Window(_) => t("仅处理你提供的本机内容，不上传，不覆盖原件。"),
         Kind::Inventory => t("仅读取你选择或粘贴的表格，在本机核对。不会上传或修改原表。"),
         Kind::LanTransfer => {

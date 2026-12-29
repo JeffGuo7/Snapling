@@ -4,7 +4,7 @@ use super::*;
 use snapling::about::{EMAIL, Link, VERSION};
 
 const WIDTH: i32 = 420;
-const HEIGHT: i32 = 368;
+const HEIGHT: i32 = 406;
 const UPDATE: usize = 2;
 const COPIED: usize = 1;
 
@@ -13,16 +13,18 @@ enum Item {
     Update,
     Link(Link),
     Copy,
+    Diagnostics,
     Close,
 }
 
-const ITEMS: [Item; 7] = [
+const ITEMS: [Item; 8] = [
     Item::Update,
     Item::Link(Link::Website),
     Item::Link(Link::Plugins),
     Item::Link(Link::GitHub),
     Item::Link(Link::Email),
     Item::Copy,
+    Item::Diagnostics,
     Item::Close,
 ];
 
@@ -34,6 +36,7 @@ fn bounds(item: Item, dpi: i32) -> RECT {
         Item::Link(Link::GitHub) => (12, 232, 396, 44),
         Item::Link(Link::Email) => (12, 294, 254, 60),
         Item::Copy => (272, 305, 124, 38),
+        Item::Diagnostics => (24, 359, 372, 34),
         Item::Close => (374, 12, 32, 32),
     };
     let z = |v| (v * dpi + 48) / 96;
@@ -50,7 +53,7 @@ fn hit(p: POINT, dpi: i32) -> Option<Item> {
 struct Page {
     hover: Option<Item>,
     focus: Option<Item>,
-    copied: bool,
+    copied: Option<Item>,
     client: update::Client,
 }
 
@@ -175,7 +178,7 @@ impl Page {
                 Item::Copy => {
                     s.rounded(area, z(8), if hot { color(0x05685e) } else { TEAL });
                     s.label(
-                        tr(if self.copied {
+                        tr(if self.copied == Some(Item::Copy) {
                             "已复制"
                         } else {
                             "复制邮箱"
@@ -183,6 +186,20 @@ impl Page {
                         area,
                         z(13),
                         WHITE,
+                        true,
+                    );
+                }
+                Item::Diagnostics => {
+                    s.rounded(area, z(8), if hot { MINT } else { SOFT });
+                    s.label(
+                        tr(if self.copied == Some(item) {
+                            "已复制"
+                        } else {
+                            "复制诊断信息"
+                        }),
+                        area,
+                        z(13),
+                        TEAL,
                         true,
                     );
                 }
@@ -297,7 +314,7 @@ pub(super) unsafe fn show(host: HWND) -> bool {
             }
             WM_TIMER if msg.hwnd == h && msg.wParam == COPIED => {
                 KillTimer(h, COPIED);
-                page.copied = false;
+                page.copied = None;
                 None
             }
             WM_MOUSELEAVE if msg.hwnd == h => {
@@ -376,9 +393,15 @@ pub(super) unsafe fn show(host: HWND) -> bool {
                     page.client.state = State::Failed(update::Error::Launch);
                 }
             }
-            Some(Item::Copy) => {
-                page.copied = copy_text(h, EMAIL);
-                if page.copied {
+            Some(target @ (Item::Copy | Item::Diagnostics)) => {
+                let text = if target == Item::Copy {
+                    EMAIL.to_owned()
+                } else {
+                    snapling::about::diagnostics(&provider::base(), &provider::config())
+                        .replace('\n', "\r\n")
+                };
+                page.copied = copy_text(h, &text).then_some(target);
+                if page.copied.is_some() {
                     SetTimer(h, COPIED, 1800, None);
                 } else {
                     notice("剪贴板被占用，请重试。");

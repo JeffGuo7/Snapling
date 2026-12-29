@@ -12,6 +12,8 @@ from urllib.parse import quote, unquote_to_bytes
 LIMIT = 32 * 1024
 ICONS = "calculator units notes ocr picker package text code spark link transfer counter encode decode minify summary proof inventory".split()
 LOCAL_WINDOWS = "pdf-tools batch-images batch-rename qr-code text-diff".split()
+SESSION_TOOLS = ["file-search", "recent-shots", "clip-shelf"]
+LOCAL_WINDOWS.extend(SESSION_TOOLS)
 ICONS.extend(LOCAL_WINDOWS)
 LEGACY_ICONS = set(ICONS[:10])
 RESERVED = set("""

@@ -30,7 +30,11 @@ fn local_jobs() {
     let p = dir.join("测试.png");
     let code = qr("你好 • Snapling").unwrap();
     save(&p, &png(&code).unwrap()).unwrap();
+    assert_eq!(decode_qr(&p).unwrap(), "你好 • Snapling");
+    assert!(decode_qr(&a).is_err());
+    assert!(thumbnail(&p).unwrap().height() <= 800);
     let jpg = image_file(&p, 200, true).unwrap();
+    assert_eq!(decode_qr(&jpg).unwrap(), "你好 • Snapling");
     assert_eq!(image::image_dimensions(&jpg).unwrap(), (200, 200));
     assert!(image_file(&p, 200, true).is_err());
     assert!(qr(" ").is_err());

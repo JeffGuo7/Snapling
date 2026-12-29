@@ -20,10 +20,18 @@ description: 为轻划 Snapling 创建、修改、校验可导入的 .snapling �
 | [pdf-tools](assets/pdf-tools.snapling) | 合并 PDF，或按指定页码提取、重排页面并另存。用两个测试 PDF 试 2,1，检查页序。 |
 | [batch-images](assets/batch-images.snapling) | 批量缩小 PNG 和 JPEG，转换格式，原图保留。最长边 0 保持大小，输出在原目录，不覆盖同名文件。 |
 | [batch-rename](assets/batch-rename.snapling) | 按原名和序号预览新文件名，确认后改名，可在窗口内撤销。先用临时副本测试 {n}-{name}，确认后可撤销最近一批，关闭窗口后失效。 |
-| [qr-code](assets/qr-code.snapling) | 将文字或链接生成二维码，预览并保存为 PNG。用无敏感信息的短句试扫码。 |
+| [qr-code](assets/qr-code.snapling) | 将文字或链接生成二维码，预览并保存为 PNG。轻划 0.14+ 支持从所选 PNG/JPEG 离线读取二维码，仅读取文字，不自动打开链接。 |
 | [text-diff](assets/text-diff.snapling) | 粘贴两段文字，逐行查看新增和删除内容。粘贴两段多行文本，检查增删和行号。 |
 
 - 需要读磁盘、监听按键、执行任意代码、自绘窗口、调用指定网络接口、操作剪贴板或截图的需求，说明 v1 能力边界。若需要新能力，先讨论宿主扩展。不得把脚本塞进字段，或把本地任务擅自改成上传内容的任务。
+
+## 0.14.0 三平台本机工具
+
+Windows、macOS 和 Linux 使用同一清单。选择下列入口时将 capability 和 icon 设为同名值，不能附加路径、监控规则、脚本或参数。没有对应版本的客户端应提示升级。插件需要用户确认后安装，不自动固定。
+
+- [文件搜索](assets/file-search.snapling) 通过系统文件夹选择器确定范围，空格分词，最多 100 条。用两个不同目录的同名文件验证范围和路径复制。
+- [截图回看](assets/recent-shots.snapling) 在用户选择的目录按修改时间查找已保存的 PNG 和 JPEG。用一个 .png 和一个 .txt 检查过滤。不会后台截图。
+- [剪贴板暂存](assets/clip-shelf.snapling) 用户主动暂存最多 20 条文字。用两条重复文字验证去重，关闭工具后列表应为空。禁止请求后台监听或读取别的应用。
 
 ## 单文件协议 v1
 

@@ -237,16 +237,16 @@ process.stdin.on('data', chunk => {
         mouse(65,103)
         mouse(195,103,0x200)
         mouse(195,103,0x202)
-        assert json.loads(menu.read_text())[1][0] == 'capture'
+        wait(lambda: menu.exists() and json.loads(menu.read_text())[1][0] == 'capture')
         mouse(195,103)
         mouse(65,103,0x200)
         mouse(65,103,0x202)
         mouse(420,30)
-        assert json.loads(menu.read_text())[0]
+        wait(lambda: json.loads(menu.read_text())[0])
         home()
         shot(bar,'list')
         mouse(420,30)
-        assert not json.loads(menu.read_text())[0]
+        wait(lambda: not json.loads(menu.read_text())[0])
         tile(442)
         cache = settings_dir / 'plugin-index.json'
         wait(cache.exists)
@@ -416,7 +416,8 @@ process.stdin.on('data', chunk => {
         drop.mkdir()
         # Synthetic files and a private test desktop. No real clipboard or user data.
         for capability, term in [('qr-code','qr'), ('text-diff','diff'), ('batch-rename','batchrename'),
-                                 ('batch-images','resize'), ('pdf-tools','pdf')]:
+                                 ('batch-images','resize'), ('pdf-tools','pdf'), ('clip-shelf','jiantieban'),
+                                 ('file-search','wenjiansousuo'), ('recent-shots','jietuhuikan')]:
             home()
             enter(term)
             plugin = next(p for p in plugins if p.get('capability') == capability)
@@ -437,7 +438,27 @@ process.stdin.on('data', chunk => {
                 buf = ct.create_unicode_buffer(2000)
                 u.SendMessageW(inputs[-1], 13, len(buf), buf)
                 return buf.value
-            if term == 'qr':
+            if term=='jiantieban':
+                put(0,'Snapling 中文 · 테스트')
+                press(248,180)
+                wait(lambda:not output())
+                shot(hwnd,'clip-shelf')
+            elif term in ('wenjiansousuo','jietuhuikan'):
+                Image.new('RGB',(36,24),'green').save(drop/'sample.png')
+                put(0,'sample')
+                press(110,181)
+                time.sleep(.38)
+                shot(hwnd,capability)
+                if term=='jietuhuikan':
+                    press(315,475)
+                    def preview_visible():
+                        frame = shot(hwnd, None)
+                        return frame.getpixel((frame.width//2, frame.height//2)) == (0,128,0)
+                    wait(preview_visible)
+                    shot(hwnd,'shots-preview')
+                    press(315,475)
+                (drop/'sample.png').unlink()
+            elif term == 'qr':
                 put(0, 'https://snapling.net/zh/?q=轻划')
                 shot(hwnd, 'qr-preview')
                 press(622,476)
@@ -446,6 +467,9 @@ process.stdin.on('data', chunk => {
                 with Image.open(saved) as code:
                     assert code.width == code.height and code.width > 800
                 shutil.copyfile(saved, OUT/f'{language}-code.png')
+                put(0,'')
+                press(234,476)
+                wait(lambda: output()=='https://snapling.net/zh/?q=轻划')
             elif term == 'diff':
                 put(0,'Snapling\r\nRelease 0.10\r\nBeta')
                 put(1,'Snapling\r\nRelease 0.11\r\nReady')
@@ -491,7 +515,7 @@ process.stdin.on('data', chunk => {
             shot(hwnd, capability)
             post(hwnd,0x100,27)
             wait(lambda: not g.IsWindow(hwnd))
-        print(language,'five local tools passed',flush=True)
+        print(language,'eight local tools passed',flush=True)
         # Same drag/drop route as Explorer. Only the native Save As dialog is
         # replaced by a fixed scratch path in the private test binary.
         home()
@@ -647,4 +671,4 @@ if __name__ == '__main__':
         test_app = sys.argv[1] if len(sys.argv) == 2 else build()
         for tag in LOCALES:
             subprocess.run([sys.executable, '-X', 'utf8', __file__, test_app, tag],
-                           check=True, timeout=55)
+                           check=True, timeout=90)

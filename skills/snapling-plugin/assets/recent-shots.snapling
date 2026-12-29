@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "studio.recent-shots",
+  "version": "1.0.0",
+  "name": "截图回看",
+  "description": "选择截图文件夹，按时间找回已保存的 PNG、JPEG 图片",
+  "aliases": [
+    "历史截图",
+    "截图历史",
+    "jietuhuikan",
+    "screenshot history",
+    "スクショ履歴",
+    "캡처 기록"
+  ],
+  "icon": "recent-shots",
+  "capability": "recent-shots",
+  "locales": {
+    "en-US": {
+      "name": "Recent screenshots",
+      "description": "Browse saved PNG and JPEG files by date in a screenshot folder."
+    },
+    "ja-JP": {
+      "name": "最近のスクリーンショット",
+      "description": "選択したフォルダ内の PNG と JPEG を新しい順に一覧表示。"
+    },
+    "ko-KR": {
+      "name": "최근 스크린샷",
+      "description": "선택한 폴더에 저장된 PNG 및 JPEG를 최신순으로 찾습니다."
+    }
+  }
+}

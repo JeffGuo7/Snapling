@@ -161,6 +161,13 @@ pub(super) fn view() -> Result<Command> {
     cmd.args(["-I", "-c", include_str!("gtk.py")]);
     Ok(cmd)
 }
+pub(super) fn folder() -> Result<Option<PathBuf>> {
+    let result = dialog_bridge(
+        serde_json::json!({"folder":true,"save":"","many":false,"title":t("选择文件夹")}),
+    )?;
+    let mut paths: Vec<PathBuf> = serde_json::from_slice(&result).map_err(|_| NO_UI)?;
+    Ok(paths.pop())
+}
 pub(super) fn files(save: &str, many: bool) -> Result<Vec<PathBuf>> {
     let result = dialog_bridge(serde_json::json!({"save":save,"many":many,"title":t("轻划")}))?;
     serde_json::from_slice(&result).map_err(|_| NO_UI.into())

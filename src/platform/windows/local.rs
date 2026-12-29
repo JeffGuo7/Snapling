@@ -1,4 +1,4 @@
-//! One DPI-aware native panel for five opt-in host capabilities.
+//! One DPI-aware native panel for opt-in host capabilities.
 use super::*;
 use snapling::plugins::LocalTool::{self, *};
 use std::{
@@ -27,7 +27,21 @@ enum Act {
     Copy,
     Undo,
     Swap,
+    Row(usize),
+    Next,
+    Prev,
+    Reveal,
+    Preview,
 }
+enum Work {
+    Text(String, String),
+    Matches(ops::shelf::Matches),
+    Decoded(String),
+    Preview(snapling::ocr::Crop),
+}
+#[path = "shelf.rs"]
+mod shelf;
+
 struct State {
     tool: LocalTool,
     paths: Vec<PathBuf>,
@@ -38,7 +52,8 @@ struct State {
     hot: Option<Act>,
     edits: [HWND; 3],
     info: String,
-    task: Option<Receiver<Result<(String, String)>>>,
+    shelf: shelf::Shelf,
+    task: Option<Receiver<Result<Work>>>,
 }
 unsafe fn read(h: HWND) -> String {
     let mut buf = vec![0; GetWindowTextLengthW(h) as usize + 1];
@@ -46,6 +61,10 @@ unsafe fn read(h: HWND) -> String {
     String::from_utf16_lossy(&buf[..n as usize])
 }
 unsafe fn choose(h: HWND, tool: LocalTool, save: bool) -> Result<Vec<PathBuf>> {
+    #[cfg(test)]
+    if !save && tool == Qr && std::env::var_os("SNAPLING_QA_DESKTOP").is_some() {
+        return Ok(vec![std::env::current_dir().unwrap().join("qa.png")]);
+    }
     #[cfg(test)]
     if save && std::env::var_os("SNAPLING_QA_DESKTOP").is_some() {
         return Ok(vec![std::env::current_dir().unwrap().join(if tool == Qr {
@@ -61,6 +80,7 @@ unsafe fn choose(h: HWND, tool: LocalTool, save: bool) -> Result<Vec<PathBuf>> {
         buf[..name.len()].copy_from_slice(&name);
     }
     let mask = wide(match tool {
+        Qr if !save => "PNG / JPEG\0*.png;*.jpg;*.jpeg\0",
         Qr => "PNG\0*.png\0",
         Pdf => "PDF\0*.pdf\0",
         Images => "PNG / JPEG\0*.png;*.jpg;*.jpeg\0",
@@ -82,7 +102,7 @@ unsafe fn choose(h: HWND, tool: LocalTool, save: bool) -> Result<Vec<PathBuf>> {
             | if save {
                 OFN_NOTESTFILECREATE
             } else {
-                OFN_ALLOWMULTISELECT | OFN_FILEMUSTEXIST
+                OFN_FILEMUSTEXIST | if tool == Qr { 0 } else { OFN_ALLOWMULTISELECT }
             },
         ..Default::default()
     };
@@ -120,6 +140,9 @@ impl State {
             Rename => "模板 · {name} 原名，{n} 三位序号，保留扩展名",
             Qr => "输入文字或链接",
             Diff => "原文",
+            Find => "按文件名搜索，空格分词，最多显示最近 100 项",
+            Shots => "选择截图文件夹，按时间查看 PNG 和 JPEG",
+            Clips => "粘贴文字后暂存，最多 20 条，关闭即清空",
         }
     }
     fn paint(&mut self, sheet: &sheet::Sheet) {
@@ -157,7 +180,9 @@ impl State {
             DARK,
             true,
         );
-        if self.tool == Diff {
+        if matches!(self.tool, Find | Shots | Clips) {
+            box_(22, 110, 688, 44);
+        } else if self.tool == Diff {
             text(t("修改后"), 374, 78, 320, 26, 14, DARK, true);
             box_(22, 110, 337, 139);
             box_(373, 110, 337, 139);
@@ -241,6 +266,11 @@ impl State {
             }
         };
         button(670, 17, 40, Act::Close, "×", false);
+        if matches!(self.tool, Find | Shots | Clips) {
+            self.paint_shelf(&s, sheet.dpi);
+            unsafe { sheet.present(s) }
+            return;
+        }
         if matches!(self.tool, Pdf | Rename | Images) {
             if self.tool == Images {
                 button(
@@ -256,6 +286,9 @@ impl State {
             button(458, 168, 94, Act::Clear, "清空", false);
             button(561, 168, 149, Act::Add, "添加文件", false);
         } else {
+            if self.tool == Qr {
+                button(172, 458, 142, Act::Add, "识别图片", false)
+            }
             button(323, 458, 91, Act::Clear, "清空", false);
             if self.tool == Diff {
                 button(233, 458, 82, Act::Swap, "交换", false)
@@ -282,6 +315,7 @@ impl State {
             Rename => "确认改名",
             Qr => "保存 PNG",
             Diff => "对比",
+            Find | Shots | Clips => unreachable!(),
         };
         button(564, 458, 146, Act::Run, go, true);
         text(
@@ -291,7 +325,7 @@ impl State {
             if self.tool == Diff {
                 205
             } else if self.tool == Qr {
-                290
+                144
             } else {
                 394
             },
@@ -319,6 +353,7 @@ impl State {
                 }
             }
             Diff => self.output(""),
+            Find | Shots | Clips => (),
             _ => {
                 let mut lines = vec![];
                 let mixed = self
@@ -386,16 +421,27 @@ impl State {
         h: HWND,
         job: impl FnOnce() -> Result<(String, String)> + Send + 'static,
     ) -> Result<()> {
+        self.launch(h, move || job().map(|(info, out)| Work::Text(info, out)))
+    }
+    unsafe fn launch(
+        &mut self,
+        h: HWND,
+        job: impl FnOnce() -> Result<Work> + Send + 'static,
+    ) -> Result<()> {
         let (tx, rx) = mpsc::channel();
         if SetTimer(h, TIMER, 90, None) == 0 {
             return Err(ERROR);
         }
-        std::thread::Builder::new()
+        if std::thread::Builder::new()
             .name("local-tool".into())
             .spawn(move || {
                 let _ = tx.send(job());
             })
-            .map_err(|_| ERROR)?;
+            .is_err()
+        {
+            KillTimer(h, TIMER);
+            return Err(ERROR);
+        }
         self.info = t(BUSY).into();
         self.task = Some(rx);
         for &edit in &self.edits[..2] {
@@ -422,18 +468,38 @@ impl State {
             }
         }
         self.info.clear();
-        let (info, out) = result?;
-        self.info = info;
-        if !out.is_empty() {
-            self.output(&out)
+        match result? {
+            Work::Text(info, out) => {
+                self.info = info;
+                if !out.is_empty() {
+                    self.output(&out)
+                }
+            }
+            Work::Preview(image) => self.shelf.preview = Some(image),
+            Work::Decoded(text) => {
+                SetWindowTextW(self.edits[0], wide(&text).as_ptr());
+                self.preview();
+                SendMessageW(self.edits[0], EM_SETSEL, 0, -1);
+                SetFocus(self.edits[0]);
+            }
+            Work::Matches(rows) => {
+                self.shelf.rows = rows;
+                self.shelf.selected = 0;
+                if self.shelf.rows.paths.is_empty() {
+                    self.info = t("没有匹配项").into()
+                }
+            }
         }
         Ok(())
     }
     unsafe fn act(&mut self, h: HWND, act: Act) -> Result<()> {
         let [a, b, o] = self.edits;
         let input = read(a);
+        if matches!(self.tool, Find | Shots | Clips) {
+            return self.shelf_action(h, act, input);
+        }
         match act {
-            Act::Close => {}
+            Act::Preview | Act::Row(_) | Act::Next | Act::Prev | Act::Reveal | Act::Close => {}
             Act::Swap => {
                 SetWindowTextW(a, wide(&read(b)).as_ptr());
                 SetWindowTextW(b, wide(&input).as_ptr());
@@ -456,6 +522,11 @@ impl State {
             Act::Back => {
                 self.paths.pop();
                 self.preview()
+            }
+            Act::Add if self.tool == Qr => {
+                if let Some(file) = choose(h, Qr, false)?.pop() {
+                    self.launch(h, move || ops::decode_qr(&file).map(Work::Decoded))?;
+                }
             }
             Act::Add => self.add(choose(h, self.tool, false)?)?,
             Act::Copy => {
@@ -480,6 +551,7 @@ impl State {
                     return Err(BAD);
                 }
                 match self.tool {
+                    Find | Shots | Clips => unreachable!(),
                     Qr => {
                         self.preview();
                         let code = ops::qr(&input)?;
@@ -655,6 +727,8 @@ pub unsafe fn show(host: HWND, tool: LocalTool) {
                 1_000_000
             } else if tool == Diff {
                 100_000
+            } else if tool == Clips {
+                8192
             } else if tool == Qr {
                 3000
             } else {
@@ -667,6 +741,11 @@ pub unsafe fn show(host: HWND, tool: LocalTool) {
     let edits = match tool {
         Qr => [
             make(35, 123, 300, 299, true, false, ""),
+            null_mut(),
+            null_mut(),
+        ],
+        Find | Shots | Clips => [
+            make(35, 121, 662, 24, false, false, ""),
             null_mut(),
             null_mut(),
         ],
@@ -703,6 +782,7 @@ pub unsafe fn show(host: HWND, tool: LocalTool) {
         buttons: vec![],
         hot: None,
         info: String::new(),
+        shelf: Default::default(),
         task: None,
     };
     if state.file_mode() {
@@ -742,8 +822,18 @@ pub unsafe fn show(host: HWND, tool: LocalTool) {
             WM_KEYDOWN if msg.hwnd == h || edits.contains(&msg.hwnd) => {
                 let ctrl = GetKeyState(VK_CONTROL as _) < 0;
                 match msg.wParam as u16 {
+                    VK_ESCAPE if state.shelf.preview.is_some() => action = Some(Act::Preview),
                     VK_ESCAPE => break,
-                    VK_O if ctrl && state.file_mode() => action = Some(Act::Add),
+                    VK_O if ctrl && matches!(tool, Find | Shots) => action = Some(Act::Add),
+                    VK_RETURN if matches!(tool, Find | Shots | Clips) => action = Some(Act::Run),
+                    VK_DOWN | VK_UP if matches!(tool, Find | Shots | Clips) => {
+                        action = Some(if msg.wParam as u16 == VK_DOWN {
+                            Act::Next
+                        } else {
+                            Act::Prev
+                        })
+                    }
+                    VK_O if ctrl && (state.file_mode() || tool == Qr) => action = Some(Act::Add),
                     VK_RETURN if ctrl || state.file_mode() => action = Some(Act::Run),
                     VK_S if ctrl => action = Some(Act::Run),
                     VK_A if ctrl => {

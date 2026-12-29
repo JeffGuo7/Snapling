@@ -1,31 +1,36 @@
 {
   "schema": 1,
   "id": "studio.qr-code",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "二维码生成",
-  "description": "将文字或链接生成二维码，预览并保存为 PNG",
+  "description": "生成二维码并保存为 PNG。轻划 0.14+ 还可离线识别 PNG 或 JPEG。",
   "aliases": [
     "qr",
     "qrcode",
     "二维码",
     "erweima",
     "QRコード",
-    "큐알"
+    "큐알",
+    "扫码",
+    "二维码识别",
+    "scan qr",
+    "QR 読み取り",
+    "QR 인식"
   ],
   "icon": "qr-code",
   "capability": "qr-code",
   "locales": {
     "en-US": {
       "name": "QR code generator",
-      "description": "Turn text or a link into a QR code, preview it and save as PNG."
+      "description": "Create QR codes and save as PNG. With Snapling 0.14+, read PNG or JPEG codes offline."
     },
     "ja-JP": {
       "name": "QR コード作成",
-      "description": "テキストやリンクの QR コードをプレビューし、PNG で保存します。"
+      "description": "QR コードを作成し PNG で保存。Snapling 0.14 以降では PNG・JPEG のオフライン読み取りにも対応。"
     },
     "ko-KR": {
       "name": "QR 코드 생성",
-      "description": "글이나 링크를 QR 코드로 만들고 미리 본 뒤 PNG로 저장합니다."
+      "description": "QR 코드를 만들어 PNG로 저장합니다. Snapling 0.14부터 PNG와 JPEG의 QR 코드를 오프라인으로 읽을 수 있습니다."
     }
   }
 }

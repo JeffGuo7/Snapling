@@ -165,6 +165,13 @@ pub(super) fn view() -> Result<Command> {
 pub(super) fn webview() {
     unsafe { snap_webview() }
 }
+pub(super) fn folder() -> Result<Option<PathBuf>> {
+    let Some(data) = (unsafe { take(snap_files(c"".as_ptr(), -1)) }) else {
+        return Ok(None);
+    };
+    let mut paths: Vec<PathBuf> = serde_json::from_str(&data).map_err(|_| ocr::FAILED)?;
+    Ok(paths.pop())
+}
 pub(super) fn files(save: &str, many: bool) -> Result<Vec<PathBuf>> {
     let name = CString::new(save).map_err(|_| ocr::FAILED)?;
     let Some(data) = (unsafe { take(snap_files(name.as_ptr(), many.into())) }) else {

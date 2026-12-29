@@ -41,6 +41,15 @@ h2{font-size:19px;margin:0}p{margin:6px 0 14px}canvas{max-width:100%;max-height:
 .report{overflow:auto;max-height:50vh;margin-top:6px}.report table{border-collapse:collapse;font-size:13px;width:100%}
 .report td,.report th{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 .report th{position:sticky;top:0;background:var(--soft)}.report tr:hover{background:var(--tint)}
+#actions select{max-width:144px;font-size:13px}
+.scope{color:var(--accent);font-size:11px}
+.row .grow small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.result,textarea{line-height:1.62;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+.shelf strong{display:block;overflow:hidden;white-space:pre;text-overflow:ellipsis}
+.shelf .row{border-bottom:1px solid var(--line);cursor:default}
+.shot-preview img{display:block;width:100%;height:auto;max-height:44vh;object-fit:contain;margin-block:8px}
+.shelf .row{flex-wrap:wrap}.shelf .grow{min-width:120px}
 </style>
 <header><img id="brand" alt="Snapling"><input id="query" autocomplete="off" spellcheck="false"><h2 class="grow clip" hidden id="title"></h2><div id="actions" class="line"></div></header>
 <div class="nav" id="tabs"></div>

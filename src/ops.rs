@@ -18,6 +18,7 @@ fn local(path: &Path) -> Result<()> {
     }
     Ok(())
 }
+pub mod shelf;
 #[cfg(test)]
 mod tests;
 use image::{GenericImageView, ImageDecoder, ImageFormat, ImageReader};
@@ -188,7 +189,7 @@ pub fn pdf(files: &[PathBuf], pages: &str, dest: &Path) -> Result<()> {
     save(dest, &data)
 }
 
-pub fn image_file(p: &Path, max: u32, jpeg: bool) -> Result<PathBuf> {
+fn load_image(p: &Path) -> Result<image::DynamicImage> {
     if source(p)?.len() > 64 * 1024 * 1024 {
         return Err(IMAGE);
     }
@@ -206,6 +207,51 @@ pub fn image_file(p: &Path, max: u32, jpeg: bool) -> Result<PathBuf> {
     let orientation = dec.orientation().map_err(|_| IMAGE)?;
     let mut im = image::DynamicImage::from_decoder(dec).map_err(|_| IMAGE)?;
     im.apply_orientation(orientation);
+    Ok(im)
+}
+
+pub fn thumbnail(p: &Path) -> Result<image::DynamicImage> {
+    let im = load_image(p)?;
+    Ok(if im.width() > 1280 || im.height() > 800 {
+        im.thumbnail(1280, 800)
+    } else {
+        im
+    })
+}
+
+pub fn decode_qr(p: &Path) -> Result<String> {
+    const EMPTY: &str = "未识别到可读的文字二维码";
+    let image = load_image(p)?;
+    let (w, h) = image.dimensions();
+    if w.min(h) < 21 {
+        return Err(EMPTY);
+    }
+    let gray = if w.max(h) > 2048 {
+        image.thumbnail(2048, 2048).into_luma8()
+    } else {
+        image.into_luma8()
+    };
+    let mut decoder = quircs::Quirc::default();
+    for code in decoder
+        .identify(gray.width() as usize, gray.height() as usize, &gray)
+        .flatten()
+    {
+        if let Ok(data) = code.decode()
+            && let Ok(text) = String::from_utf8(data.payload)
+            && !text.trim().is_empty()
+            && text.encode_utf16().count() <= 3000
+            && !text
+                .chars()
+                .any(|ch| ch.is_control() && !matches!(ch, '\t' | '\n' | '\r'))
+        {
+            return Ok(text);
+        }
+    }
+    Err(EMPTY)
+}
+
+pub fn image_file(p: &Path, max: u32, jpeg: bool) -> Result<PathBuf> {
+    let mut im = load_image(p)?;
     let (w, h) = im.dimensions();
     if max > 0 && w.max(h) > max {
         im = im.resize(max, max, image::imageops::FilterType::Triangle)

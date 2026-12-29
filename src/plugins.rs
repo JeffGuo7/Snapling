@@ -116,6 +116,9 @@ pub enum LocalTool {
     Rename,
     Qr,
     Diff,
+    Find,
+    Shots,
+    Clips,
 }
 impl LocalTool {
     pub fn title(self) -> &'static str {
@@ -125,6 +128,9 @@ impl LocalTool {
             Self::Rename => "批量重命名",
             Self::Qr => "二维码生成",
             Self::Diff => "文本差异对比",
+            Self::Find => "文件搜索",
+            Self::Shots => "截图回看",
+            Self::Clips => "剪贴板暂存",
         }
     }
     pub fn icon(self) -> u16 {
@@ -335,6 +341,9 @@ impl Plugin {
                 (Some("batch-rename"), None) => Kind::Window(LocalTool::Rename),
                 (Some("qr-code"), None) => Kind::Window(LocalTool::Qr),
                 (Some("text-diff"), None) => Kind::Window(LocalTool::Diff),
+                (Some("file-search"), None) => Kind::Window(LocalTool::Find),
+                (Some("recent-shots"), None) => Kind::Window(LocalTool::Shots),
+                (Some("clip-shelf"), None) => Kind::Window(LocalTool::Clips),
                 _ => return Err("不支持此宿主能力，或包含了本地测试。".into()),
             },
             _ => return Err("请在 steps、prompt 和 capability 中选择一种插件模式。".into()),

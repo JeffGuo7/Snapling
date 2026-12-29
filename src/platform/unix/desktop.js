@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const main = $("main"), query = $("query"), actions = $("actions"), tabs = $("tabs"), pager = $("pager");
 const pending = new Map();
 let seq = 0, state, icons, section = "home", tool, selected = 0, rows = [], drag, poll, epoch = 0, busy = false;
+let storeTab=0, refreshing=false, refreshedAt=0, composing=false;
 let noticeTimeout, searchToken = 0, columns = 4;
 const tr = key => state.dict[key] || key;
 function node(tag, parent, text, cls = "") {
@@ -75,12 +76,25 @@ function layout() {
         for (const [id,key] of [["home","首页"],["plugins","插件管理"],["store","插件商店"],["prefs","设置"]])
             btn(tabs,key,()=>navigate(id),section === id ? "active" : "");
         if (section === "home") btn(actions,state.list ? "▦" : "☷",()=>saveLayout(!state.list,state.order),"ghost",state.list ? "宫格" : "列表");
-        if (section === "store") btn(actions,"刷新",refresh);
+        if (section === "store") {
+            const pick=node("select",actions);
+            pick.setAttribute("aria-label",tr("插件商店"));
+            const count=state.store.filter(p=>p.status==="更新").length;
+            ["全部","本机","AI","可更新","已安装"].forEach((label,index)=>{
+                const suffix=index===3 && count ? " ("+count+")" : "";
+                node("option",pick,tr(label)+suffix).value=String(index);
+            });
+            pick.value=String(storeTab);
+            pick.onchange=()=>{storeTab=Number(pick.value);selected=0;search();query.focus()};
+            btn(actions,"刷新",()=>refresh()).disabled=refreshing;
+        }
         if (section === "plugins") btn(actions,"导入插件…",()=>change("import"));
         btn(actions,"×",()=>send("quit"),"ghost","关闭");
     }
 }
 function navigate(where, preserve = false) {
+    if(busy)return;
+    composing=false;
     clearTimeout(poll);
     epoch++; searchToken++;
     if (tool) send("reset");
@@ -91,7 +105,7 @@ function navigate(where, preserve = false) {
     layout(); notify();
     if (where === "prefs") return prefs();
     query.focus();
-    if (where === "store" && !state.store.length) refresh();
+    if(where==="store" && (refreshing || !refreshedAt || Date.now()-refreshedAt>300000)) refresh();
     else search();
 }
 function back() {
@@ -110,7 +124,28 @@ async function change(action,id) {
     if (await run(action,{id})) { layout(); search(); }
 }
 async function refresh() {
-    if (await run("store")) search();
+    if (refreshing) {search();return}
+    refreshing=true;
+    layout();
+    notify(tr("正在刷新目录…"));
+    let request="store";
+    while(true) {
+        const result=await send(request);
+        if(result.store) state.store=result.store;
+        if(!result.refreshing){
+            refreshing=false;
+            state.offline=!!(result.offline || result.error);
+            if(!state.offline)refreshedAt=Date.now();
+        }
+        if(section==="store" && !tool && (result.store || !refreshing)) {
+            layout();
+            notify(result.error || (refreshing?tr("正在刷新目录…"):""),!!result.error);
+            search(true);
+        }
+        if(!refreshing)return;
+        await new Promise(done=>setTimeout(done,180));
+        request="storePoll";
+    }
 }
 function prefs() {
     const options = [
@@ -119,7 +154,8 @@ function prefs() {
         ["service","唤醒与快捷键",(state.service ? "✓   " : "")+tr("鼠标中键")+"   ·   Alt + Q"],
         ["startup","开机自启",tr(state.startup ? "已开启" : "已关闭")],
         ["update","检查更新","Snapling  "+state.version],
-        ["about","关于轻划","snapling.net"]
+        ["about","关于轻划","snapling.net"],
+        ["diagnostics","复制诊断信息",tr("仅包含版本、环境和本机状态")]
     ];
     for (const [action,name,desc] of options) {
         const row = node("div",main,undefined,"row");
@@ -130,7 +166,7 @@ function prefs() {
             if(action==="settings")return models();
             if ((await run(action))?.state) navigate("prefs");
         },"ghost",name);
-        row.onclick = ()=>button.click();
+        row.onclick = e=>{if(!button.contains(e.target))button.click()};
     }
     node("small",main,tr("开启后，中键会尝试读取选区并将文字发送给当前模型。"));
     if (state.service) btn(main,"退出轻划",async()=>{if(await run("service"))send("quit")});
@@ -187,24 +223,32 @@ function items() {
         {id:"library",name:tr("插件商店"),mode:"store",icon:109,summary:tr("搜索、安装和更新插件")}
     ];
 }
-async function search() {
+async function search(preserve=false) {
     const token = ++searchToken;
     const text = query.value;
-    const result = await send("search",{text,page:section});
+    const current=preserve?rows[selected]?.id:null;
+    const result = await send("search",{text,page:section==="store"?"store"+storeTab:section});
     if (token !== searchToken || tool || section === "prefs") return;
     const all = section === "store" ? state.store : items();
-    rows = result.ids.map(id=>all.find(p=>p.id===id)).filter(Boolean);
+    const index=new Map(all.map(p=>[p.id,p]));
+    rows = result.ids.map(id=>index.get(id)).filter(Boolean);
     if (section === "home" && text.trim()) rows.push({...items().find(p=>p.id==="translate"),summary:text,instant:true});
+    if(current && index.has(current))selected=Math.max(0,rows.findIndex(p=>p.id===current));
     selected = Math.max(0,Math.min(selected,rows.length-1));
     renderRows();
 }
+function gridColumns() { return innerWidth <= 530 ? 3 : 4; }
 function renderRows() {
-    columns = innerWidth <= 530 ? 3 : 4;
+    columns = gridColumns();
     const per = size(), page = Math.floor(selected/per), count = Math.ceil(rows.length/per);
     main.className = grid() ? "grid" : "";
     main.replaceChildren(); pager.replaceChildren();
-    if (section === "store" && state.offline) notify(tr("离线目录"));
-    if (!rows.length) node("p",main,tr("未找到插件"),"muted");
+    if (section === "store" && state.offline && !refreshing && state.store.length) notify(tr("离线目录"));
+    if (!rows.length) {
+        const empty=section==="store" && refreshing?"正在刷新目录…":
+            section==="store" && storeTab===3 && !query.value.trim() && !state.offline?"没有可用更新":"未找到插件";
+        node("p",main,tr(empty),"muted");
+    }
     for (let i=page*per;i<Math.min((page+1)*per,rows.length);i++) {
         const p = rows[i];
         const row = node(grid()?"button":"div",main,undefined,(grid()?"tile":"row")+(selected===i?" current":""));
@@ -230,7 +274,8 @@ function renderRows() {
             if (p.version) node("span",info,"  "+p.version,"muted");
             node("small",info,p.summary);
             if (section==="store") {
-                btn(row,p.status,()=>activate(p),p.status==="打开"?"":"primary").disabled=p.status==="需升级轻划";
+                node("small", info,[p.scope==="AI"?"AI":p.scope==="局域网"?tr("局域网"):tr("本机"),p.author].join(" · "),"scope");
+                btn(row,p.status,()=>activate(p),p.status==="打开"?"":"primary").disabled=p.status==="需升级轻划" || (refreshing && p.status!=="打开");
             } else if ("pinned" in p) {
                 btn(row,p.pinned?"★":"☆",()=>change("pin",p.id),"ghost",p.pinned?"取消固定":"固定到首页");
                 if (!p.system && section==="plugins") {
@@ -249,12 +294,20 @@ function renderRows() {
     main.querySelector(".current")?.scrollIntoView({block:"nearest"});
 }
 function step(n) {
-    selected=Math.max(0,Math.min(rows.length-1,selected+n));
-    renderRows();
+    const next=Math.max(0,Math.min(rows.length-1,selected+n));
+    if(next===selected)return;
+    const samePage=Math.floor(selected/size())===Math.floor(next/size());
+    selected=next;
+    if(!samePage)return renderRows();
+    main.querySelector(".current")?.classList.remove("current");
+    const el=main.children[selected%size()];
+    el?.classList.add("current");
+    el?.scrollIntoView({block:"nearest"});
 }
 function activate(p) {
     if (!p || busy) return;
     if (p.status) {
+        if(refreshing && p.status!=="打开")return notify(tr("正在刷新目录…"));
         if (p.status==="打开") return activate(items().find(x=>x.id===p.id));
         if (p.status!=="需升级轻划") change("install",p.id);
         return;
@@ -266,6 +319,7 @@ function activate(p) {
     if (["capture","picker","extract"].includes(p.mode)) return picture(p.mode);
     if (p.mode==="inventory") return inventory();
     if (p.mode==="lan") return lan();
+    if(["find","shots","clips"].includes(p.mode))return shelf(p.mode);
     editor(p);
 }
 function job(op,data={},quiet=false) {return run("job",{id:tool.id,op,...data},quiet)}
@@ -282,6 +336,60 @@ function output() {
     btn(bar,"复制",()=>run("copy",{text:result.textContent}));
     return text=>{result.textContent=text;result.hidden=bar.hidden=!text};
 }
+function shelf(mode){
+    const clips=mode==="clips";
+    const hint=tr(clips?"粘贴文字后暂存，最多 20 条，关闭即清空":
+        mode==="shots"?"选择截图文件夹，按时间查看 PNG 和 JPEG":"按文件名搜索，空格分词，最多显示最近 100 项");
+    node("small",main,hint);
+    const input=area(main,hint);
+    input.rows=clips?3:1;
+    input.style.minHeight=clips?"72px":"40px";
+    input.maxLength=clips?8192:512;
+    const bar=node("div",main,undefined,"bar");
+    const status=node("small",main,clips?"":tr("选择结果后可复制完整路径"));
+    const preview=node("div",main,undefined,"shot-preview");
+    const list=node("div",main,undefined,"shelf");
+    const closePreview=()=>{list.hidden=false;preview.replaceChildren()};
+    async function update(op){
+        const text=input.value;
+        const r=await job(op,{text});
+        if(!r)return;
+        if(clips && input.value===text)input.value="";
+        closePreview();list.replaceChildren();
+        status.textContent=[r.folder,r.items.length?String(r.items.length):clips?"":tr("没有匹配项"),
+            r.partial?tr("仅显示部分结果"):""].filter(Boolean).join(" · ");
+        r.items.forEach((item,index)=>{
+            const row=node("div",list,undefined,"row");
+            const content=node("div",row,undefined,"grow");
+            const title=node("strong",content,clips?item:item.split("/").pop());
+            title.title=item;
+            if(!clips)node("small",content,item);
+            if(mode==="shots")btn(row,"预览图片",async()=>{
+                const reply=await job("preview",{index});
+                if(!reply)return;
+                list.hidden=true;
+                const image=node("img",preview);
+                image.src="data:image/png;base64,"+reply.png;
+                image.alt=title.textContent;
+                btn(preview,"返回列表",closePreview).focus();
+            });
+            btn(row,clips?"复制":"复制路径",()=>run("copy",{text:item}));
+            if(!clips)btn(row,"打开目录",()=>job("reveal",{index}));
+        });
+        if(!clips)submit.disabled=false;
+        input.focus();
+    }
+    btn(bar,clips?"清空":"选择文件夹",()=>update(clips?"clear":"pick"));
+    const submit=btn(bar,clips?"暂存":"搜索",()=>update(clips?"add":"search"),"primary");
+    submit.disabled=!clips;
+    input.onkeydown=e=>{
+        if(e.key==="Enter" && !e.isComposing && !e.shiftKey){
+            e.preventDefault();
+            update(clips?"add":submit.disabled?"pick":"search");
+        }
+    };
+    input.focus();
+}
 async function editor(p) {
     const mode=p.mode, picking=["pdf","images","rename"].includes(mode);
     node("p",main,p.summary,"muted");
@@ -291,9 +399,16 @@ async function editor(p) {
     const second=mode==="diff"?area(main,tr("新文本")):null;
     const bar=node("div",main,undefined,"bar");
     let jpeg,undo;
+    if(mode==="qr")btn(bar,"识别图片",async()=>{
+        const result=await job("decode");
+        if(!result)return;
+        main.querySelector(".png")?.remove();
+        input.value=result.text;input.focus();input.select();show(result.text);
+    });
     if (picking) btn(bar,"选择文件",async()=>{
         const r=await job("pick");if(r){show(r.text);if(undo)undo.hidden=true}
     });
+    if(mode==="qr")input.oninput=()=>{show("");main.querySelector(".png")?.remove()};
     if (mode==="images") jpeg=select(bar,["PNG","JPEG"],1);
     if (mode==="rename") {
         undo=btn(bar,"撤销",async()=>{if(await job("undo")){undo.hidden=true;show("")}});
@@ -527,9 +642,19 @@ function lan() {
     };
     tick();
 }
-query.oninput=()=>{selected=0;search()};
+let scheduledSearch;
+function onQuery(){
+    if(composing)return;
+    selected=0;
+    const token=++searchToken;
+    clearTimeout(scheduledSearch);
+    scheduledSearch=setTimeout(()=>{scheduledSearch=0;if(token===searchToken)search()},0);
+}
+query.addEventListener("compositionstart",()=>{composing=true;clearTimeout(scheduledSearch);scheduledSearch=0;searchToken++});
+query.addEventListener("compositionend",()=>{composing=false;onQuery()});
+query.oninput=onQuery;
 document.addEventListener("keydown",async e=>{
-    if(e.isComposing || busy)return;
+    if(e.isComposing || composing || busy)return;
     if(e.key==="Escape"){
         if(tool)back();
         else if(section!=="home" || query.value)navigate("home");
@@ -545,6 +670,7 @@ document.addEventListener("keydown",async e=>{
         }
         return;
     }
+    if(e.target.tagName==="SELECT" || (e.target.tagName==="BUTTON" && ["Enter"," "].includes(e.key)))return;
     const vertical=grid()?columns:1;
     const moves={ArrowDown:vertical,ArrowUp:-vertical,PageDown:size(),PageUp:-size()};
     if(grid()){moves.ArrowLeft=-1;moves.ArrowRight=1}
@@ -565,11 +691,11 @@ document.addEventListener("keydown",async e=>{
         const token=searchToken;
         const typed=query.value;
         if(typed.trim() && section==="home" && (e.ctrlKey||e.metaKey))return activate({...state.items[0],instant:true});
-        if(pending.size){await search();if(query.value!==typed||searchToken!==token+1)return}
+        if(pending.size || scheduledSearch){clearTimeout(scheduledSearch);scheduledSearch=0;await search();if(query.value!==typed||searchToken!==token+1)return}
         activate(rows[selected]);
     }
 });
-window.onresize=()=>{if(state && !tool && section==="home" && grid())renderRows()};
+window.onresize=()=>{if(state && !tool && section==="home" && grid() && columns!==gridColumns())renderRows()};
 send("ready").then(r=>{
     state=r.state;icons=r.icons;$("brand").src=icons.brand;
     if(r.selection?.trim()){

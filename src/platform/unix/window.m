@@ -15,6 +15,7 @@ static NSString *readFrame(void) {
 @property(strong) NSWindow *window;
 @property(strong) WKWebView *view;
 @property(strong) NSNumber *captureSeq;
+@property(strong) NSProgressIndicator *spinner;
 @end
 @implementation SnapWindow
 - (void)windowWillClose:(NSNotification *)note { [NSApp terminate:nil]; }
@@ -27,6 +28,11 @@ static NSString *readFrame(void) {
     if (!m.frameInfo.isMainFrame || ![m.body isKindOfClass:NSString.class]) return;
     NSDictionary *req = [NSJSONSerialization JSONObjectWithData:[m.body dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
     if (![req isKindOfClass:NSDictionary.class]) return;
+    if ([req[@"action"] isEqual:@"ready"]) {
+        [self.spinner stopAnimation:nil];
+        [self.spinner removeFromSuperview];
+        self.spinner = nil;
+    }
     if ([req[@"action"] isEqual:@"quit"]) { [NSApp terminate:nil]; return; }
     if ([req[@"action"] isEqual:@"capture"]) {
         self.captureSeq = req[@"seq"];
@@ -58,9 +64,17 @@ void snap_webview(void) {
         shell.view = [[WKWebView alloc] initWithFrame:shell.window.contentView.bounds configuration:config];
         shell.view.navigationDelegate = shell;
         shell.window.contentView = shell.view;
-        [shell.view loadHTMLString:payload.firstObject baseURL:nil];
+        shell.spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(304,242,32,32)];
+        shell.spinner.style = NSProgressIndicatorStyleSpinning;
+        shell.spinner.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin;
+        [shell.view addSubview:shell.spinner];
+        [shell.spinner startAnimation:nil];
         [shell.window center];
         [shell.window makeKeyAndOrderFront:nil];
+        // Let AppKit draw the shell before WebKit launches its content process.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [shell.view loadHTMLString:payload.firstObject baseURL:nil];
+        });
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
             while (1) @autoreleasepool {
                 NSString *msg = readFrame();
@@ -93,7 +107,9 @@ char *snap_files(const char *save, int many) {
             if ([dest runModal] == NSModalResponseOK) [paths addObject:dest.URL.path];
         } else {
             NSOpenPanel *src = [NSOpenPanel openPanel];
-            src.allowsMultipleSelection = many;
+            src.canChooseDirectories = many < 0;
+            src.canChooseFiles = many >= 0;
+            src.allowsMultipleSelection = many > 0;
             if ([src runModal] == NSModalResponseOK)
                 for (NSURL *url in src.URLs) if (url.fileURL) [paths addObject:url.path];
         }

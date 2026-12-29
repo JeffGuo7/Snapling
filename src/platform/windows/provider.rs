@@ -4,7 +4,7 @@ use snapling::provider::{Choice, KERNEL_ERROR, KEY_ERROR};
 use std::path::PathBuf;
 use windows_sys::Win32::Security::Credentials::*;
 pub const SETUP_TIP: &str = "请在「模型设置」中选择在线服务商和模型，填写 API 密钥后保存。";
-fn base() -> PathBuf {
+pub(super) fn base() -> PathBuf {
     std::env::current_exe()
         .unwrap()
         .parent()

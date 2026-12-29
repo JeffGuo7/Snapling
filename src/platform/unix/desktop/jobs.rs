@@ -35,6 +35,9 @@ fn destination(name: &str) -> Result<PathBuf> {
 #[derive(Default)]
 pub(super) struct Jobs {
     files: Vec<PathBuf>,
+    clips: ops::shelf::Clips,
+    folder: Option<PathBuf>,
+    matches: ops::shelf::Matches,
     undo: Vec<ops::Plan>,
     books: [Option<Book>; 2],
     report: Option<inventory::Report>,
@@ -89,6 +92,68 @@ impl Jobs {
         let text = prop(v, "text");
         let op = prop(v, "op");
         match tool {
+            LocalTool::Clips => {
+                match op {
+                    "add" => self.clips.push(text)?,
+                    "clear" => self.clips = Default::default(),
+                    _ => return Err(INVALID.into()),
+                }
+                return Ok(json!({"items":self.clips.items()}));
+            }
+            LocalTool::Find | LocalTool::Shots => {
+                match op {
+                    "pick" => {
+                        let folder = native::folder()?.ok_or(CANCEL)?;
+                        ops::shelf::directory(&folder)?;
+                        self.folder = Some(folder);
+                    }
+                    "search" => (),
+                    "preview" if tool == LocalTool::Shots => {
+                        let index = v["index"].as_u64().ok_or(BAD)? as usize;
+                        let path = self.matches.paths.get(index).ok_or(BAD)?;
+                        let image = ops::thumbnail(path)?;
+                        let mut data = std::io::Cursor::new(Vec::new());
+                        image
+                            .write_to(&mut data, image::ImageFormat::Png)
+                            .map_err(|_| BAD)?;
+                        return Ok(json!({"png":STANDARD.encode(data.into_inner())}));
+                    }
+                    "reveal" => {
+                        let index = v["index"].as_u64().ok_or(BAD)? as usize;
+                        let path = self.matches.paths.get(index).ok_or(BAD)?;
+                        let dir = path.parent().ok_or(BAD)?;
+                        ops::shelf::directory(dir)?;
+                        let mut cmd = if cfg!(target_os = "macos") {
+                            let mut cmd = Command::new("/usr/bin/open");
+                            cmd.arg("-R").arg(path);
+                            cmd
+                        } else {
+                            let mut cmd = Command::new("/usr/bin/xdg-open");
+                            cmd.arg(dir);
+                            cmd
+                        };
+                        if !cmd
+                            .stdin(Stdio::null())
+                            .stdout(Stdio::null())
+                            .status()
+                            .is_ok_and(|s| s.success())
+                        {
+                            return Err(BAD.into());
+                        }
+                        return Ok(json!({}));
+                    }
+                    _ => return Err(INVALID.into()),
+                }
+                let dir = self.folder.as_ref().ok_or("请先选择文件夹")?;
+                self.matches = ops::shelf::search(dir, text, tool == LocalTool::Shots)?;
+                return Ok(
+                    json!({"items":self.matches.paths,"partial":self.matches.partial,"folder":dir}),
+                );
+            }
+            LocalTool::Qr if op == "decode" => {
+                let path = files(false)?.pop().ok_or(BAD)?;
+                return Ok(json!({"text":ops::decode_qr(&path)?}));
+            }
             LocalTool::Qr => return Ok(json!({"png":STANDARD.encode(ops::png(&ops::qr(text)?)?)})),
             LocalTool::Diff => {
                 let (s, a, b) = ops::diff(text, prop(v, "second"))?;

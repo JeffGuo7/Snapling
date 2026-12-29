@@ -66,6 +66,9 @@ fn mode(kind: &Kind) -> &'static str {
             LocalTool::Rename => "rename",
             LocalTool::Diff => "diff",
             LocalTool::Qr => "qr",
+            LocalTool::Find => "find",
+            LocalTool::Shots => "shots",
+            LocalTool::Clips => "clips",
         },
         _ => "text",
     }
@@ -75,6 +78,7 @@ struct Host {
     catalog: Catalog,
     rows: Vec<Listing>,
     offline: bool,
+    refresh: market::Refresh,
     picture: Option<Vec<u8>>,
     jobs: jobs::Jobs,
 }
@@ -87,9 +91,19 @@ impl Host {
             catalog,
             rows: vec![],
             offline: false,
+            refresh: Default::default(),
             picture: None,
             jobs: Default::default(),
         })
+    }
+    fn listings(&self) -> Vec<Value> {
+        self.rows.iter().map(|r|json!({
+            "id":r.id(),"name":r.localized("name"),"summary":r.localized("description"),
+            "version":r.field("version"),"author":r.field("author"),"permission":r.field("license"),
+            "scope":r.scope(),"icon":icon(r.icon),"status":match r.status(&self.catalog) {
+                Status::Open=>"打开",Status::Install=>"安装",Status::Update=>"更新",Status::Incompatible=>"需升级轻划"
+            }
+        })).collect()
     }
     fn state(&self) -> Value {
         let mut items = vec![];
@@ -99,7 +113,7 @@ impl Host {
         for p in &self.catalog.entries {
             items.push(json!({"id":p.id,"name":p.display_name(),"summary":p.summary(),"mode":mode(&p.kind),"icon":icon(p.icon),"permission":p.permission(),"version":p.version,"pinned":p.pinned,"system":p.system()}));
         }
-        let store:Vec<_>=self.rows.iter().map(|r|json!({"id":r.id(),"name":r.localized("name"),"summary":r.localized("description"),"version":r.field("version"),"author":r.field("author"),"permission":r.field("license"),"icon":icon(r.icon),"status":match r.status(&self.catalog){Status::Open=>"打开",Status::Install=>"安装",Status::Update=>"更新",Status::Incompatible=>"需升级轻划"}})).collect();
+        let store = self.listings();
         let (list, order) = home::load(&self.path.with_file_name("menu.json"));
         let dict: serde_json::Map<_, _> = include_str!("unix-labels.txt")
             .lines()
@@ -109,9 +123,10 @@ impl Host {
         json!({"state":{"items":items,"list":list,"order":order,"store":store,"offline":self.offline,"lang":snapling::locale::ui().tag(),"font":snapling::locale::prefs().font,"dict":dict,"service":service::active(),"startup":service::enabled(),"version":env!("CARGO_PKG_VERSION"),"model":choice.map(|c|format!("{}  ·  {}",c.provider,c.model))}})
     }
     fn search(&self, q: &str, page: &str) -> Value {
-        if page == "store" {
+        if let Some(filter) = page.strip_prefix("store") {
+            let tab = filter.parse().unwrap_or(0);
             let query = q.trim().to_lowercase();
-            return json!({"ids":self.rows.iter().filter(|r|r.matches(&query)).map(Listing::id).collect::<Vec<_>>()});
+            return json!({"ids":self.rows.iter().filter(|r|r.visible(tab,&self.catalog,&query)).map(Listing::id).collect::<Vec<_>>()});
         }
         let mut search = Search::default();
         self.catalog.search(&mut search, q, page == "plugins");
@@ -150,6 +165,11 @@ impl Host {
             }
             "copy" => {
                 native::copy(text.as_bytes(), false)?;
+                return Ok(json!({"notice":t("已复制")}));
+            }
+            "diagnostics" => {
+                let report = snapling::about::diagnostics(&base()?, &self.path);
+                native::copy(report.as_bytes(), false)?;
                 return Ok(json!({"notice":t("已复制")}));
             }
             "about" => about()?,
@@ -224,7 +244,7 @@ impl Host {
             "settings" => settings()?,
             "service" => service::toggle()?,
             "startup" => service::toggle_startup()?,
-            "store" => self.refresh()?,
+            "store" | "storePoll" => return self.refresh(action == "store"),
             "install" | "import" => self.install(id, action == "import")?,
             "export" => {
                 let p = &self.catalog.entries[self.catalog.find(id).ok_or(INVALID)?];
@@ -296,36 +316,56 @@ pub(super) fn launch(option: &str) -> Result<()> {
     let mut out = child.stdin.take().unwrap();
     let mut input = BufReader::new(child.stdout.take().unwrap());
     let html = include_str!("desktop.html").replace("/*APP*/", include_str!("desktop.js"));
-    let mut ready = false;
-    if writeln!(out, "{}", json!([html])).is_ok() {
-        loop {
-            let mut line = String::new();
-            if (&mut input).take(MAX_FRAME).read_line(&mut line).is_err() || !line.ends_with('\n') {
-                break;
+    // Bound both the initial write and the read. A broken WebKit process can
+    // stop consuming stdin before even the first HTML frame fits in its pipe.
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let _ = std::thread::Builder::new()
+        .name("view-ready".into())
+        .spawn(move || {
+            let mut first = String::new();
+            if writeln!(out, "{}", json!([html])).is_err()
+                || (&mut input).take(4096).read_line(&mut first).is_err()
+                || !first.ends_with('\n')
+            {
+                return;
             }
-            let Ok(req) = serde_json::from_str::<Value>(&line) else {
-                break;
-            };
-            let mut reply = if !ready && req["action"] == "ready" {
-                ready = true;
-                let mut init = host.state();
-                init["icons"] = icons();
-                init["option"] = json!(option);
-                init["selection"] = json!(selection);
-                init
-            } else {
-                host.dispatch(&req)
-                    .unwrap_or_else(|e| json!({"error":t(&e),"cancel":e==CANCEL}))
-            };
-            reply["seq"] = req["seq"].clone();
-            if writeln!(out, "{reply}").is_err() {
-                break;
+            if let Ok(req) = serde_json::from_str::<Value>(&first)
+                && req["action"] == "ready"
+                && req["seq"].is_u64()
+            {
+                let _ = tx.send((input, out, req["seq"].clone()));
             }
+        });
+    let Ok((mut input, mut out, seq)) = rx.recv_timeout(std::time::Duration::from_secs(20)) else {
+        // A clean close during startup is a user cancellation.
+        if child.try_wait().ok().flatten().is_some_and(|s| s.success()) {
+            return Ok(());
         }
+        let _ = child.kill();
+        let _ = child.wait();
+        return fallback();
+    };
+    let mut reply = host.state();
+    reply["icons"] = icons();
+    reply["option"] = json!(option);
+    reply["selection"] = json!(selection);
+    reply["seq"] = seq;
+    while writeln!(out, "{reply}").is_ok() {
+        let mut line = String::new();
+        if (&mut input).take(MAX_FRAME).read_line(&mut line).is_err() || !line.ends_with('\n') {
+            break;
+        }
+        let Ok(req) = serde_json::from_str::<Value>(&line) else {
+            break;
+        };
+        reply = host
+            .dispatch(&req)
+            .unwrap_or_else(|e| json!({"error":t(&e),"cancel":e==CANCEL}));
+        reply["seq"] = req["seq"].clone();
     }
     drop(out);
     let _ = child.wait();
-    if ready { Ok(()) } else { fallback() }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -341,7 +381,7 @@ mod tests {
                     .is_some_and(|s| s.starts_with("data:image/png;"))
             );
         }
-        for id in 101..=123 {
+        for id in 101..=126 {
             assert!(map[id.to_string()].is_string());
         }
         for key in include_str!("unix-labels.txt").lines() {
@@ -362,6 +402,7 @@ mod tests {
             catalog: Catalog::default(),
             rows: vec![],
             offline: false,
+            refresh: Default::default(),
             picture: None,
             jobs: Default::default(),
         };

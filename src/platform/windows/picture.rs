@@ -155,7 +155,7 @@ impl Preview {
         Some(footer)
     }
 }
-fn blit(s: &Surface, crop: &Crop, bytes: &[u8], r: RECT) -> Option<()> {
+pub(super) fn blit(s: &Surface, crop: &Crop, bytes: &[u8], r: RECT) -> Option<()> {
     if bytes.len() != crop.width as usize * crop.height as usize * 4 {
         return None;
     }

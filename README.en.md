@@ -29,6 +29,8 @@ Snapling is a small Rust desktop app. Start with translation and screen capture,
 >
 > Use **About Snapling → Check for updates**. On 0.9.2 or earlier, install this EXE once. Future releases can be installed with **Update and restart**. The installer is unsigned. Still on 0.8? Use the [legacy plugins](https://plugins.snapling.net/?lang=en-US#v=0.8).
 
+**0.14.0 in development** · Combine search terms in the plugin store. File search, Recent screenshots and Clipboard shelf are optional. The shelf holds up to 20 snippets you add manually and clears them on close. The QR tool reads text from PNG and JPEG files without opening links.
+
 ## Get started
 
 1. Press **Alt + Q**. Press **F2** or select the globe to choose the interface language, translation target, local OCR language and text size independently. Go to **Local OCR language → Check installed languages** to see which OCR data is available on this PC.
