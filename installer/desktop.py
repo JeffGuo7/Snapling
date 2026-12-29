@@ -40,16 +40,18 @@ def collect_licenses(meta):
     return "\n\n".join(result)
 
 
-def stage(dest, meta):
+def stage(dest, meta, executable_dir=None):
     kernel = dest / "kernel"
     kernel.mkdir(parents=True)
-    shutil.copy2(ROOT / "target/release/snapling", dest)
+    binary = executable_dir or dest
+    binary.mkdir(exist_ok=True)
+    shutil.copy2(ROOT / "target/release/snapling", binary)
     for name in KERNEL:
         shutil.copy2(ROOT / "target/pi" / name, kernel)
     shutil.copy2(ROOT / "LICENSE", dest)
     shutil.copy2(ROOT / "portable/来源与许可.txt", dest / "Notices.txt")
     (dest / "RustNotices.txt").write_text(collect_licenses(meta), "utf8")
-    run(dest / "snapling", "--help")
+    run(binary / "snapling", "--help")
     run(kernel / "node", "--version")
 
 
@@ -59,7 +61,7 @@ def mac(folder, output, version, meta):
     contents = app / "Contents"
     resources = contents / "Resources"
     resources.mkdir(parents=True)
-    stage(contents / "MacOS", meta)
+    stage(resources, meta, contents / "MacOS")
     icon = folder / "Snapling.iconset"
     icon.mkdir()
     for size in [16, 32, 128, 256, 512]:
@@ -76,7 +78,7 @@ def mac(folder, output, version, meta):
                 NSLocalNetworkUsageDescription="Share files only when you start LAN transfer.")
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     # Local testing only. Developer ID and notarization are separate release steps.
-    run("codesign", "--force", "--sign", "-", contents / "MacOS/kernel/node")
+    run("codesign", "--force", "--sign", "-", resources / "kernel/node")
     run("codesign", "--force", "--sign", "-", app)
     run("codesign", "--verify", "--deep", "--strict", app)
     (volume / "Applications").symlink_to("/Applications")

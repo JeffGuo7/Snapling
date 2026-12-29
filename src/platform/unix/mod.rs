@@ -41,10 +41,15 @@ fn config() -> Result<PathBuf> {
 }
 
 fn base() -> Result<PathBuf> {
-    std::env::current_exe()
+    let dir = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(PathBuf::from))
-        .ok_or_else(|| "未找到程序目录".into())
+        .ok_or("未找到程序目录")?;
+    #[cfg(target_os = "macos")]
+    if dir.ends_with("Contents/MacOS") {
+        return Ok(dir.with_file_name("Resources"));
+    }
+    Ok(dir)
 }
 
 fn translate(text: String) -> Result<String> {

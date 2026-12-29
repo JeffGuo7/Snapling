@@ -129,6 +129,7 @@ jobs:
           python3 installer/desktop.py dmg
           hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/mnt" dist/*.dmg
           "$RUNNER_TEMP/mnt/Snapling.app/Contents/MacOS/snapling" --help
+          node kernel/check-bundle.cjs "$RUNNER_TEMP/mnt/Snapling.app/Contents/Resources/kernel"
           hdiutil detach "$RUNNER_TEMP/mnt"
       - name: Build Windows package and test upgrade
         if: runner.os == 'Windows' && startsWith(github.ref, 'refs/heads/candidate/v')
