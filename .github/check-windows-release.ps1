@@ -5,8 +5,11 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'Requires a GitHub-hosted Windows runner.'
 }
 $info = Get-Content -LiteralPath website/release.json -Raw | ConvertFrom-Json
+if ($env:GITHUB_REF_TYPE -eq 'branch') {
+    $info.version = (Get-Content Cargo.toml -Raw | Select-String '(?m)^version = "([0-9.]+)"').Matches[0].Groups[1].Value
+}
 $tag = "v$($info.version)"
-if ($env:GITHUB_REF -cnotin "refs/tags/$tag", "refs/heads/release/$tag") {
+if ($env:GITHUB_REF -cnotin "refs/tags/$tag", "refs/heads/release/$tag", "refs/heads/candidate/$tag") {
     throw 'Wrong release tag or candidate branch.'
 }
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Snapling'
@@ -73,6 +76,7 @@ function Install-SnaplingRelease([string]$Folder, [string]$Version, [string]$Dig
 }
 
 $digests = @{
+    '0.12.0' = '0709a304e03c54a3a9ef81e80c04a177f3c4af4c99344498b98b956d98d0171f'
     '0.11.0' = '1ac8dc1b338e9d895ecce28ab02b66b74df2c2f9c1323c313e88506c58c9e690'
     '0.10.0' = '8281cf560b8cc1ae9ee9d6309680bb2da92c529b3561167fcab9fbfa8f441730'
     '0.9.2' = '066ac7f1678d0eec8a57ee8269a56707b9b6ae654c8c621a5a66c26f878f0e54'

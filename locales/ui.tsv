@@ -712,3 +712,43 @@ PDF 工具箱	PDF toolkit	PDF ツール	PDF 도구
 安装	Install	インストール	설치
 需升级	Upgrade	要更新	업그레이드
 需要轻划 {} 或更高版本	Requires Snapling {} or later	Snapling {} 以降が必要です	Snapling {} 이상 필요
+上一页	Previous page	前のページ	이전 페이지
+下一页	Next page	次のページ	다음 페이지
+列表	List	リスト	목록
+原图	Original	原画像	원본
+发送	Send	送信	전송
+发送文件	Send file	ファイルを送信	파일 보내기
+取消固定	Unpin	固定を解除	고정 해제
+同一网络中获得链接的人可收发文件，30 分钟后自动关闭。	Anyone on this network with the link can exchange files. Sharing ends after 30 minutes.	同じネットワークでリンクを知っている人がファイルを送受信できます。30 分後に共有を終了します。	같은 네트워크에서 링크를 가진 사람은 파일을 주고받을 수 있습니다. 30분 후 공유가 종료됩니다.
+固定到首页	Pin to Home	ホームに固定	홈에 고정
+宫格	Grid	グリッド	격자
+导出 XLSX	Export XLSX	XLSX に書き出す	XLSX 내보내기
+将截图选区发送给该模型？可能产生费用。	Send the selected image to this model? Charges may apply.	選択した画像をモデルに送信しますか？料金が発生する場合があります。	선택한 이미지를 이 모델에 보낼까요? 요금이 발생할 수 있습니다.
+已保存	Saved	保存しました	저장됨
+已关闭	Off	オフ	꺼짐
+已开启	On	オン	켜짐
+开启后，中键会尝试读取选区并将文字发送给当前模型。	When enabled, middle-click reads selected text and sends it to your model.	有効にすると、中クリックで選択したテキストを読み取り、設定したモデルに送信します。	활성화하면 휠 클릭 시 선택한 텍스트를 읽어 현재 모델에 보냅니다.
+开始核对	Compare	照合する	대조하기
+打开轻划	Open Snapling	Snapling を開く	Snapling 열기
+搜索插件	Search plugins	プラグインを検索	플러그인 검색
+撤销	Undo	元に戻す	실행 취소
+新文本	New text	新しいテキスト	새 텍스트
+无法写入剪贴板	Could not copy to the clipboard	クリップボードにコピーできません	클립보드에 복사할 수 없습니다
+无法启用快捷键	Could not enable shortcuts	ショートカットを有効にできません	단축키를 활성화할 수 없습니다
+无法对齐，已显示文字译文。	Layout mismatch. Showing translated text.	位置を合わせられないため、訳文を表示しています。	위치를 맞출 수 없어 번역문을 표시합니다.
+未找到插件	No plugins found	プラグインが見つかりません	플러그인을 찾을 수 없습니다
+此平台暂未发布安装包。	No installer has been released for this platform yet.	このプラットフォーム向けのインストーラはまだ公開されていません。	이 플랫폼용 설치 파일은 아직 출시되지 않았습니다.
+确认重命名所选文件？	Rename the selected files?	選択したファイルの名前を変更しますか？	선택한 파일의 이름을 바꿀까요?
+离线目录	Offline catalog	オフラインの一覧	오프라인 목록
+粘贴表格	Paste table	表を貼り付け	표 붙여넣기
+表头行	Header row (0 = none)	見出し行（なしは 0）	머리글 행 (없으면 0)
+视觉模型	Vision model	画像対応モデル	비전 모델
+设置	Settings	設定	설정
+译图	Translated image	翻訳画像	번역 이미지
+请在系统快捷键中绑定 snapling --selection。	Assign snapling --selection in system keyboard shortcuts.	システムのショートカットに snapling --selection を割り当ててください。	시스템 단축키에 snapling --selection을 지정하세요.
+请在轻划窗口中打开此插件。	Open this plugin in the Snapling window.	Snapling の画面でこのプラグインを開いてください。	Snapling 창에서 이 플러그인을 여세요.
+请选择 PNG 文件。	Choose a PNG file.	PNG ファイルを選択してください。	PNG 파일을 선택하세요.
+请选择模型	Choose a model	モデルを選択	모델 선택
+需升级轻划	Upgrade required	更新が必要	업데이트 필요
+点保存后，在系统窗口中输入密钥。测试使用已保存的密钥。	Save opens the system key prompt. Test uses the stored key.	保存時にシステム画面でキーを入力します。テストには保存済みのキーを使います。	저장을 누르면 시스템 창에서 키를 입력합니다. 테스트에는 저장된 키를 사용합니다.
+导出	Export	書き出す	내보내기

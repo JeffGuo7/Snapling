@@ -2,12 +2,12 @@
 use super::*;
 use snapling::plugins::LocalTool::{self, *};
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::mpsc::{self, Receiver, TryRecvError},
 };
 use windows_sys::Win32::UI::Controls::{EM_SETLIMITTEXT, EM_SETSEL};
 type Result<T> = std::result::Result<T, &'static str>;
-mod ops;
+use snapling::ops;
 const W: i32 = 732;
 const H: i32 = 518;
 const TIMER: usize = 151;

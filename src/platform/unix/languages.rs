@@ -52,13 +52,7 @@ pub(super) fn menu() -> Result<()> {
     let path = config()?.with_file_name("preferences.json");
     let mut saved = Preferences::load(&path, locale::prefs().system);
     let before = saved;
-    let sections = [
-        t("界面语言"),
-        t("翻译为"),
-        t("本机识别语言"),
-        #[cfg(target_os = "macos")]
-        t("译文字号"),
-    ];
+    let sections = [t("界面语言"), t("翻译为"), t("本机识别语言"), t("译文字号")];
     let Some(group) = native::choose(t("语言与阅读"), &sections)? else {
         return Ok(());
     };
@@ -81,7 +75,6 @@ pub(super) fn menu() -> Result<()> {
         };
         *setting = options[index];
     }
-    #[cfg(target_os = "macos")]
     if group == 3 {
         use locale::{DEFAULT_FONT, MAX_FONT, MIN_FONT};
         let sizes: Vec<_> = (MIN_FONT..=MAX_FONT)

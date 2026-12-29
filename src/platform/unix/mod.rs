@@ -1,5 +1,6 @@
 //! Compact single-action desktop and stdin entry points for macOS and Linux.
 //! The OS can bind --capture or --prompt to a shortcut. No idle daemon required.
+mod desktop;
 mod languages;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
@@ -8,6 +9,7 @@ mod native;
 #[path = "macos.rs"]
 mod native;
 mod plugins;
+mod service;
 
 use snapling::locale::{render, t};
 use snapling::{
@@ -225,13 +227,19 @@ fn run(args: &[String]) -> Result<()> {
     let option = args.first().map(String::as_str).unwrap_or("");
     match option {
         "--configure" => return configure(&args[1..]),
-        "--capture" => return prompt(true),
+        #[cfg(target_os = "macos")]
+        "--internal-view" => {
+            native::webview();
+            return Ok(());
+        }
+        "--background" => return service::serve(),
+        "--capture" | "--snip" | "--home" | "--selection" | "--store" | "--plugins" | "" => {
+            return desktop::launch(option);
+        }
         "--prompt" => return prompt(false),
-        "" => return menu(),
         "--about" => return about(),
         "--settings" => return settings(),
         "--languages" => return languages::menu(),
-        "--plugins" => return plugins::menu(),
         "--install-plugin" | "--remove-plugin" | "--list-plugins" | "--run-plugin" => {
             return plugins::command(args);
         }
@@ -255,7 +263,7 @@ fn run(args: &[String]) -> Result<()> {
             }
         }
         "--help" => println!(
-            "snapling [--prompt | --capture | --settings | --languages | --about | --configure PROVIDER MODEL]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
+            "snapling [--home | --background | --selection | --store | --snip | --prompt | --capture | --settings | --languages | --about | --configure PROVIDER MODEL]\nstdin: --search | --translate (UTF-8), --ocr | --translate-image (PNG)\n{}",
             plugins::HELP
         ),
         _ => return Err("未知命令，请运行 snapling --help".into()),
@@ -271,7 +279,16 @@ pub fn main() {
         if args.is_empty()
             || matches!(
                 args[0].as_str(),
-                "--prompt" | "--capture" | "--settings" | "--languages" | "--plugins" | "--about"
+                "--home"
+                    | "--selection"
+                    | "--store"
+                    | "--snip"
+                    | "--prompt"
+                    | "--capture"
+                    | "--settings"
+                    | "--languages"
+                    | "--plugins"
+                    | "--about"
             )
         {
             let _ = native::show(error);

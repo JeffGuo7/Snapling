@@ -8,6 +8,7 @@
   "language": "言語を選択",
   "hero": ["選んだ言葉を、", "その場で翻訳。"],
   "lead": "文字を選んで中クリックすると、すぐ横に訳文が表示されます。画像なら、範囲を選んで T を押すだけ。",
+  "desktopGuide": "macOS・Linux 版はテスト中です。ビルド手順と動作環境を見る",
   "download": "Windows 版を入手",
   "watch": "22 秒のデモ",
   "version": "Snapling {version} 正式版",

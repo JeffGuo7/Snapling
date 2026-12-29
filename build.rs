@@ -44,12 +44,58 @@ fn messages() {
     .unwrap();
 }
 
+#[path = "src/plugins/icons.rs"]
+mod icons;
+fn desktop_icons() {
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    println!("cargo:rerun-if-changed=assets/brands.txt");
+    let mut source = String::from("&[\n");
+    let mut add = |kind: &str, name: &str, keys: &str| {
+        let path = format!("assets/{kind}/{name}.ico");
+        println!("cargo:rerun-if-changed={path}");
+        let bytes = std::fs::read(&path).unwrap();
+        let frame = bytes[6..]
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .take(bytes[4] as usize)
+            .min_by_key(|entry| entry[0].abs_diff(64))
+            .unwrap();
+        let start = u32::from_le_bytes(frame[12..16].try_into().unwrap()) as usize;
+        let len = u32::from_le_bytes(frame[8..12].try_into().unwrap()) as usize;
+        let data = &bytes[start..start + len];
+        assert!(data.starts_with(b"\x89PNG"), "{path}");
+        let file = out.join(format!("{kind}-{name}.png"));
+        std::fs::write(&file, data).unwrap();
+        for key in keys.split_whitespace() {
+            source.push_str(&format!("({key:?},include_bytes!({file:?}) as &[u8]),\n"));
+        }
+    };
+    println!("cargo:rerun-if-changed=src/plugins/icons.rs");
+    for (i, name) in icons::ICONS.iter().enumerate() {
+        add("plugins", name, &(i + 101).to_string());
+    }
+    for line in std::fs::read_to_string("assets/brands.txt")
+        .unwrap()
+        .lines()
+    {
+        let (name, keys) = line.split_once(' ').unwrap();
+        add("brands", name, keys);
+    }
+    source.push(']');
+    std::fs::write(out.join("desktop-icons.rs"), source).unwrap();
+}
+
 fn main() {
     messages();
     println!("cargo:rerun-if-changed=build.rs");
     let target = env::var("CARGO_CFG_TARGET_OS").unwrap();
+    if matches!(target.as_str(), "linux" | "macos") {
+        desktop_icons()
+    }
     if target == "macos" {
         println!("cargo:rerun-if-changed=src/platform/unix/vision.m");
+        println!("cargo:rerun-if-changed=src/platform/unix/window.m");
         // Cross-target cargo check validates Rust without pretending to link an Apple SDK.
         if env::var("HOST").unwrap().ends_with("-apple-darwin") {
             let object = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("vision.o");
@@ -78,7 +124,16 @@ fn main() {
             );
             println!("cargo:rustc-link-arg={}", object.display());
             println!("cargo:rustc-link-lib=objc");
-            for framework in ["Foundation", "AppKit", "CoreGraphics", "Security", "Vision"] {
+            for framework in [
+                "Foundation",
+                "AppKit",
+                "CoreGraphics",
+                "Security",
+                "Vision",
+                "WebKit",
+                "ApplicationServices",
+                "Carbon",
+            ] {
                 println!("cargo:rustc-link-lib=framework={framework}");
             }
         }

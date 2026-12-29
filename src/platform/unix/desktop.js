@@ -1,0 +1,583 @@
+// Local pages only. Manifest labels and model output are always text nodes.
+"use strict";
+const $ = id => document.getElementById(id);
+const main = $("main"), query = $("query"), actions = $("actions"), tabs = $("tabs"), pager = $("pager");
+const pending = new Map();
+let seq = 0, state, icons, section = "home", tool, selected = 0, rows = [], drag, poll, epoch = 0, busy = false;
+let noticeTimeout, searchToken = 0, columns = 4;
+const tr = key => state.dict[key] || key;
+function node(tag, parent, text, cls = "") {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    if (parent) parent.append(el);
+    return el;
+}
+function btn(parent, key, fn, cls = "", label = key) {
+    const el = node("button", parent, tr(key), cls);
+    el.title = tr(label);
+    el.setAttribute("aria-label", tr(label));
+    el.onclick = e => { e.stopPropagation(); if (!busy) fn(); };
+    return el;
+}
+function img(parent, key) {
+    const el = node("img", parent);
+    el.alt = "";
+    el.draggable = false;
+    el.src = icons[key] || icons[106];
+}
+function notify(msg = "", error = false) {
+    clearTimeout(noticeTimeout);
+    $("notice").textContent = msg || (tool ? tool.name : "Snapling   ·   " + state.version);
+    $("notice").className = error ? "grow error" : "grow muted";
+    if (msg && !busy && !error) noticeTimeout = setTimeout(() => notify(), 4300);
+}
+function send(action, data = {}) {
+    return new Promise(resolve => {
+        pending.set(++seq, resolve);
+        window.webkit.messageHandlers.snapling.postMessage(JSON.stringify({...data, action, seq}));
+    });
+}
+window.reply = reply => {
+    const resolve = pending.get(reply.seq);
+    pending.delete(reply.seq);
+    if (resolve) resolve(reply);
+};
+async function run(action, data = {}, quiet = false) {
+    if (busy) return;
+    const current = epoch;
+    if (!quiet) {
+        busy = true;
+        document.body.setAttribute("aria-busy","true");
+        notify(tr("处理中…"));
+    }
+    const reply = await send(action, data);
+    if (!quiet) { busy = false; document.body.removeAttribute("aria-busy"); }
+    if (current !== epoch) return;
+    if (reply.state) state = reply.state;
+    if (!quiet || reply.error || reply.notice)
+        notify(reply.cancel ? "" : reply.error || reply.notice, !!reply.error);
+    return reply.error ? undefined : reply;
+}
+function size() { return grid() ? columns * 3 : 4; }
+function grid() { return section === "home" && !state.list && !query.value.trim(); }
+function layout() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.style.setProperty("--reading",state.font+"px");
+    query.placeholder = tr(section === "home" ? "搜索工具，或输入文字翻译" : "搜索插件");
+    query.setAttribute("aria-label", query.placeholder);
+    query.hidden = !!tool || section === "prefs";
+    $("title").hidden = !query.hidden;
+    $("title").textContent = tool ? tool.name : tr("设置");
+    actions.replaceChildren(); tabs.replaceChildren(); pager.replaceChildren();
+    if (tool) btn(actions,"←  "+tr("返回"),back);
+    else {
+        for (const [id,key] of [["home","首页"],["plugins","插件管理"],["store","插件商店"],["prefs","设置"]])
+            btn(tabs,key,()=>navigate(id),section === id ? "active" : "");
+        if (section === "home") btn(actions,state.list ? "▦" : "☷",()=>saveLayout(!state.list,state.order),"ghost",state.list ? "宫格" : "列表");
+        if (section === "store") btn(actions,"刷新",refresh);
+        if (section === "plugins") btn(actions,"导入插件…",()=>change("import"));
+        btn(actions,"×",()=>send("quit"),"ghost","关闭");
+    }
+}
+function navigate(where, preserve = false) {
+    clearTimeout(poll);
+    epoch++; searchToken++;
+    if (tool) send("reset");
+    tool = null; section = where;
+    if (!preserve) { query.value = ""; selected = 0; }
+    rows = [];
+    main.replaceChildren(); main.className = "";
+    layout(); notify();
+    if (where === "prefs") return prefs();
+    query.focus();
+    if (where === "store" && !state.store.length) refresh();
+    else search();
+}
+function back() {
+    if (busy) return;
+    if (tool?.resume) {
+        const resume=tool.resume;
+        activate(resume);
+        return;
+    }
+    navigate(section,true);
+}
+async function saveLayout(list,order) {
+    if (await run("layout",{list,order})) { layout(); search(); }
+}
+async function change(action,id) {
+    if (await run(action,{id})) { layout(); search(); }
+}
+async function refresh() {
+    if (await run("store")) search();
+}
+function prefs() {
+    const options = [
+        ["settings","模型设置",state.model || tr("请选择模型")],
+        ["language","语言与阅读",state.lang+"   ·   "+state.font+" px"],
+        ["service","唤醒与快捷键",(state.service ? "✓   " : "")+tr("鼠标中键")+"   ·   Alt + Q"],
+        ["startup","开机自启",tr(state.startup ? "已开启" : "已关闭")],
+        ["update","检查更新","Snapling  "+state.version],
+        ["about","关于轻划","snapling.net"]
+    ];
+    for (const [action,name,desc] of options) {
+        const row = node("div",main,undefined,"row");
+        const info = node("div",row,undefined,"grow");
+        node("strong",info,tr(name));
+        node("small",info,desc);
+        const button = btn(row,"›",async()=>{
+            if(action==="settings")return models();
+            if ((await run(action))?.state) navigate("prefs");
+        },"ghost",name);
+        row.onclick = ()=>button.click();
+    }
+    node("small",main,tr("开启后，中键会尝试读取选区并将文字发送给当前模型。"));
+    if (state.service) btn(main,"退出轻划",async()=>{if(await run("service"))send("quit")});
+}
+async function models(resume) {
+    const data = await run("models");
+    if (!data) return;
+    tool={name:tr("模型设置"),resume};
+    epoch++;layout();
+    main.replaceChildren();
+    const form=node("div",main,undefined,"form models");
+    const left=node("div",form),right=node("div",form);
+    const search=node("input",left);
+    search.placeholder=tr("选择服务商");
+    search.setAttribute("aria-label",tr("选择服务商"));
+    const list=node("div",left,undefined,"providers");
+    let current=data.services.find(p=>p.id===data.provider)||data.services[0];
+    const render=()=>{
+        list.replaceChildren();
+        for (const p of data.services) {
+            if(!(p.id+" "+p.name).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
+            const row=btn(list,"",()=>{current=p;render();detail()},"line "+(current===p?"active":""),p.name);
+            img(row,p.id);
+            node("span",row,p.name,"clip");
+        }
+    };
+    const detail=()=>{
+        right.replaceChildren();
+        const header=node("div",right,undefined,"line");
+        img(header,current.id);
+        node("strong",header,current.name);
+        if (!current.models.length) {
+            node("p",right,tr("缺少当前平台的 Pi 内核，请检查 kernel 目录。"),"muted");
+            return;
+        }
+        node("p",right,tr("选择模型（使用时会向服务商发送原文）"),"muted");
+        const models=select(right,current.models,current.current);
+        models.setAttribute("aria-label",tr("模型"));
+        const params=()=>({id:current.id,model:models.value});
+        const bar=node("div",right,undefined,"bar");
+        btn(bar,"保存",async()=>{if(await run("saveModel",params())){back();notify(tr("模型设置已保存。"))}},"primary");
+        btn(bar,"测试连接",()=>run("testModel",params()));
+        node("small",right,tr("点保存后，在系统窗口中输入密钥。测试使用已保存的密钥。"));
+        btn(right,"清除密钥",()=>run("clearModel",params()),"danger ghost");
+    };
+    search.oninput=render;
+    render();detail();
+    list.querySelector(".active")?.scrollIntoView({block:"nearest"});
+    search.focus();
+}
+function items() {
+    return [...state.items,
+        {id:"tools",name:tr("插件管理"),mode:"plugins",icon:106,summary:tr("查看系统插件，导入或管理自己的插件")},
+        {id:"library",name:tr("插件商店"),mode:"store",icon:109,summary:tr("搜索、安装和更新插件")}
+    ];
+}
+async function search() {
+    const token = ++searchToken;
+    const text = query.value;
+    const result = await send("search",{text,page:section});
+    if (token !== searchToken || tool || section === "prefs") return;
+    const all = section === "store" ? state.store : items();
+    rows = result.ids.map(id=>all.find(p=>p.id===id)).filter(Boolean);
+    if (section === "home" && text.trim()) rows.push({...items().find(p=>p.id==="translate"),summary:text,instant:true});
+    selected = Math.max(0,Math.min(selected,rows.length-1));
+    renderRows();
+}
+function renderRows() {
+    columns = innerWidth <= 530 ? 3 : 4;
+    const per = size(), page = Math.floor(selected/per), count = Math.ceil(rows.length/per);
+    main.className = grid() ? "grid" : "";
+    main.replaceChildren(); pager.replaceChildren();
+    if (section === "store" && state.offline) notify(tr("离线目录"));
+    if (!rows.length) node("p",main,tr("未找到插件"),"muted");
+    for (let i=page*per;i<Math.min((page+1)*per,rows.length);i++) {
+        const p = rows[i];
+        const row = node(grid()?"button":"div",main,undefined,(grid()?"tile":"row")+(selected===i?" current":""));
+        row.title = [p.name,p.version,p.summary,p.author,p.permission].filter(Boolean).join("\n");
+        row.onclick = ()=>{if (!busy) {selected=i;activate(p)}};
+        img(row,p.icon);
+        if (grid()) {
+            node("span",row,p.name);
+            row.draggable = true;
+            row.ondragstart = e=>{drag=i;e.dataTransfer.setData("text/plain",p.id)};
+            row.ondragend = ()=>{drag=undefined};
+            row.ondragover = e=>e.preventDefault();
+            row.ondrop = e=>{
+                e.preventDefault();
+                if (drag===undefined || busy) return;
+                const ids=rows.map(x=>x.id);
+                ids.splice(i,0,ids.splice(drag,1)[0]);
+                selected=i; saveLayout(false,ids);
+            };
+        } else {
+            const info = node("div",row,undefined,"grow");
+            node("strong",info,p.name);
+            if (p.version) node("span",info,"  "+p.version,"muted");
+            node("small",info,p.summary);
+            if (section==="store") {
+                btn(row,p.status,()=>activate(p),p.status==="打开"?"":"primary").disabled=p.status==="需升级轻划";
+            } else if ("pinned" in p) {
+                btn(row,p.pinned?"★":"☆",()=>change("pin",p.id),"ghost",p.pinned?"取消固定":"固定到首页");
+                if (!p.system && section==="plugins") {
+                    btn(row,"导出",()=>run("export",{id:p.id}));
+                    btn(row,"移除",()=>change("remove",p.id),"danger");
+                }
+            }
+        }
+    }
+    if (count>1) {
+        btn(pager,"‹",()=>step(-per),"","上一页").disabled=!page;
+        node("span",pager,(page+1)+" / "+count);
+        btn(pager,"›",()=>step(per),"","下一页").disabled=page===count-1;
+    }
+    main.scrollTop=0;
+    main.querySelector(".current")?.scrollIntoView({block:"nearest"});
+}
+function step(n) {
+    selected=Math.max(0,Math.min(rows.length-1,selected+n));
+    renderRows();
+}
+function activate(p) {
+    if (!p || busy) return;
+    if (p.status) {
+        if (p.status==="打开") return activate(items().find(x=>x.id===p.id));
+        if (p.status!=="需升级轻划") change("install",p.id);
+        return;
+    }
+    if (p.id==="tools" || p.id==="library") return navigate(p.mode);
+    tool=p;epoch++;searchToken++;
+    layout();notify();
+    main.className="";main.replaceChildren();
+    if (["capture","picker","extract"].includes(p.mode)) return picture(p.mode);
+    if (p.mode==="inventory") return inventory();
+    if (p.mode==="lan") return lan();
+    editor(p);
+}
+function job(op,data={},quiet=false) {return run("job",{id:tool.id,op,...data},quiet)}
+function area(parent,hint,value="") {
+    const box=node("textarea",parent);
+    box.placeholder=hint;box.value=value;box.setAttribute("aria-label",hint);box.spellcheck=false;
+    return box;
+}
+function output() {
+    const result=node("div",main,"","result");
+    result.hidden=true;
+    const bar=node("div",main,undefined,"bar");
+    bar.hidden=true;
+    btn(bar,"复制",()=>run("copy",{text:result.textContent}));
+    return text=>{result.textContent=text;result.hidden=bar.hidden=!text};
+}
+async function editor(p) {
+    const mode=p.mode, picking=["pdf","images","rename"].includes(mode);
+    node("p",main,p.summary,"muted");
+    const value=p.instant?query.value:mode==="rename"?"{n}-{name}":mode==="images"?"1600":"";
+    const input=area(main,p.summary,value);
+    if (picking || mode==="notes") {input.style.minHeight="42px";input.rows=1}
+    const second=mode==="diff"?area(main,tr("新文本")):null;
+    const bar=node("div",main,undefined,"bar");
+    let jpeg,undo;
+    if (picking) btn(bar,"选择文件",async()=>{
+        const r=await job("pick");if(r){show(r.text);if(undo)undo.hidden=true}
+    });
+    if (mode==="images") jpeg=select(bar,["PNG","JPEG"],1);
+    if (mode==="rename") {
+        undo=btn(bar,"撤销",async()=>{if(await job("undo")){undo.hidden=true;show("")}});
+        undo.hidden=true;
+    }
+    if (mode==="translate"||mode==="model") {
+        node("small",main,state.model || tr("请选择模型"),"grow");
+        btn(bar,"模型设置",()=>models({...p,instant:false,initial:input.value}));
+    }
+    const submit=btn(bar,mode==="translate"?"翻译":mode==="notes"?"保存":"运行",async()=>{
+        const text=input.value;
+        const r=mode==="translate"?await run("translate",{text}):await job("run",{text,second:second?.value,jpeg:jpeg?.selectedIndex===1});
+        if(!r)return;
+        if(r.png){displayPng(r.png);return}
+        if(undo)undo.hidden=!r.undo;
+        show(r.text||"");
+    },"primary");
+    const show=output();
+    input.value=p.initial??value;
+    input.focus();
+    if(mode==="notes"){
+        const r=await job("load");if(r)input.value=r.text;
+    }
+    input.onkeydown=e=>{
+        if(!e.isComposing && e.key==="Enter" && !e.shiftKey && (mode!=="diff"||e.ctrlKey||e.metaKey)){
+            e.preventDefault();submit.click();
+        }
+    };
+    if(p.instant)submit.click();
+}
+function select(parent,labels,index=0) {
+    const el=node("select",parent);
+    for(const name of labels)node("option",el,name);
+    el.selectedIndex=index;
+    return el;
+}
+
+function displayPng(png) {
+    main.querySelector(".png")?.remove();
+    const panel=node("div",main,undefined,"png");
+    const canvas=node("canvas",panel);
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    const original=new Image();
+    const ready=new Promise(resolve=>original.onload=()=>{
+        canvas.width=original.width;canvas.height=original.height;
+        ctx.drawImage(original,0,0);
+        resolve();
+    });
+    original.src="data:image/png;base64,"+png;
+    const bar=node("div",panel,undefined,"bar");
+    const exportImage=async action=>{
+        await ready;
+        return run(action,{text:canvas.toDataURL("image/png").split(",")[1]});
+    };
+    btn(bar,"复制图片",()=>exportImage("copyImage"));
+    btn(bar,"保存",()=>exportImage("saveImage"));
+    return {canvas,ctx,ready,original,bar,exportImage};
+}
+// Only paint complete row mappings. A mismatched translation remains readable as text.
+function overlay(view,reply) {
+    const {canvas,ctx,original}=view;
+    const lines=reply.text.split("\n");
+    const boxes=reply.boxes;
+    if (!boxes || lines.length!==boxes.length || lines.some(s=>!s.trim()) ||
+        boxes.some(([x,y,r,b])=>x<0||y<0||r>canvas.width||b>canvas.height||r<=x||b<=y)) return false;
+    ctx.drawImage(original,0,0);
+    const fills=boxes.map(([x,y,r,b])=>{
+        const colors=[x,x+Math.floor((r-x)/2),r-1].flatMap(i=>[Math.max(0,y-1),Math.min(canvas.height-1,b)].map(j=>ctx.getImageData(i,j,1,1).data));
+        return [0,1,2].map(k=>colors.map(c=>c[k]).sort((a,b)=>a-b)[3]);
+    });
+    boxes.forEach(([x,y,r,b],i)=>{
+        const color=fills[i],h=b-y;
+        ctx.fillStyle="rgb("+color.join(",")+")";ctx.fillRect(x,y,r-x,h);
+        ctx.fillStyle=color[0]*.299+color[1]*.587+color[2]*.114<136?"white":"#132329";
+        ctx.textBaseline="middle";
+        ctx.font="500 "+Math.max(1,Math.floor(h*.86))+"px system-ui, sans-serif";
+        ctx.fillText(lines[i],x,y+h/2,r-x);
+    });
+    return true;
+}
+async function picture(mode,auto=false) {
+    const r=await run("capture");
+    if(!r){if(!main.children.length)back();return}
+    main.replaceChildren();
+    const view=displayPng(r.png);
+    const {canvas,ctx,ready,original,bar}=view;
+    await ready;
+    if(!canvas.isConnected)return;
+    btn(bar,"重新框选",()=>picture(mode));
+    const show=output();
+    if(mode==="picker"){
+        canvas.style.cursor="crosshair";
+        canvas.onclick=e=>{
+            const rect=canvas.getBoundingClientRect();
+            const rgba=ctx.getImageData(Math.floor((e.clientX-rect.left)*canvas.width/rect.width),Math.floor((e.clientY-rect.top)*canvas.height/rect.height),1,1).data;
+            const hex="#"+Array.from(rgba.slice(0,3),n=>n.toString(16).padStart(2,"0")).join("").toUpperCase();
+            show(hex);run("copy",{text:hex});
+        };
+        return;
+    }
+    let translated;
+    const toggle=btn(bar,"原图",()=>{
+        if(toggle.textContent===tr("原图")){ctx.drawImage(original,0,0);toggle.textContent=tr("译图")}
+        else {overlay(view,translated);toggle.textContent=tr("原图")}
+    });
+    toggle.hidden=true;
+    const read=async action=>{
+        const reply=await run(action);
+        if(!reply)return;
+        show(reply.text);
+        if(action==="overlay"){
+            translated=reply;
+            toggle.textContent=tr("原图");
+            toggle.hidden=!overlay(view,reply);
+            if(toggle.hidden)notify(tr("无法对齐，已显示文字译文。"));
+        }
+    };
+    btn(bar,"提取文字",()=>read("ocr"));
+    btn(bar,"视觉模型",()=>read("vision"));
+    btn(bar,"截图翻译",()=>read("overlay"),"primary");
+    view.canvas.id="selection";
+    if(!state.model)btn(bar,"模型设置",async()=>{if(await run("settings"))layout()});
+    if(mode==="extract")read("ocr");
+    else if(auto)read("overlay");
+}
+function inventory() {
+    const form=node("div",main,undefined,"form");
+    const maps=[];
+    const action=node("div",main,undefined,"bar");
+    const report=node("div",main);
+    const controls=node("div",report,undefined,"bar");
+    const filter=node("input",controls,undefined,"grow");
+    filter.placeholder=tr("搜索货号");
+    const results=node("div",report);
+    btn(controls,"复制",()=>job("copy",{query:filter.value}));
+    btn(controls,"导出 XLSX",()=>job("export",{query:filter.value}));
+    const render=async (page=0,first=false)=>{
+        const r=await job(first?"compare":"page",{maps:maps.map(fn=>fn()),query:filter.value,page});
+        if(!r)return;
+        results.replaceChildren();
+        report.hidden=false;
+        const nav=node("div",results,undefined,"line");
+        node("small",nav,tr("共 {} 项").replace("{}",r.count),"grow");
+        if(r.pages>1) {
+            btn(nav,"‹",()=>render(page-1),"","上一页").disabled=page===0;
+            node("span",nav,(page+1)+" / "+r.pages);
+            btn(nav,"›",()=>render(page+1),"","下一页").disabled=page+1===r.pages;
+        }
+        const table=node("table",node("div",results,undefined,"report"));
+        const header=node("tr",table);
+        for(const h of ["SKU","原表数量","新表数量","B − A","核对结果","原表行号","新表行号"])node("th",header,tr(h));
+        for(const cells of r.rows){
+            const row=node("tr",table);
+            for(const cell of cells)node("td",row,cell);
+        }
+        if(first)action.scrollIntoView({block:"start"});
+    };
+    const compare=btn(action,"开始核对",()=>{filter.value="";render(0,true)},"primary");
+    let timer;
+    filter.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(report.isConnected&&!report.hidden)render()},180)};
+    for(const side of [0,1]){
+        const box=node("div",form);
+        node("strong",box,side?"B":"A");
+        const input=area(box,tr("粘贴表格"));
+        const bar=node("div",box,undefined,"bar");
+        const opts=node("div",box);
+        const invalidate=()=>{report.hidden=true;compare.disabled=!maps[0]||!maps[1]};
+        const load=async (op,index)=>{
+            const r=await job(op,{side,index,text:input.value});
+            if(!r)return;
+            opts.replaceChildren();
+            const sheets=select(opts,r.sheets,r.active);
+            sheets.hidden=r.sheets.length<2;
+            sheets.onchange=()=>load("sheet",sheets.selectedIndex);
+            node("small",opts,tr("表头行"));
+            const header=node("input",opts);
+            header.type="number"; header.min=0;header.max=r.count;header.value=(r.header??-1)+1;
+            node("small",opts,"SKU");
+            const sku=select(opts,r.cols,r.sku??0);
+            node("small",opts,tr("数量"));
+            const qty=select(opts,r.cols,r.qty??1);
+            header.oninput=sku.onchange=qty.onchange=invalidate;
+            maps[side]=()=>({header:+header.value?+header.value-1:null,sku:sku.selectedIndex,qty:qty.selectedIndex});
+            input.hidden=true;
+            invalidate();
+        };
+        input.oninput=()=>{maps[side]=null;opts.replaceChildren();invalidate()};
+        btn(bar,"打开库存表",()=>load("load"));
+        btn(bar,"粘贴表格",()=>{if(input.hidden){input.hidden=false;input.focus()}else load("paste")});
+        invalidate();
+    }
+}
+function lan() {
+    const content=node("div",main);
+    let last="";
+    const tick=async (op="poll",data={})=>{
+        clearTimeout(poll);
+        const current=epoch;
+        const r=await job(op,data,op==="poll");
+        if(epoch!==current)return;
+        if(!r && op==="poll" && !busy)return;
+        const s=r?.lan;
+        if(s && JSON.stringify(s)!==last){
+            last=JSON.stringify(s);
+            content.replaceChildren();
+            const bar=node("div",content,undefined,"bar");
+            if(!s.active){
+                const networks=select(bar,s.interfaces.map(n=>n.name+"   "+n.ip));
+                btn(bar,"开始共享",()=>tick("start",{ip:s.interfaces[networks.selectedIndex].ip}),"primary").disabled=!s.interfaces.length;
+                node("p",content,tr("同一网络中获得链接的人可收发文件，30 分钟后自动关闭。"),"muted");
+            } else {
+                btn(bar,"发送文件",()=>tick("send"),"primary");
+                btn(bar,"复制链接",()=>run("copy",{text:s.url}));
+                btn(bar,"结束共享",()=>tick("stop"),"danger");
+                const canvas=node("canvas",content);
+                canvas.width=canvas.height=(s.qr.length+8)*4;
+                const ctx=canvas.getContext("2d");
+                ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+                ctx.fillStyle="#111";
+                s.qr.forEach((line,y)=>Array.from(line,(bit,x)=>{if(bit==="1")ctx.fillRect(16+4*x,16+4*y,4,4)}));
+                node("small",content,s.url);
+                for(const f of s.files){
+                    const line=node("div",content,undefined,"bar");
+                    node("span",line,f.name+"  ·  "+Math.ceil(f.size/1024)+" KB","grow clip");
+                    btn(line,"保存",()=>tick("save",{file:f.id}));
+                    btn(line,"移除",()=>tick("remove",{file:f.id}));
+                }
+            }
+        }
+        poll=setTimeout(()=>tick(),s?850:170);
+    };
+    tick();
+}
+query.oninput=()=>{selected=0;search()};
+document.addEventListener("keydown",async e=>{
+    if(e.isComposing || busy)return;
+    if(e.key==="Escape"){
+        if(tool)back();
+        else if(section!=="home" || query.value)navigate("home");
+        else send("quit");
+        return;
+    }
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="i" && !tool && section==="plugins"){e.preventDefault();change("import");return}
+    if(e.key==="F2" && !tool){e.preventDefault();if(await run("language"))navigate(section);return}
+    if(tool || section==="prefs"){
+        if($("selection")){
+            const key={t:"截图翻译",s:"保存",Enter:"复制图片"}[e.key];
+            if(key)Array.from(main.querySelectorAll("button")).find(b=>b.textContent===tr(key))?.click();
+        }
+        return;
+    }
+    const vertical=grid()?columns:1;
+    const moves={ArrowDown:vertical,ArrowUp:-vertical,PageDown:size(),PageUp:-size()};
+    if(grid()){moves.ArrowLeft=-1;moves.ArrowRight=1}
+    if(e.key in moves){e.preventDefault();step(moves[e.key]);query.focus();return}
+    if(e.key==="F5" && section==="store"){e.preventDefault();refresh()}
+    if(e.key==="F1" && rows[selected]){
+        e.preventDefault();
+        const p=rows[selected];
+        notify([p.name,p.version,p.author,p.summary,p.permission].filter(Boolean).join("  ·  "));
+    }
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="d"){
+        e.preventDefault();
+        const p=state.items.find(p=>p.id===rows[selected]?.id);
+        if(p && "pinned" in p)change("pin",p.id);
+    }
+    if(e.key==="Enter" && e.target===query){
+        e.preventDefault();
+        const token=searchToken;
+        const typed=query.value;
+        if(typed.trim() && section==="home" && (e.ctrlKey||e.metaKey))return activate({...state.items[0],instant:true});
+        if(pending.size){await search();if(query.value!==typed||searchToken!==token+1)return}
+        activate(rows[selected]);
+    }
+});
+window.onresize=()=>{if(state && !tool && section==="home" && grid())renderRows()};
+send("ready").then(r=>{
+    state=r.state;icons=r.icons;$("brand").src=icons.brand;
+    if(r.selection?.trim()){
+        activate({...state.items[0],instant:true,initial:r.selection});
+    }else if(["--snip","--capture"].includes(r.option)){
+        tool=state.items[1];epoch++;searchToken++;layout();
+        picture("capture",r.option==="--capture");
+    }else{
+        navigate(r.option==="--store"?"store":r.option==="--plugins"?"plugins":"home");
+    }
+});

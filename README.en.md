@@ -88,7 +88,7 @@ Calculator, unit converter, quick note, text extraction and color picker are bui
 
 [Build and test](CONTRIBUTING.md#english) · [Platform support](docs/跨平台架构.md) · [Language design](docs/国际化.md) · [Changelog](CHANGELOG.md)
 
-Windows x64 is the main desktop platform. macOS and Linux have experimental dialogs and CLI entry points.
+Windows x64 has a public installer. The [experimental macOS and Linux desktop builds](docs/跨平台架构.md) include a grid launcher, the Plugin Store and screenshot translation overlays. Assign shortcuts in system settings on Wayland.
 
 Snapling code is licensed under [MIT](LICENSE). Third-party packages and icons retain their own terms. See [credits](portable/来源与许可.txt), [Pi](kernel/licenses/pi.txt) and [Node.js](kernel/licenses/node.txt).
 

@@ -15,31 +15,8 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 const LIMIT: u64 = 32 * 1024;
 const MAX_CUSTOM: usize = 64;
-const ICONS: [&str; 23] = [
-    "calculator",
-    "units",
-    "notes",
-    "ocr",
-    "picker",
-    "package",
-    "text",
-    "code",
-    "spark",
-    "link",
-    "transfer",
-    "counter",
-    "encode",
-    "decode",
-    "minify",
-    "summary",
-    "proof",
-    "inventory",
-    "pdf-tools",
-    "batch-images",
-    "batch-rename",
-    "qr-code",
-    "text-diff",
-];
+mod icons;
+use icons::ICONS;
 const RESERVED: &[&str] = &[
     "插件",
     "插件管理",

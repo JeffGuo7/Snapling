@@ -8,6 +8,7 @@
   "language": "Choose language",
   "hero": ["Select text.", "Read in place."],
   "lead": "Middle-click a selection to see the translation next to your cursor. For an image, capture an area and press T.",
+  "desktopGuide": "The macOS and Linux desktops are experimental. See build instructions and requirements.",
   "download": "Get for Windows",
   "watch": "Watch 22s demo",
   "version": "Snapling {version}",

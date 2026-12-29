@@ -1,22 +1,7 @@
 //! Empty-query launcher. Order uses stable IDs so imports and language changes are harmless.
 use super::*;
-use std::{
-    fs,
-    io::{self, Write},
-    path::Path,
-};
-
-pub(super) fn save(path: &Path, data: &[u8]) -> io::Result<()> {
-    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-    let mut file = fs::File::create_new(&tmp)?;
-    let result = file.write_all(data);
-    drop(file);
-    if let Err(e) = result.and_then(|_| fs::rename(&tmp, path)) {
-        let _ = fs::remove_file(tmp);
-        return Err(e);
-    }
-    Ok(())
-}
+pub(super) use snapling::tools::home::save;
+use snapling::tools::home::{self as shared, id};
 #[derive(Default)]
 pub(super) struct Home {
     pub list: bool,
@@ -24,27 +9,15 @@ pub(super) struct Home {
     pub drag: Option<(Action, POINT, bool)>,
 }
 
-fn id(c: &Catalog, a: Action) -> &str {
-    match a {
-        Action::Tool(i) => tools::TOOLS[i].id,
-        Action::Plugin(i) => &c.entries[i].id,
-        Action::Manage => "tools",
-        Action::Library => "library",
-        _ => "",
-    }
-}
 impl Home {
     pub fn load() -> Self {
         let path = provider::config().with_file_name("menu.json");
-        let mut home = Self::default();
-        if path.metadata().is_ok_and(|m| m.len() <= 8192)
-            && let Ok(data) = fs::read(&path)
-            && let Ok((list, order)) = serde_json::from_slice::<(bool, Vec<String>)>(&data)
-        {
-            home.list = list;
-            home.order = order;
+        let (list, order) = shared::load(&path);
+        Self {
+            list,
+            order,
+            ..Self::default()
         }
-        home
     }
     fn store(&mut self, list: bool, order: Vec<String>) -> bool {
         let data = serde_json::to_vec(&(list, &order)).unwrap();
@@ -60,15 +33,7 @@ impl Home {
         if self.list {
             return;
         }
-        results.extend([Action::Manage, Action::Library]);
-        if !self.order.is_empty() {
-            results.sort_by_key(|&a| {
-                self.order
-                    .iter()
-                    .position(|v| v == id(c, a))
-                    .unwrap_or(usize::MAX)
-            });
-        }
+        shared::arrange(&self.order, c, results);
     }
     pub unsafe fn cancel(&mut self) {
         if self.drag.take().is_some() {

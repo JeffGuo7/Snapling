@@ -1,6 +1,6 @@
 [package]
 name = "snapling"
-version = "0.12.0"
+version = "0.13.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/JeffGuo7/Snapling"
@@ -26,6 +26,10 @@ windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem","Win3
 # Keep packaging-only APIs out of the desktop binary.
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_System_SystemServices"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+base64 = "0.22"
+sha2 = "0.10"
 
 [[example]]
 name = "snapling-setup"

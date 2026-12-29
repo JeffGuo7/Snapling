@@ -90,7 +90,7 @@
 
 [构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.12.0 变更](CHANGELOG.md)
 
-Windows x64 是主要桌面版本。macOS、Linux 提供实验性窗口和命令行入口。
+Windows x64 提供正式安装包。macOS 和 Linux 的[实验版源码](docs/跨平台架构.md)支持宫格、内置插件商店和截图原位翻译。Wayland 需通过系统设置绑定快捷键。
 
 轻划自有代码采用 [MIT 许可证](LICENSE)。第三方软件、图标及商标各有归属，见[来源与许可](portable/来源与许可.txt)、[Pi](kernel/licenses/pi.txt) 和 [Node.js](kernel/licenses/node.txt)。
 

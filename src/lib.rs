@@ -4,6 +4,8 @@ pub mod engine;
 pub mod inventory;
 pub mod locale;
 pub mod ocr;
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+pub mod ops;
 pub mod plugins;
 pub mod provider;
 pub mod tesseract;

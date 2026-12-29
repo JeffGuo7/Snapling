@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'candidate/v*']
   pull_request:
   workflow_dispatch:
 
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-26-intel, ubuntu-latest]
+        os: [windows-latest, macos-26-intel, macos-26, ubuntu-24.04]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,13 +53,22 @@ jobs:
         run: cargo +stable clippy --locked --release --all-targets -- -D warnings
       - name: Build the native application
         run: cargo +stable build --release --locked
-      - name: Cross-build the Apple Silicon app with the macOS SDK
+      - name: Check native macOS architecture
         if: runner.os == 'macOS'
         run: |
-          rustup target add --toolchain stable aarch64-apple-darwin
-          cargo +stable build --release --locked --target aarch64-apple-darwin
+          uname -m
+          file target/release/snapling
       - name: Test the native application
         run: cargo +stable test --release --locked
+      - name: Exercise WebKitGTK on a virtual X11 display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth dbus-x11
+          dbus-run-session -- xvfb-run -a python3 scripts/desktop-smoke.py
+      - name: Exercise the native WKWebView and Cocoa bridge
+        if: runner.os == 'macOS'
+        run: python3 scripts/desktop-smoke.py
       - name: Test installer permissions, staging and error messages
         if: runner.os == 'Windows'
         run: cargo +stable test --locked --release --example snapling-setup
@@ -82,7 +91,7 @@ jobs:
           printf 'fy' | target/release/snapling --search | grep -Fx '翻译'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '24.24.0'
       - name: Install locked kernel dependencies
         run: npm --prefix kernel ci --ignore-scripts --no-audit --no-fund
       - name: Test Pi with simulated providers and LAN transfer on loopback
@@ -92,6 +101,55 @@ jobs:
         run: |
           npm --prefix kernel run build
           node kernel/check-bundle.cjs
+
+      - name: Prepare pinned AppImage tools
+        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/candidate/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api -H 'Accept: application/octet-stream' repos/AppImage/appimagetool/releases/assets/715388534 > appimagetool
+          gh api -H 'Accept: application/octet-stream' repos/AppImage/type2-runtime/releases/assets/657374641 > runtime-x86_64
+          echo 'e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  appimagetool' | sha256sum -c -
+          echo '617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  runtime-x86_64' | sha256sum -c -
+          chmod +x appimagetool
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build and exercise native Linux packages
+        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/heads/candidate/v')
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1 SNAPLING_APPIMAGE_RUNTIME="$RUNNER_TEMP/runtime-x86_64"
+          python3 installer/desktop.py deb
+          dpkg-deb -x dist/*.deb "$RUNNER_TEMP/deb"
+          "$RUNNER_TEMP/deb/usr/bin/snapling" --help
+          python3 installer/desktop.py AppImage
+          dist/*.AppImage --help
+      - name: Build and mount native Mac disk image
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/candidate/v')
+        run: |
+          python3 installer/desktop.py dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/mnt" dist/*.dmg
+          "$RUNNER_TEMP/mnt/Snapling.app/Contents/MacOS/snapling" --help
+          hdiutil detach "$RUNNER_TEMP/mnt"
+      - name: Build Windows package and test upgrade
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/heads/candidate/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM_VERSION: '0.12.0'
+        run: |
+          gh release download v0.12.0 --pattern 'Snapling-Setup-x64.exe' --dir "$env:RUNNER_TEMP/previous"
+          choco install nsis -y --no-progress
+          if ($LASTEXITCODE) { throw 'NSIS installation failed' }
+          ./installer/build.ps1
+          ./.github/check-windows-release.ps1
+      - name: Keep verified candidates for release
+        if: startsWith(github.ref, 'refs/heads/candidate/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Snapling-${{ matrix.os }}
+          path: dist/Snapling-*
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
 
   upgrade:
     name: Windows setup from ${{ matrix.from }}
@@ -103,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: [clean, '0.8.0', '0.9.0', '0.9.1', '0.9.2', '0.10.0', '0.11.0']
+        from: [clean, '0.8.0', '0.9.0', '0.9.1', '0.9.2', '0.10.0', '0.11.0', '0.12.0']
     env:
       FROM_VERSION: ${{ matrix.from }}
     steps:

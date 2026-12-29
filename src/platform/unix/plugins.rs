@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 pub const HELP: &str = "snapling --plugins | --list-plugins | --install-plugin FILE.snapling [--replace]
 snapling --remove-plugin ID | --run-plugin ID
 Use UTF-8 text on stdin or PNG for system.extract. system.notes reads on empty stdin, writes one line, clears with --clear.
-This build supports local actions only. Model, inventory and LAN transfer plugins require Windows.";
-const WINDOWS_ONLY: &str = "模型和局域网传文件插件需使用支持对应能力的 Windows 版轻划。";
+Use the desktop window for interactive plugins. --run-plugin only executes local text and OCR actions.";
+const INTERACTIVE: &str = "请在轻划窗口中打开此插件。";
 const MISSING: &str = "找不到该插件。使用 --list-plugins 查看插件 ID。";
 
 fn path() -> Result<PathBuf> {
@@ -27,11 +27,7 @@ fn available(p: &Plugin) -> bool {
 }
 
 fn local(file: &Path) -> Result<Plugin> {
-    let plugin = Plugin::open(file)?;
-    if !available(&plugin) {
-        return Err(WINDOWS_ONLY.into());
-    }
-    Ok(plugin)
+    Plugin::open(file)
 }
 
 fn install(catalog: &mut Catalog, path: &Path, plugin: Plugin, replace: bool) -> Result<()> {
@@ -48,9 +44,7 @@ fn matches<'a>(catalog: &'a Catalog, text: &str) -> Vec<&'a str> {
         .into_iter()
         .filter_map(|hit| match hit {
             Action::Tool(i) => Some(t(tools::TOOLS[i].name)),
-            Action::Plugin(i) if available(&catalog.entries[i]) => {
-                Some(catalog.entries[i].display_name())
-            }
+            Action::Plugin(i) => Some(catalog.entries[i].display_name()),
             _ => None,
         })
         .collect()
@@ -73,7 +67,7 @@ fn run(plugin: &Plugin, path: &Path) -> Result<String> {
     match plugin.kind {
         Kind::Picker => Err(MISSING.into()),
         Kind::Model(_) | Kind::LanTransfer | Kind::Inventory | Kind::Window(_) => {
-            Err(WINDOWS_ONLY.into())
+            Err(INTERACTIVE.into())
         }
         Kind::Extract => stdin_image(),
         Kind::Notes => {
@@ -109,16 +103,8 @@ pub fn command(args: &[String]) -> Result<()> {
             println!("{id}");
         }
         ["--list-plugins"] => {
-            for p in catalog
-                .entries
-                .iter()
-                .filter(|p| !matches!(p.kind, Kind::Picker))
-            {
-                let status = if available(p) {
-                    p.permission()
-                } else {
-                    t("仅 Windows")
-                };
+            for p in &catalog.entries {
+                let status = p.permission();
                 println!("{}\t{}\t{}\t{}", p.id, p.display_name(), p.version, status);
             }
         }
@@ -168,7 +154,7 @@ fn open(plugin: &Plugin, note: &Path) -> Result<()> {
             _ => (),
         },
         Kind::Model(_) | Kind::LanTransfer | Kind::Inventory | Kind::Window(_) => {
-            return Err(WINDOWS_ONLY.into());
+            return Err(INTERACTIVE.into());
         }
         Kind::Picker => return Err(MISSING.into()),
         _ => {
@@ -216,6 +202,9 @@ pub fn menu() -> Result<()> {
             return Ok(());
         };
         let plugin = local(&file)?;
+        if !available(&plugin) {
+            return Err(INTERACTIVE.into());
+        }
         let replace = catalog.find(&plugin.id).is_some();
         if replace
             && native::choose(
@@ -272,7 +261,7 @@ mod tests {
         let mut catalog = Catalog::load(&path).unwrap();
         assert!(matches(&catalog, "jt").contains(&"截图"));
         assert!(matches(&catalog, "calc").contains(&"计算器"));
-        assert!(matches(&catalog, "picker").is_empty());
+        assert!(!matches(&catalog, "picker").is_empty());
         assert!(!root.exists());
         let asset = |name: &str| {
             Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -280,9 +269,9 @@ mod tests {
                 .join(name)
         };
         let model = asset("polish.snapling");
-        assert!(local(&model).unwrap_err().contains("Windows"));
+        assert!(local(&model).is_ok());
         let transfer = asset("lan-transfer.snapling");
-        assert_eq!(local(&transfer).unwrap_err(), WINDOWS_ONLY);
+        assert!(local(&transfer).is_ok());
         let plugin = local(&asset("slug.snapling")).unwrap();
         install(&mut catalog, &path, plugin.clone(), false).unwrap();
         let before = fs::read(&path).unwrap();
@@ -296,18 +285,15 @@ mod tests {
         install(&mut catalog, &path, plugin, true).unwrap();
         // Simulate an existing Windows model plugin in a copied catalog.
         catalog.entries.push(Plugin::open(&model).unwrap());
-        assert!(matches(&catalog, "polish").is_empty());
+        assert!(!matches(&catalog, "polish").is_empty());
         let model = catalog.entries.last().unwrap();
-        assert_eq!(
-            run(model, &root.join("note.txt")).unwrap_err(),
-            WINDOWS_ONLY
-        );
+        assert_eq!(run(model, &root.join("note.txt")).unwrap_err(), INTERACTIVE);
         catalog.entries.push(Plugin::open(&transfer).unwrap());
-        assert!(matches(&catalog, "lan").is_empty());
+        assert!(!matches(&catalog, "lan").is_empty());
         let transfer = catalog.entries.last().unwrap();
         assert_eq!(
             run(transfer, &root.join("note.txt")).unwrap_err(),
-            WINDOWS_ONLY
+            INTERACTIVE
         );
         fs::remove_file(path).unwrap();
         fs::remove_file(root.join("plugins.lock")).unwrap();

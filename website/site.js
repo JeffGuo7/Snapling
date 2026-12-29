@@ -1,4 +1,10 @@
 const id = name => document.getElementById(name);
+const desktopGuide = id("desktop-guide");
+const platform = navigator.userAgentData?.platform || navigator.platform || "";
+if (desktopGuide && (/^Mac/.test(platform) && navigator.maxTouchPoints < 2 ||
+    /^Linux/.test(platform) && !/Android|CrOS/.test(navigator.userAgent))) {
+  desktopGuide.hidden = false;
+}
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 function menus() {

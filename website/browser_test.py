@@ -381,6 +381,22 @@ def privacy(browser, base, code, tag):
     page.close()
 
 
+def desktop_guidance(browser, base):
+    for platform, visible in (("MacIntel", True), ("Linux x86_64", True), ("Win32", False)):
+        page = browser.new_page(reduced_motion="reduce")
+        page.add_init_script(f"""Object.defineProperty(navigator, "userAgentData", {{value: undefined}});
+          Object.defineProperty(navigator, "platform", {{value: "{platform}"}});""")
+        page.goto(base + "en/")
+        guide = page.locator("#desktop-guide")
+        if visible:
+            expect(guide).to_be_visible()
+            assert "github.com/JeffGuo7/Snapling/blob/main/docs/" in guide.locator("a").get_attribute("href")
+        else:
+            expect(guide).to_be_hidden()
+        assert page.locator(".primary").first.get_attribute("href").endswith(".exe")
+        page.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--channel", choices=["chrome", "msedge"], default="chrome")
@@ -392,6 +408,7 @@ def main():
             privacy(browser, base, code, tag)
             check(browser, base, code, tag)
         if not args.live:
+            desktop_guidance(browser, base)
             movie_slow(browser, base)
             chapter_recovery(browser, base)
         movie_retry(browser, base)

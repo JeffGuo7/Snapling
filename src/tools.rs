@@ -1,4 +1,5 @@
 //! Built-in commands. Matching only reads metadata; executing a hit is explicit.
+pub mod home;
 use std::borrow::Cow;
 mod pages;
 pub use pages::Pages;

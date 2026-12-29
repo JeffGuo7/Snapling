@@ -102,6 +102,7 @@ int snap_store(const char *provider) {
 
 char *snap_plugin_file(void) {
     @autoreleasepool {
+        panel(localized(@"轻划"));
         NSOpenPanel *picker = [NSOpenPanel openPanel];
         picker.message = localized(@"选择要导入的 .snapling 插件文件");
         if ([picker runModal] != NSModalResponseOK || ![picker.URL isFileURL]) return NULL;
@@ -181,11 +182,15 @@ char *snap_vision(const unsigned char *pixels, int width, int height) {
         request.recognitionLanguages = desired;
         request.usesLanguageCorrection = YES;
         if (![handler performRequests:@[request] error:NULL]) return NULL;
-        NSMutableArray<NSString *> *lines = [NSMutableArray array];
+        NSMutableArray *lines = [NSMutableArray array];
         for (VNRecognizedTextObservation *line in request.results) {
             NSString *word = [line topCandidates:1].firstObject.string;
-            if (word.length) [lines addObject:word];
+            CGRect r = line.boundingBox;
+            if (word.length) [lines addObject:@[word, @((int)(CGRectGetMinX(r)*width)), @((int)((1-CGRectGetMaxY(r))*height)), @((int)ceil(CGRectGetMaxX(r)*width)), @((int)ceil((1-CGRectGetMinY(r))*height))]];
         }
-        return strdup([lines componentsJoinedByString:@"\n"].UTF8String);
+        NSData *json=[NSJSONSerialization dataWithJSONObject:lines options:0 error:NULL];
+        return json ? strndup(json.bytes,json.length) : NULL;
     }
 }
+
+#import "window.m"

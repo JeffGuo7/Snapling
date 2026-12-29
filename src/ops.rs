@@ -1,15 +1,28 @@
 //! Local jobs. Paths never originate in the plugin file.
-use super::*;
+use std::path::{Path, PathBuf};
+type Result<T> = std::result::Result<T, &'static str>;
+#[cfg(windows)]
+use std::os::windows::fs::MetadataExt;
+fn local(path: &Path) -> Result<()> {
+    if !path.is_absolute() {
+        return Err(BAD);
+    }
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        if !matches!(path.components().next(),Some(Component::Prefix(p)) if matches!(p.kind(),Prefix::Disk(_)))
+            || path.to_string_lossy().matches(':').count() != 1
+        {
+            return Err("请先将文件保存到本机。");
+        }
+    }
+    Ok(())
+}
 #[cfg(test)]
 mod tests;
 use image::{GenericImageView, ImageDecoder, ImageFormat, ImageReader};
-use std::{
-    collections::HashSet,
-    fs,
-    io::Write,
-    os::windows::{fs::MetadataExt, process::CommandExt},
-    time::Duration,
-};
+use std::{collections::HashSet, fs, io::Write, time::Duration};
+#[cfg(windows)]
 use windows_sys::Win32::Storage::FileSystem::MoveFileW;
 
 const BAD: &str = "请选择有效的本机文件。";
@@ -21,15 +34,19 @@ const PDF: &str = "无法处理 PDF，请检查页数、大小或加密状态。
 const SAVE: &str = "无法导出结果，请检查文件和磁盘空间。";
 
 fn source(p: &Path) -> Result<fs::Metadata> {
-    inventory::files::local(p)?;
+    local(p)?;
     let meta = p.symlink_metadata().map_err(|_| BAD)?;
-    if !meta.is_file() || meta.file_attributes() & 0x400 != 0 {
+    if !meta.is_file() {
+        return Err(BAD);
+    }
+    #[cfg(windows)]
+    if meta.file_attributes() & 0x400 != 0 {
         return Err(BAD);
     }
     Ok(meta)
 }
 pub fn save(p: &Path, bytes: &[u8]) -> Result<()> {
-    inventory::files::local(p)?;
+    local(p)?;
     let mut out = fs::File::create_new(p).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {
             COLLIDE
@@ -121,18 +138,21 @@ pub fn pdf(files: &[PathBuf], pages: &str, dest: &Path) -> Result<()> {
     let dir = std::env::current_exe()
         .map_err(|_| PDF)?
         .with_file_name("kernel");
-    let mut child = Command::new(dir.join("node.exe"))
-        .args(["--no-addons", "--max-old-space-size=384"])
-        .arg(dir.join("pdf.cjs"))
-        .current_dir(&dir)
-        .env_remove("NODE_OPTIONS")
-        .env_remove("NODE_PATH")
-        .creation_flags(0x08000000)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| PDF)?;
+    let mut child = crate::quiet(&mut Command::new(dir.join(if cfg!(windows) {
+        "node.exe"
+    } else {
+        "node"
+    })))
+    .args(["--no-addons", "--max-old-space-size=384"])
+    .arg(dir.join("pdf.cjs"))
+    .current_dir(&dir)
+    .env_remove("NODE_OPTIONS")
+    .env_remove("NODE_PATH")
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null())
+    .spawn()
+    .map_err(|_| PDF)?;
     let input = serde_json::json!({"files":files,"pages":pages}).to_string();
     let wrote = child.stdin.take().unwrap().write_all(input.as_bytes());
     let stdout = child.stdout.take().unwrap();
@@ -261,6 +281,19 @@ pub struct Plan {
     pub to: PathBuf,
     stamp: (u64, u64, u64),
 }
+#[cfg(unix)]
+fn stamp(p: &Path) -> Result<(u64, u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let m = source(p)?;
+    Ok((
+        m.ino(),
+        (m.mtime() as u64)
+            .wrapping_mul(1_000_000_000)
+            .wrapping_add(m.mtime_nsec() as u64),
+        m.len(),
+    ))
+}
+#[cfg(windows)]
 fn stamp(p: &Path) -> Result<(u64, u64, u64)> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
@@ -290,15 +323,53 @@ pub fn plan(files: &[PathBuf], template: &str) -> Result<Vec<Plan>> {
         })
         .collect()
 }
+#[cfg(unix)]
 fn move_one(p: &Plan) -> bool {
+    use std::ffi::{CString, c_char, c_int};
+    use std::os::unix::ffi::OsStrExt;
+    let (Ok(a), Ok(b)) = (
+        CString::new(p.from.as_os_str().as_bytes()),
+        CString::new(p.to.as_os_str().as_bytes()),
+    ) else {
+        return false;
+    };
+    if stamp(&p.from) != Ok(p.stamp) {
+        return false;
+    }
+    // Both OS calls atomically fail on an occupied destination.
+    #[cfg(target_os = "linux")]
+    unsafe {
+        unsafe extern "C" {
+            fn renameat2(
+                a: c_int,
+                src: *const c_char,
+                b: c_int,
+                dst: *const c_char,
+                flags: u32,
+            ) -> c_int;
+        }
+        renameat2(-100, a.as_ptr(), -100, b.as_ptr(), 1) == 0
+    }
+    #[cfg(target_os = "macos")]
+    unsafe {
+        unsafe extern "C" {
+            fn renamex_np(src: *const c_char, dst: *const c_char, flags: u32) -> c_int;
+        }
+        renamex_np(a.as_ptr(), b.as_ptr(), 4) == 0
+    }
+}
+#[cfg(windows)]
+fn move_one(p: &Plan) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    let wide = |path: &Path| {
+        path.as_os_str()
+            .encode_wide()
+            .chain([0])
+            .collect::<Vec<_>>()
+    };
     // MoveFileW refuses to replace an existing target, including one created after preview.
     stamp(&p.from) == Ok(p.stamp)
-        && unsafe {
-            MoveFileW(
-                wide(&p.from.to_string_lossy()).as_ptr(),
-                wide(&p.to.to_string_lossy()).as_ptr(),
-            ) != 0
-        }
+        && unsafe { MoveFileW(wide(&p.from).as_ptr(), wide(&p.to).as_ptr()) != 0 }
 }
 impl Plan {
     fn reverse(&self) -> Plan {

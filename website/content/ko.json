@@ -8,6 +8,7 @@
   "language": "언어 선택",
   "hero": ["선택한 문장을", "바로 번역해요."],
   "lead": "문장을 선택하고 마우스 가운데 버튼을 누르면 커서 옆에 번역이 떠요. 이미지에서는 영역을 선택하고 T를 누르세요.",
+  "desktopGuide": "macOS 및 Linux 데스크톱 버전은 테스트 중입니다. 빌드 방법과 시스템 요구 사항 보기",
   "download": "Windows용 다운로드",
   "watch": "22초 영상 보기",
   "version": "Snapling {version} 정식 버전",
