@@ -107,11 +107,20 @@ impl Session {
         plan: &Plan,
         cancel: &impl Fn() -> bool,
     ) -> Result<()> {
+        self.perform_turn(revision, plan, false, cancel)
+    }
+    pub(crate) fn perform_turn(
+        &mut self,
+        revision: u64,
+        plan: &Plan,
+        correct: bool,
+        cancel: &impl Fn() -> bool,
+    ) -> Result<()> {
         self.check(revision)?;
         let book = self.book.as_mut().ok_or("noBook")?;
-        let draft = book
-            .grid()
-            .preview(plan, &self.registry, cancel, &mut self.location)?;
+        let draft =
+            book.grid()
+                .preview_turn(plan, &self.registry, correct, cancel, &mut self.location)?;
         if cancel() {
             return Err("cancelled");
         }
@@ -151,7 +160,7 @@ impl Session {
             let g=b.grid();
             let info=g.snapshot(self.page,self.changes_only);
             json!({"name":b.name,"sheet":b.index,"changed":b.changed(),"unsaved":self.unsaved(),
-                "copySaved":self.copied && !self.unsaved(),"canReplace":b.can_replace(),
+                "copySaved":self.copied && !self.unsaved(),"canReplace":b.can_replace(),"copyOnly":b.copy_only(),
                 "changesOnly":self.changes_only,
                 "sheets":b.sheets.iter().map(|s|json!({"name":s.name,"changed":s.draft.changes.len()})).collect::<Vec<_>>(),
                 "view":info,"suggestions":intent::suggestions(g,self.language)})

@@ -828,6 +828,16 @@ unsafe fn run() {
         return;
     }
     languages::init();
+    if !store::packaged()
+        && std::env::args_os()
+            .nth(1)
+            .is_some_and(|s| s == "--assistant")
+    {
+        if let Err(e) = crate::assistant::open("") {
+            notice(e);
+        }
+        return;
+    }
     if !store::packaged() {
         update::cleanup_after_restart();
     }

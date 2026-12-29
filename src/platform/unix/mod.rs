@@ -242,6 +242,7 @@ fn run(args: &[String]) -> Result<()> {
             return desktop::launch(option);
         }
         "--prompt" => return prompt(false),
+        "--assistant" => return crate::assistant::open("").map_err(String::from),
         "--about" => return about(),
         "--settings" => return settings(),
         "--languages" => return languages::menu(),
@@ -293,6 +294,7 @@ pub fn main() {
                     | "--settings"
                     | "--languages"
                     | "--plugins"
+                    | "--assistant"
                     | "--about"
             )
         {

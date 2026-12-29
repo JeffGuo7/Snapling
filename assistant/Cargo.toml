@@ -7,10 +7,11 @@ publish = false
 
 [features]
 default = ["desktop"]
-desktop = ["dep:wry", "dep:tao", "dep:rfd", "dep:gtk", "dep:cpal", "dep:png"]
+desktop = ["dep:ureq","dep:windows","dep:wry", "dep:tao", "dep:rfd", "dep:gtk", "dep:cpal", "dep:png"]
 
 [dependencies]
 snapling = { path = ".." }
+ureq = { version = "3.6.1", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -26,13 +27,14 @@ base64 = "0.22"
 wry = { version = "0.58.2", default-features = false, features = ["os-webview"], optional = true }
 tao = { version = "0.38", optional = true }
 rfd = { version = "0.15", optional = true }
-cpal = { version = "0.15.3", optional = true }
+cpal = { version = "0.18.2", optional = true }
 png = { version = "0.18", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.19", optional = true }
 
 [target.'cfg(windows)'.dependencies]
+windows = {version = "0.62.2", optional = true, features = ["Win32_System_Com","Win32_System_Com_StructuredStorage","Win32_System_Variant","Win32_System_Ole","Win32_UI_Accessibility","Win32_UI_WindowsAndMessaging"]}
 windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Storage_FileSystem","Win32_Security_Credentials","Win32_UI_WindowsAndMessaging","Win32_System_Threading"] }
 
 [dev-dependencies]

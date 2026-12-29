@@ -178,6 +178,7 @@ pub enum Action {
     Pin(usize),
     Remove(usize),
     TranslateText,
+    Assistant,
     Submit,
     Settings,
     Wake,
@@ -222,6 +223,7 @@ impl Action {
             | Action::Listing(_)
             | Action::Library
             | Action::About
+            | Action::Assistant
             | Action::Languages
             | Action::Install => Some(Target::Preference(self)),
             _ => None,

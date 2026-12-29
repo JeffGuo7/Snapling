@@ -791,3 +791,8 @@ PDF 工具箱	PDF toolkit	PDF ツール	PDF 도구
 独立配音组件 · 本机运行	Standalone voiceover · On device	独立した音声コンポーネント・ローカル実行	독립 더빙 구성 요소 · 로컬 실행
 独立组件缺失或签名无效，请重新安装插件。	Component missing or signature invalid. Reinstall the plugin.	コンポーネントがないか署名が無効です。プラグインを再インストールしてください。	구성 요소가 없거나 서명이 유효하지 않습니다. 플러그인을 다시 설치하세요.
 独立程序将在本机运行，声音包在插件内另行下载。	A separate app runs locally. Download voice packs inside the plugin.	独立したアプリが端末で動作します。音声パックはプラグイン内で別途ダウンロードします。	별도 프로그램이 기기에서 실행됩니다. 음성 팩은 플러그인에서 따로 다운로드하세요.
+助手	Assist	タスク	도우미
+轻划助手	Snapling Assistant	Snapling アシスタント	Snapling 도우미
+用文字或语音处理表格	Work on spreadsheets by text or voice	文字や音声で表を編集	글이나 음성으로 표 편집
+无法验证轻划助手，请检查组件是否完整。	Cannot verify Snapling Assistant. Check the companion files.	Snapling アシスタントのファイルを確認してください。	Snapling 도우미 파일을 확인해 주세요.
+这条指令太长，请拆成几步。	This request is too long. Split it into shorter steps.	短い手順に分けて入力してください。	요청이 너무 깁니다. 여러 단계로 나눠 주세요.

@@ -121,7 +121,7 @@ impl Host {
             .map(|s| (s.to_owned(), json!(t(s))))
             .collect();
         let choice = Choice::read(&self.path.with_file_name("provider.json"));
-        json!({"state":{"items":items,"list":list,"order":order,"store":store,"offline":self.offline,"lang":snapling::locale::ui().tag(),"font":snapling::locale::prefs().font,"dict":dict,"service":service::active(),"startup":service::enabled(),"version":env!("CARGO_PKG_VERSION"),"model":choice.map(|c|format!("{}  ·  {}",c.provider,c.model))}})
+        json!({"state":{"items":items,"assistant":crate::assistant::enabled(),"list":list,"order":order,"store":store,"offline":self.offline,"lang":snapling::locale::ui().tag(),"font":snapling::locale::prefs().font,"dict":dict,"service":service::active(),"startup":service::enabled(),"version":env!("CARGO_PKG_VERSION"),"model":choice.map(|c|format!("{}  ·  {}",c.provider,c.model))}})
     }
     fn search(&self, q: &str, page: &str) -> Value {
         if let Some(filter) = page.strip_prefix("store") {
@@ -141,7 +141,7 @@ impl Host {
             .map(|&a| home::id(&self.catalog, a))
             .filter(|id| !id.is_empty())
             .collect();
-        json!({"ids":ids})
+        json!({"ids":ids,"assistant":page=="home" && crate::assistant::enabled() && crate::assistant::shortcut(q)})
     }
     fn dispatch(&mut self, v: &Value) -> Result<Value> {
         let action = prop(v, "action");
@@ -149,6 +149,10 @@ impl Host {
         let text = prop(v, "text");
         match action {
             "search" => return Ok(self.search(text, prop(v, "page"))),
+            "assistant" => {
+                crate::assistant::open(text)?;
+                return Ok(json!({}));
+            }
             "layout" => {
                 let order: Vec<String> =
                     serde_json::from_value(v["order"].clone()).map_err(|_| INVALID)?;

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "bulk-price",
+  "names": ["满三件打九折", "10% off for 3 or more", "3点以上で1割引", "3개부터 10% 할인"],
+  "inputs": [
+    ["单价", "数量"],
+    ["Price", "Qty"],
+    ["単価", "数量"],
+    ["단가", "수량"]
+  ],
+  "output": ["折后单价", "Discounted price", "割引単価", "할인 단가"],
+  "wasm": "AGFzbQEAAAABBwFgAn5+AX4DAgEABw0BCWNhbGN1bGF0ZQAAChkBFwAgAUKw6gFZBH4gACAAQgp/fQUgAAsL"
+}

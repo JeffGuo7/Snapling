@@ -42,6 +42,9 @@ fn search_entries(
         return;
     }
     let command = match q.to_ascii_lowercase().as_str() {
+        _ if crate::assistant::enabled() && !store::packaged() && crate::assistant::shortcut(q) => {
+            Some(Action::Assistant)
+        }
         "关于"
         | "关于轻划"
         | "轻划官网"
@@ -751,6 +754,11 @@ impl Bar {
                         };
                         (p.display_name(), info, p.icon)
                     }
+                    Action::Assistant => (
+                        t("轻划助手"),
+                        t("用文字或语音处理表格"),
+                        tools::Icon::Plugin(109),
+                    ),
                     Action::About => (
                         t("关于轻划"),
                         t("官网、插件库、源代码与联系方式"),
@@ -1034,8 +1042,19 @@ impl Bar {
                 z(13),
             );
         } else {
+            let assistant = w >= z(440) && crate::assistant::enabled() && !store::packaged();
+            if assistant && self.query.is_empty() {
+                controls.button(&s, btn(w - z(322), 63), Action::Assistant, t("助手"), z(13));
+            }
             if self.query.is_empty() && w >= z(304) {
-                let label = (w - z(if w >= z(365) { 310 } else { 244 })).clamp(z(52), z(90));
+                let label = (w - z(if assistant {
+                    378
+                } else if w >= z(365) {
+                    310
+                } else {
+                    244
+                }))
+                .clamp(z(52), z(90));
                 let toggle = rect(z(9), foot + z(6), label + z(43), z(30));
                 controls.add(toggle, Action::Startup);
                 if controls.hover == Action::Startup {
@@ -1061,6 +1080,9 @@ impl Bar {
                     if on { TEAL } else { MUTED },
                     DT_SINGLELINE | DT_VCENTER,
                 );
+            } else if assistant {
+                let hint = format!("{}   Ctrl+Shift+↵", t("助手"));
+                controls.button(&s, btn(z(9), 156), Action::Assistant, &hint, z(12));
             } else if !self.query.is_empty() && w >= z(449) {
                 s.text(
                     t("上下键选择    回车确认"),
@@ -1296,6 +1318,12 @@ impl App {
                     }
                 }
             }
+            Action::Assistant if !store::packaged() => {
+                match crate::assistant::open(&self.bar.query) {
+                    Ok(()) => self.dismiss_bar(),
+                    Err(e) => notice(e),
+                }
+            }
             Action::TranslateText => self.translate_query(),
             Action::Submit => self.submit(),
             Action::Back if self.bar.shopping() => self.bar.leave_market(),
@@ -1484,6 +1512,15 @@ impl App {
             VK_ESCAPE if self.bar.translating || self.bar.managing => self.bar_action(Action::Back),
             VK_ESCAPE => self.dismiss_bar(),
             VK_RETURN if self.bar.translating => self.submit(),
+            VK_RETURN
+                if ctrl
+                    && !managing
+                    && GetKeyState(VK_SHIFT as i32) < 0
+                    && crate::assistant::enabled()
+                    && !store::packaged() =>
+            {
+                self.bar_action(Action::Assistant)
+            }
             VK_RETURN if ctrl && !managing && !self.bar.query.is_empty() => self.translate_query(),
             VK_RETURN => self.bar_action(self.bar.search.current()),
             _ => (),

@@ -54,10 +54,21 @@ pub struct Draft {
     pub width: usize,
     pub steps: Vec<Step>,
     bytes: usize,
+    // Number of consecutive corrections to the same atomic turn. Its base
+    // precedes them in undo history and can be evicted with that history.
+    corrections: usize,
 }
 impl Draft {
     fn derived(&self, col: usize) -> bool {
         self.rules.iter().any(|r| r.out == col)
+    }
+    pub(crate) fn shipping_rule(&self) -> Option<Step> {
+        let mut rules = self
+            .rules
+            .iter()
+            .filter(|r| matches!(r.step, Step::Shipping { .. }));
+        let first = rules.next()?;
+        rules.next().is_none().then(|| first.step.clone())
     }
     fn cost(&self) -> usize {
         self.bytes + self.changes.len() * 80 + 1024
@@ -226,11 +237,16 @@ impl Grid {
                 .any(|&(l, t, right, b)| l <= c && c <= right && t <= row.number && row.number <= b)
     }
     fn write(&self, d: &mut Draft, r: usize, c: usize, val: Entry) -> Result<()> {
+        if c >= d.width
+            || c >= MAX_COLS
+            || r >= self.rows.len()
+            || r < self.header
+            || !visible(&val.text, 4096)
+        {
+            return Err("invalid");
+        }
         if self.locked(r, c) {
             return Err("locked");
-        }
-        if c >= d.width || c >= MAX_COLS || r < self.header || !visible(&val.text, 4096) {
-            return Err("invalid");
         }
         if let Some(old) = d.changes.remove(&(r, c)) {
             d.bytes -= old.text.len()
@@ -306,6 +322,16 @@ impl Grid {
         stop: &impl Fn() -> bool,
         at: &mut Option<String>,
     ) -> Result<Draft> {
+        self.preview_turn(plan, reg, false, stop, at)
+    }
+    pub(crate) fn preview_turn(
+        &self,
+        plan: &Plan,
+        reg: &Registry,
+        correct: bool,
+        stop: &impl Fn() -> bool,
+        at: &mut Option<String>,
+    ) -> Result<Draft> {
         plan.validate()?;
         *at = None;
         if self.protected || self.rows[self.header].hidden {
@@ -314,7 +340,19 @@ impl Grid {
         if self.header + 1 >= self.rows.len() {
             return Err("empty");
         }
-        let mut d = (*self.draft).clone();
+        // Re-run a corrected operation from its original input, so a "fill
+        // missing" correction never touches values supplied by the user.
+        let mut d = if correct {
+            let depth = self.draft.corrections + 1;
+            let base = self.past.len().checked_sub(depth).ok_or("context")?;
+            let mut d = (*self.past[base]).clone();
+            d.corrections = depth;
+            d
+        } else {
+            let mut d = (*self.draft).clone();
+            d.corrections = 0;
+            d
+        };
         let mut evaluator = evaluate::Evaluator::new(self, reg, stop, at);
         for step in &plan.steps {
             if stop() {
@@ -328,6 +366,41 @@ impl Grid {
         d.steps = plan.steps.clone();
         Ok(d)
     }
+    /// Only materialize the currently requested diff page. Row destinations
+    /// count visible data records, not physical Excel rows or hidden rows.
+    pub fn review(&self, cursor: usize) -> Value {
+        const PER_PAGE: usize = 12;
+        let d = &self.draft;
+        let count = d.changes.len();
+        let start = (cursor.min(count.saturating_sub(1)) / PER_PAGE) * PER_PAGE;
+        let mut seen = 0;
+        let mut next_row = self.header + 1;
+        let mut lines = Vec::with_capacity(PER_PAGE);
+        for (&(r, c), value) in d.changes.iter().skip(start).take(PER_PAGE) {
+            while next_row < r {
+                if !self.rows[next_row].hidden {
+                    seen += 1
+                }
+                next_row += 1;
+            }
+            let key = letters(c);
+            lines.push(json!({
+                "address": format!("{}{}",key,self.rows[r].number),
+                "index":seen, "header":r==self.header, "column":key,
+                "name":self.name_at(d,c), "before":self.source(r,c), "after":value.text
+            }));
+        }
+        let history = self
+            .past
+            .iter()
+            .rev()
+            .filter(|p| !p.steps.is_empty())
+            .take(5)
+            .map(|p| &p.steps)
+            .collect::<Vec<_>>();
+        json!({"start":start,"pageSize":PER_PAGE,"count":count,"lines":lines,"earlier":history})
+    }
+
     pub fn snapshot(&self, start: usize, changed: bool) -> Value {
         let d = &self.draft;
         let header = self.rows[self.header].number;
@@ -367,6 +440,6 @@ impl Grid {
             + self.hidden_cols.iter().filter(|&&c| c).count();
         json!({"header":header,"headers":headers,"cols":columns,"rows":rows,"start":start,"pageSize":size,"total":available.len(),
             "hidden":hidden,"locked":self.protected,"changed":d.changes.len(),"undo":self.can_undo(),"redo":self.can_redo(),
-            "steps":d.steps,"rules":d.rules.iter().map(|r|&r.step).collect::<Vec<_>>()})
+            "correction":d.corrections>0, "steps":d.steps,"rules":d.rules.iter().map(|r|&r.step).collect::<Vec<_>>()})
     }
 }

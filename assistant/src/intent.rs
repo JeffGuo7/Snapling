@@ -159,7 +159,7 @@ pub fn suggestions(g: &Grid, lang: usize) -> Vec<String> {
     out
 }
 
-fn field(g: &Grid, name: &str) -> String {
+pub(crate) fn field(g: &Grid, name: &str) -> String {
     let v = name
         .trim()
         .trim_matches(['「', '」', '“', '”', '"', '\u{27}'])
@@ -182,7 +182,7 @@ fn field(g: &Grid, name: &str) -> String {
     }
     w.into()
 }
-fn amount(s: &str) -> String {
+pub(crate) fn amount(s: &str) -> String {
     let v = s
         .trim()
         .trim_end_matches(['元', '块', '円', '원'])
@@ -228,7 +228,7 @@ fn cjk_number(s: &str) -> Option<u32> {
     }
     Some(v + unit)
 }
-fn normalize(input: &str) -> String {
+pub(crate) fn normalize(input: &str) -> String {
     let s: String = input
         .chars()
         .map(|c| match c {
@@ -321,7 +321,7 @@ fn expression(g: &Grid, text: &str) -> String {
     }
     out
 }
-fn simplify(s: &str) -> &str {
+pub(crate) fn simplify(s: &str) -> &str {
     let re = pattern!(
         r"^(?:(?:请你|请|帮我|麻烦你|给我|你来|轻划|先|再|然后|接着|最后|同时|帮忙|请帮忙|我想|我要|我需要|please |then )[, ]*)+"
     );
@@ -528,6 +528,8 @@ pub fn parse(command: &str, g: &Grid, reg: &Registry, lang: usize) -> Result<Pla
     }
     let normalized = normalize(command);
     let s = simplify(&normalized);
+    let s=pattern!(r"(?i)^(?:把|将)?(?:当前(?:的)?(?:excel|表格|表|工作表|工作簿)|这张表格?|这个表格?|excel(?:表格|表)?)(?:里的|中的|上的|里面的|的|里|中|上|里面|,|，|\s)+").replace(s,"");
+    let s = simplify(&s);
     if pattern!(r"(?i)(不要|别改|不需要|不用|请勿|不要再|do not|don't|instead of|しないで|하지 마)")
         .is_match(s)
     {

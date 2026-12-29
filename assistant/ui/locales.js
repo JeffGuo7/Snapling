@@ -1,0 +1,215 @@
+// Each entry is authored in zh-CN, en-US, ja-JP and ko-KR, in that order.
+const tags=['zh-CN','en-US','ja-JP','ko-KR'];
+const languages=['简体中文','English','日本語','한국어'];
+const labels=String.raw`
+new|新任务|New task|新しいタスク|새 작업
+drop|把表格拖到这里|Drop a spreadsheet here|ここに表をドロップ|스프레드시트를 여기에 놓으세요
+intro|支持 XLSX、CSV 和 TSV，保存前只改草稿。|XLSX, CSV or TSV. Changes stay in a draft until you save.|XLSX、CSV、TSV に対応。保存するまで原本は変わりません。|XLSX, CSV, TSV 지원. 저장할 때까지 원본은 그대로 유지됩니다.
+open|选择表格|Open file|ファイルを開く|파일 열기
+paste|粘贴数据|Paste data|表を貼り付け|데이터 붙여넣기
+pasteLabel|粘贴带表头的内容|Paste a table with headers|見出しを含む表を貼り付け|머리글이 포함된 표 붙여넣기
+pasteHint|从 Excel 或 WPS 复制后，在这里粘贴。|Paste cells copied from a spreadsheet.|表計算ソフトからコピーしたセルを貼り付けてください。|스프레드시트에서 복사한 셀을 여기에 붙여넣으세요.
+load|载入表格|Load table|読み込む|표 불러오기
+demo|试用示例订单|Try sample orders|注文サンプルを試す|주문 예시 체험
+sample|示例订单|Sample orders|注文サンプル|주문 예시
+pasted|粘贴的表格|Pasted table|貼り付けた表|붙여넣은 표
+dropNow|松开载入文件|Release to open|離して開く|놓아서 열기
+local|本机处理|On device|この端末|기기에서 처리
+online|使用模型|Use AI|AI を使う|AI 사용
+onlineName|AI 规划|AI planner|AI プラン|AI 계획
+command|输入任务|Describe a task|操作を入力|작업 입력
+placeholder|想怎么处理表格？可以打字，也可以说话。|What would you like to do? Type or speak.|表をどう編集しますか？文字でも音声でも入力できます。|표를 어떻게 바꿀까요? 입력하거나 말해 보세요.
+readyText|输入下一步，或点上方的建议|Type the next step or choose a suggestion|次の操作を入力するか、候補を選んでください|다음 작업을 입력하거나 위의 제안을 선택하세요
+offlineText|输入下一步，例如把 B2 改成 20|Try changing B2 to 20 with B2 = 20|次の操作を入力　例　B2 = 20|다음 작업을 입력하세요. 예시 B2 = 20
+draftHint|仅修改草稿|Draft only|下書きのみ|초안만 수정
+editHint|转写后可编辑|Edit before sending|送信前に編集可|보내기 전에 수정 가능
+actions|操作|Actions|操作|작업
+pin|窗口置顶|Keep on top|最前面に固定|항상 위에
+unpin|取消置顶|Unpin window|固定を解除|고정 해제
+more|更多选项|More options|その他|더 보기
+undo|撤销|Undo|元に戻す|실행 취소
+redo|重做|Redo|やり直す|다시 실행
+copy|另存副本|Save a copy|コピーを保存|사본 저장
+saveMenu|其他保存方式|Save options|保存オプション|저장 옵션
+replace|备份并写回原表|Back up and replace original|バックアップして上書き|백업 후 원본에 반영
+review|查看改动|Review changes|変更を確認|변경 내용 보기
+diff|{0} 处改动|{0} changes|変更 {0} 件|변경 {0}개
+diffOne|1 处改动|1 change|変更 1 件|변경 1개
+diffOn|只看改动|Changed rows only|変更行のみ|변경된 행만
+all|显示全部|Show all|すべて表示|전체 보기
+grid|表格草稿|Spreadsheet draft|表の下書き|스프레드시트 초안
+noRows|没有可显示的数据行。请检查表头。|No rows to show. Check the header row.|表示するデータがありません。見出し行を確認してください。|표시할 데이터가 없습니다. 머리글 행을 확인하세요.
+prev|上一页|Previous page|前のページ|이전 페이지
+next|下一页|Next page|次のページ|다음 페이지
+rows|{0} 行|{0} rows|{0} 行|{0}행
+row|第 {0} 行|Row {0}|{0} 行目|{0}행
+header|选择表头行|Choose header row|見出し行を選択|머리글 행 선택
+chooseSheet|切换工作表|Switch sheet|シートを切り替える|시트 전환
+before|原值|Original|変更前|원래 값
+after|新值|New|変更後|새 값
+emptyCell|空白|Blank|空白|빈칸
+computedCell|随来源列重算|Recalculated from source columns|元の列から再計算|원본 열에 따라 다시 계산
+applicable|载入成功，尚未改动原表|Loaded. Original unchanged.|読み込みました。元の表は変更されていません。|표를 불러왔어요. 원본은 그대로입니다.
+enter|回车预览|Enter to preview|Enter でプレビュー|Enter로 미리 보기
+send|预览操作|Preview task|操作をプレビュー|작업 미리 보기
+mic|按住说话，或单击开始与结束|Hold to talk or click to start and stop|長押しで話す、またはクリックで開始・終了|길게 눌러 말하거나 클릭해서 시작 및 완료
+starting|正在打开麦克风…|Starting microphone…|マイクを起動中…|마이크를 여는 중…
+listening|正在听|Listening|録音中|듣는 중
+decoding|本机转写中…|Transcribing locally…|端末で文字起こし中…|기기에서 음성을 변환하는 중…
+voiceReview|已转写，确认后按回车|Check the transcript, then press Enter|内容を確認して Enter|내용을 확인한 후 Enter를 누르세요
+finish|结束录音|Finish recording|録音を終了|녹음 완료
+dismiss|关闭|Close|閉じる|닫기
+cancel|取消|Cancel|キャンセル|취소
+stop|停止|Stop|停止|중지
+working|正在处理…|Working…|処理中…|처리 중…
+done|完成|Done|完了|완료
+saved|已保存副本「{0}」|Copy saved as “{0}”|「{0}」にコピーを保存しました|사본 “{0}” 저장 완료
+backed|已写回，备份为「{0}」|Original updated. Backup “{0}”|上書きしました。バックアップ「{0}」|원본에 반영했어요. 백업 “{0}”
+show|打开文件夹|Show folder|フォルダを開く|폴더 열기
+language|界面语言|Language|表示言語|표시 언어
+guide|使用帮助|Quick guide|使い方|사용 방법
+close|关闭这份表格|Close spreadsheet|この表を閉じる|이 표 닫기
+extensions|本地扩展|Local extensions|ローカル拡張|로컬 확장
+addExt|载入扩展|Load extension|拡張を読み込む|확장 불러오기
+remove|移除|Remove|削除|제거
+aboutExt|可以载入 .snapling-action 计算插件或带轻划操作的 SKILL.md。仅本窗口生效。|Load a .snapling-action calculation or a SKILL.md with Snapling steps. It stays in this window only.|.snapling-action または軽量な操作を含む SKILL.md を読み込めます。このウィンドウでのみ有効です。|.snapling-action 또는 Snapling 작업이 포함된 SKILL.md를 이 창에서만 불러옵니다.
+reviewExt|确认载入扩展|Review extension|拡張を確認|확장 확인
+wasm|受限计算|Sandboxed calculation|制限付き計算|제한된 계산
+skill|本地步骤|Local recipe|ローカル手順|로컬 작업 순서
+extNote|只能在草稿上运行指定操作，没有文件和网络权限。|Only the listed draft operations are allowed. No file or network access.|下書き上の指定された操作のみ実行可能。ファイルとネットワークへのアクセスはありません。|초안에서 지정된 작업만 실행할 수 있습니다. 파일 및 네트워크 접근 권한은 없습니다.
+added|已载入，可从「操作」中使用|Loaded. Open Actions to use it.|読み込みました。「操作」から使用できます。|불러왔어요. 작업 메뉴에서 사용하세요.
+share|发送给模型前确认|Review before sending|送信前の確認|모델에 전송하기 전 확인
+shareNote|以下内容会发给所选模型，可能消耗额度。不会附带其他行、音频或文件路径。|Only the following data and a fixed instruction go to the selected model. Usage may cost money. No other rows, audio or file paths.|以下の内容と固定の指示のみを選択したモデルに送信します。料金が発生する場合があります。他の行、音声、ファイルパスは送りません。|아래 정보와 고정 지시문만 선택한 모델로 보냅니다. 비용이 발생할 수 있습니다. 다른 행, 음성, 파일 경로는 전송하지 않습니다.
+sendOnce|仅发送这一次|Send once|今回のみ送信|이번만 전송
+onlineHint|发送前会确认|Confirm before sending|送信前に確認|전송 전 확인
+help1|拖入表格，或在 Excel、WPS 里复制数据后粘贴。轻划读取磁盘上已保存的版本。|Drop a file or paste cells copied from your spreadsheet. Opening a file reads its saved version.|表をドロップするか、コピーしたセルを貼り付けます。ファイルは保存済みの内容を読み込みます。|파일을 놓거나 복사한 셀을 붙여넣으세요. 파일은 저장된 버전으로 열립니다.
+help2|单击单元格直接输入，按回车确认。点表格左上角可改表头行。浅绿色表示已改动，点改动数量可筛选。|Select a cell and type. Enter confirms. Choose the header in the top left. Mint cells have changed. Filter with the change count.|セルを選び、入力後 Enter で確定。表の左上から見出し行を変更できます。薄緑は変更箇所です。変更件数で絞り込めます。|셀을 선택해 입력하고 Enter로 확인하세요. 왼쪽 위에서 머리글을 설정하고 변경 개수를 눌러 연녹색 셀을 찾을 수 있어요.
+help3|本机支持清理、补空白、标记重复、替换和列计算。语音只转成可编辑文字。现有公式不会在轻划中执行。|Local commands trim, fill blanks, flag duplicates, replace text and calculate columns. Speech produces editable text. Existing formulas are never executed here.|端末上で空白除去、空欄補完、重複確認、置換、列計算ができます。音声は編集可能な文字になります。元の数式は実行しません。|공백 정리, 빈칸 채우기, 중복 표시, 바꾸기, 열 계산을 지원합니다. 음성은 수정 가능한 텍스트로 바뀝니다. 기존 수식은 실행하지 않습니다.
+sampleCommands|清理首尾空格；把空白运费填成 8\n实付 = 单价 × 数量 + 运费\n运费 6 元，满 100 包邮|Trim spaces; Fill blank Shipping with 8\nTotal = Price * Qty + Shipping\nShipping 6, free from 100|前後の空白を削除、送料の空欄を8で埋める\n支払額 = 単価 × 数量 + 送料\n送料6、100以上で無料|앞뒤 공백 제거; 배송비 빈칸을 8로 채우기\n결제액 = 단가 × 수량 + 배송비\n배송비 6, 100 이상 무료
+shortcuts|打开　Ctrl + O　　保存副本　Ctrl + S\n麦克风　Alt + M　　停止　Esc|Open　Ctrl + O　　Save copy　Ctrl + S\nMicrophone　Alt + M　　Cancel　Esc|開く　Ctrl + O　　コピーを保存　Ctrl + S\nマイク　Alt + M　　中止　Esc|열기　Ctrl + O　　사본 저장　Ctrl + S\n마이크　Alt + M　　중지　Esc
+trim|清理首尾空格|Trim whitespace|前後の空白を削除|앞뒤 공백 제거
+fill|填补空白|Fill blanks|空欄を埋める|빈칸 채우기
+assign|设置整列|Set column|列を設定|열 값 설정
+set|编辑单元格|Edit a cell|セルを編集|셀 수정
+substitute|替换文字|Replace text|文字を置換|텍스트 바꾸기
+calculate|计算新列|Calculate column|列を計算|열 계산
+shipping|满额包邮|Free shipping threshold|送料無料の条件|무료 배송 기준
+duplicates|标记重复|Flag duplicates|重複を確認|중복 표시
+extension|计算插件|Calculation plugin|計算プラグイン|계산 플러그인
+chooseColumn|选择列|Choose column|列を選択|열 선택
+allColumns|所有可编辑列|All editable columns|編集可能な列すべて|편집 가능한 모든 열
+targetColumn|结果列名|Result column|結果の列名|결과 열 이름
+sourceColumn|要检查的列|Column to check|確認する列|확인할 열
+value|要填写的值|Value|入力する値|입력할 값
+from|查找内容|Find|検索する文字|찾을 내용
+to|替换为|Replace with|置換後|바꿀 내용
+expression|计算方式|Expression|計算式|계산식
+mathNote|点列名插入。支持加减乘除、百分比和括号，结果保留两位小数。|Choose a column to insert it. Use + − × ÷, percentages and parentheses. Results round to two decimals.|列名をクリックして挿入。四則演算、百分率、括弧を利用できます。結果は小数第 2 位に丸めます。|열 이름을 눌러 추가하세요. 사칙연산, 백분율과 괄호를 지원하며 소수 둘째 자리까지 반올림합니다.
+preview|预览改动|Preview changes|変更をプレビュー|변경 미리 보기
+dupLabel|重复|Duplicate|重複|중복
+dupCol|查重|Check|確認|확인
+calcCol|计算结果|Result|計算結果|계산 결과
+editFirst|先按回车确认编辑，或按 Esc 取消。|Press Enter to finish editing, or Esc to cancel.|Enter で編集を確定するか、Esc で取り消してください。|Enter로 편집을 마치거나 Esc로 취소하세요.
+multiline|此单元格含换行，请在原表中编辑，避免丢失内容。|Edit multi-line cells in the original to preserve line breaks.|改行を保持するため元の表で編集してください。|줄바꿈이 있는 셀은 원본에서 편집하세요.
+excel|从 Excel 读取|From Excel|Excel から|Excel에서 읽기
+fromExcel|选择已打开的工作簿|Choose an open workbook|開いているブックを選択|열린 통합 문서 선택
+excelNote|读取所选本地 XLSX 的已保存版本，定位到当前工作表。编辑后另存为副本。|Reads the saved local XLSX and selects its active sheet. Edits are saved as a copy.|ローカル XLSX の保存済みの内容を読み、現在のシートを表示します。変更はコピーに保存します。|저장된 로컬 XLSX에서 현재 시트를 엽니다. 편집은 사본에 저장됩니다.
+excelSnapshot|来自 Excel · 已保存的快照，只能另存副本|Excel snapshot · Save as a copy|Excel の保存済みデータ・コピーに保存|Excel에 저장된 내용 · 사본으로 저장
+excelNone|未找到打开的 Excel 工作簿。也可以拖入文件或粘贴选区。|No open Excel workbook found. Drop a file or paste cells instead.|Excel のブックが見つかりません。ファイルをドロップするか、表を貼り付けてください。|열린 Excel 통합 문서가 없습니다. 파일을 끌어 놓거나 셀을 붙여 넣으세요.
+excelUnsaved|Excel 中还有未保存的改动。请先保存，或直接粘贴选区。|Save pending edits in Excel first, or paste the selected cells.|Excel に未保存の変更があります。保存するか、セルを貼り付けてください。|Excel에 저장되지 않은 변경 사항이 있습니다. 먼저 저장하거나 셀을 붙여 넣으세요.
+excelBusy|窗口已切换或 Excel 正忙，请结束编辑后重新选择。|Excel is busy or the window changed. Finish editing and choose again.|Excel が使用中か、ウィンドウが変わりました。編集を終え、選び直してください。|Excel이 사용 중이거나 창이 바뀌었습니다. 편집을 마치고 다시 선택하세요.
+excelLocal|仅支持已保存的本地 XLSX。云端表格可以复制选区后粘贴。|Select a saved local XLSX. For cloud files, copy and paste cells.|保存済みのローカル XLSX を選択してください。クラウドの場合はセルを貼り付けてください。|저장된 로컬 XLSX를 선택하세요. 클라우드 파일은 셀을 복사해 붙여 넣으세요.
+mcp|本机 MCP|Local MCP|ローカル MCP|로컬 MCP
+mcpPrompt|连接本机服务|Use a local service|ローカルサービスを使う|로컬 서비스 사용
+mcpDescription|仅支持提供 snapling_sheet_plan 的本机服务。填写已有服务的端口，本次窗口有效。发送前会再次确认。|Requires a local service with snapling_sheet_plan. Set its port for this window. Each request needs your approval.|snapling_sheet_plan を提供するローカルサービスのポートを入力します。このウィンドウのみ有効で、送信ごとに確認します。|snapling_sheet_plan을 제공하는 로컬 서비스의 포트를 입력하세요. 현재 창에만 적용되며 매번 전송을 확인합니다.
+mcpPortLabel|本机端口|Local port|ポート|포트
+mcpPort|请输入 1024 到 65535 之间的端口号。|Enter a port from 1024 to 65535.|1024～65535 のポートを指定してください。|1024~65535 사이의 포트를 입력하세요.
+mcpShare|确认调用本机服务|Approve local service call|ローカル呼び出しの確認|로컬 호출 확인
+mcpNote|会把下列数据交给该服务的 snapling_sheet_plan。服务能自行联网，请确认你信任它。不会附带其他行、音频、密钥或文件路径。|These fields go to snapling_sheet_plan. Only use a trusted service. It can access the network independently. No additional rows, audio, keys or paths are attached.|下記の情報を snapling_sheet_plan に渡します。外部通信できるため、信頼するサービスのみご利用ください。他の行、音声、キー、パスは添付しません。|아래 정보를 snapling_sheet_plan에 전달합니다. 자체적으로 네트워크에 접근할 수 있으므로 신뢰하는 서비스만 이용하세요. 다른 행, 음성, 키, 파일 경로는 포함하지 않습니다.
+mcpFailed|本机服务没有响应，请检查端口和服务状态。|Check the local service and its port.|サービスとポートを確認してください。|로컬 서비스와 포트를 확인하세요.
+mcpProtocol|服务未提供兼容的表格操作，草稿未改动。|No compatible spreadsheet plan. Draft unchanged.|互換性のある操作がありません。下書きは変更されていません。|호환되는 작업을 받지 못했습니다. 초안은 그대로입니다.
+sentFields|查看完整发送内容|View exact task data|送信データの詳細|전체 전송 데이터 보기
+inspect|检查表格|Check table|表を確認|표 검사
+aggregate|汇总一列|Column summary|列を集計|열 요약
+statsTitle|{0} · 汇总|{0} · Summary|{0} の集計|{0} 요약
+inspectTitle|已检查 {0} 行|Checked {0} rows|{0} 行を確認|{0}개 행 검사 완료
+clean|可编辑区域没有发现空白或首尾空格。|No blanks or outer spaces in the editable area.|編集可能な範囲に空欄や前後の空白はありません。|편집 가능한 영역에 빈칸이나 앞뒤 공백이 없습니다.
+blanks|空白 {0} 处|{0} blank|空欄 {0} 件|빈칸 {0}개
+edges|首尾空格 {0} 处|{0} with outer spaces|前後に空白 {0} 件|앞뒤 공백 {0}개
+skipped|跳过 {0} 个只读单元格|{0} read-only skipped|読み取り専用 {0} 件を除外|읽기 전용 {0}개 제외
+nonNumbers|非数字 {0} 处|{0} non-numeric|数値以外 {0} 件|숫자가 아닌 셀 {0}개
+numericRows|计入 {0} 个数值|{0} values included|対象の数値 {0} 件|숫자 {0}개 포함
+statsNote|只统计可见、可读取的数值。不同币种不会自动换算。|Visible, readable numbers only. No currency conversion.|表示中の読み取り可能な数値のみ集計します。通貨の換算は行いません。|표시된 읽을 수 있는 숫자만 포함하며 통화 변환은 하지 않습니다.
+sum|合计|Sum|合計|합계
+average|平均值|Average|平均|평균
+min|最小值|Minimum|最小|최소
+max|最大值|Maximum|最大|최대
+chooseCell|请先点一下要修改的单元格。|Select the cell to change first.|編集するセルを選択してください。|변경할 셀을 먼저 선택하세요.
+context|无法确定要改哪一步，请指明列名或单元格。|Specify the column or cell to correct.|変更する列またはセルを指定してください。|수정할 열이나 셀을 지정하세요.
+unknownSheet|请使用完整的工作表名称。|Use the exact sheet name.|シート名を正確に指定してください。|정확한 시트 이름을 입력하세요.
+corrected|已更正|Corrected|修正済み|수정 완료
+location|位置|Cell|セル|셀
+earlier|前几次操作|Earlier edits|これまでの操作|이전 작업
+goTo|定位到 {0}|Go to {0}|{0} へ移動|{0} 셀로 이동
+affected|当前工作表|Current sheet|現在のシート|현재 시트
+recalc|已自动重算|Recalculated|再計算しました|자동으로 다시 계산됨
+steps|本次操作|Latest edits|今回の操作|최근 작업
+rules|联动列|Linked columns|連動する列|연동된 열
+changedHint|浅绿色为改动，单击可编辑|Mint marks changes. Click to edit.|薄緑は変更箇所です。クリックして編集。|연녹색 셀은 변경된 값입니다. 클릭해서 수정하세요
+stepHelp|在草稿内随输入重算，导出为数值。|Recalculates in this draft and exports as values.|下書き内で再計算し、値として保存します。|초안에서 다시 계산하며 값으로 저장합니다.
+hidden|未显示隐藏行或列，批量处理会跳过它们。|Hidden rows or columns are omitted and skipped.|非表示の行や列は処理の対象外です。|숨긴 행과 열은 건너뜁니다.
+active|已在草稿完成|Applied to draft|下書きに反映しました|초안에 적용됨
+invalid|这项操作暂时不可用，请检查输入。|Check the input and try again.|入力内容を確認してやり直してください。|입력 내용을 확인하고 다시 시도하세요.
+format|请选择 XLSX、UTF-8 CSV 或 TSV 表格。|Choose XLSX, UTF-8 CSV or TSV.|XLSX、UTF-8 の CSV または TSV を選んでください。|XLSX, UTF-8 CSV 또는 TSV를 선택하세요.
+read|文件无法读取，请检查路径和访问权限。|Check the file location and access permissions.|ファイルの場所とアクセス権を確認してください。|파일 위치와 접근 권한을 확인하세요.
+workbook|无法读取工作簿，请检查格式或另存为普通 XLSX。|Check the file or save it as a standard XLSX.|通常の XLSX として保存し直してください。|일반 XLSX 파일로 다시 저장하세요.
+empty|缺少数据行，请检查表头。|No data rows. Check the header.|データ行がありません。見出しを確認してください。|데이터 행이 없습니다. 머리글을 확인하세요.
+noBook|先打开表格或载入示例。|Open a file or the sample first.|ファイルまたはサンプルを開いてください。|파일 또는 예시를 먼저 여세요.
+tooBig|超出处理上限，请拆分表格或缩短输入。|Split the table or shorten the input.|表を分割するか、入力を短くしてください。|표를 나누거나 입력을 줄이세요.
+save|保存失败，请检查文件夹权限或另选位置。|Check write permissions or choose another folder.|書き込み権限を確認するか、別の場所を選んでください。|쓰기 권한을 확인하거나 다른 폴더를 선택하세요.
+exists|文件已存在，请换个名称保存副本。|File exists. Use a new name for the copy.|同名のファイルがあります。別の名前を付けてください。|파일이 이미 있습니다. 사본 이름을 변경하세요.
+verify|输出复查未通过，请保留原表并检查数据。|Verification failed. Keep the original and review the data.|出力の確認に失敗しました。原本を保管して内容を確認してください。|검증에 실패했습니다. 원본을 보관하고 데이터를 확인하세요.
+conflict|原文件已在别处更改，请另存副本或重新打开。|The source has changed. Save a copy or reopen it.|元のファイルが変更されました。別名で保存するか開き直してください。|원본이 변경되었습니다. 사본을 저장하거나 다시 여세요.
+busyFile|文件可能被占用或只读，请关闭文件后重试或另存副本。|Close the open file or save a copy. The original may be locked.|元のファイルを閉じるか、コピーを保存してください。|열려 있는 파일을 닫거나 사본을 저장하세요.
+unsafeBook|工作簿包含外部数据、嵌入对象或不支持的内容。请复制需要的单元格。|This workbook has external or unsupported content. Paste the cells you need.|外部データや未対応の内容があります。必要なセルを貼り付けてください。|외부 또는 지원하지 않는 콘텐츠가 있습니다. 필요한 셀만 붙여넣으세요.
+dirty|已有改动，撤销后再切换表头。|Undo edits before changing the header.|見出し行を変える前に変更を取り消してください。|변경 사항을 취소한 후 머리글을 바꾸세요.
+column|找不到对应的列，请核对列名或改用 @A 这样的列号。|Check the column name or use a reference such as @A.|列名を確認するか @A のような列番号を使用してください。|열 이름을 확인하거나 @A처럼 열 번호를 사용하세요.
+ambiguous|有同名列，请用 @A 这样的列号。|Duplicate headers. Refer to columns as @A, @B, etc.|同じ見出しが複数あります。@A などで指定してください。|열 이름이 중복됩니다. @A처럼 지정하세요.
+rowError|这行不可编辑，请确认行号和表头。|Check the row number and header.|行番号と見出しを確認してください。|행 번호와 머리글을 확인하세요.
+locked|已保护公式、日期、合并单元格或只读区域。请换一列。|Formula, date, merged or protected cell. Choose another column.|数式、日付、結合、保護セルです。別の列を選んでください。|수식, 날짜, 병합 또는 보호된 셀입니다. 다른 열을 선택하세요.
+computed|这一列会自动计算，请修改来源列或计算方式。|Edit the source or calculation for this linked column.|元の列または計算式を変更してください。|연동된 열입니다. 원본 열이나 계산식을 수정하세요.
+cycle|计算会形成循环引用，请换一个结果列。|Circular dependency. Choose another result column.|循環参照です。別の結果列を選択してください。|순환 참조입니다. 다른 결과 열을 선택하세요.
+missingValue|缺少参与计算的值，请先补空白。|Fill blank inputs before calculating.|空欄を埋めてから計算してください。|계산하기 전에 빈칸을 채우세요.
+number|数值或精度超出范围，请核对数据。|Check the number and its precision.|数値と桁数を確認してください。|숫자와 자릿수를 확인하세요.
+mathError|请检查计算方式，只支持列名、数字和四则运算。|Check the expression. Use headers, numbers and arithmetic.|式を確認してください。列名、数値、四則演算が使えます。|계산식을 확인하세요. 열 이름, 숫자 및 사칙연산을 사용할 수 있습니다.
+zero|除数为零，请检查数据。|Cannot divide by zero.|ゼロで割ることはできません。|0으로 나눌 수 없습니다.
+tooMany|请把任务拆成更少的步骤。|Use fewer steps in this task.|操作を少ない手順に分けてください。|작업을 더 적은 단계로 나누세요.
+unknown|本机没读懂这句。可选「操作」或交给模型理解。|Local rules could not match this. Choose Actions or use AI.|端末で認識できません。「操作」または AI を使ってください。|기기에서 이해하지 못했어요. 작업 메뉴나 AI를 사용하세요.
+unchanged|已经符合要求，没有新改动。|Already matches. Nothing changed.|すでに条件を満たしており、変更はありません。|이미 조건에 맞습니다. 변경된 내용이 없습니다.
+history|没有可恢复的操作。|No more changes to restore.|これ以上戻せません。|복원할 작업이 없습니다.
+stale|表格或配置已经变化，请重新确认。|The sheet or settings changed. Review and try again.|表または設定が変わりました。もう一度確認してください。|표 또는 설정이 변경되었습니다. 다시 확인하세요.
+cancelled|已取消|Cancelled|キャンセルしました|취소됨
+busy|当前操作结束后再试。|Try again when the current task finishes.|処理が終わってからお試しください。|현재 작업이 끝나면 다시 시도하세요.
+oneFile|每次只打开一个文件。|Open one file at a time.|一度に 1 ファイルずつ開いてください。|한 번에 한 파일만 여세요.
+noModel|请先在轻划的模型设置中选择服务。|Choose a provider in Snapling model settings first.|Snapling のモデル設定でサービスを選択してください。|먼저 Snapling 모델 설정에서 서비스를 선택하세요.
+modelFailed|模型请求失败，请检查网络和模型设置。|Check your network and model settings.|ネットワークとモデル設定を確認してください。|네트워크와 모델 설정을 확인하세요.
+modelKey|无法读取所选模型的密钥，请检查轻划设置。|Check the saved key in Snapling settings.|Snapling の設定で保存したキーを確認してください。|Snapling 설정에서 저장한 키를 확인하세요.
+headers|表头过长或含特殊字符，请缩短或改用本机操作。|Check column headers or use local actions.|列見出しを確認するか、端末の操作を使ってください。|머리글을 확인하거나 기기 작업을 사용하세요.
+modelOutput|模型未返回支持的操作，草稿未更改。|Unsupported model response. Draft unchanged.|モデルの操作が未対応です。下書きは変更されていません。|지원하지 않는 모델 응답입니다. 초안은 변경되지 않았어요.
+pluginFormat|不是支持的计算插件或轻划技能。|Unsupported action plugin or skill.|未対応の計算プラグインまたはスキルです。|지원하지 않는 계산 플러그인 또는 스킬입니다.
+pluginMissing|请先载入对应的扩展。|Load the required extension first.|先に必要な拡張を読み込んでください。|필요한 확장을 먼저 불러오세요.
+pluginDuplicate|扩展已存在或达到窗口上限。|This extension is loaded or the session is full.|読み込み済み、または拡張数の上限です。|확장이 이미 존재하거나 한도에 도달했습니다.
+pluginTrap|计算越界或超时，已停止插件。|The plugin hit its limits and was stopped.|実行制限に達したためプラグインを停止しました。|계산 한도를 초과해 플러그인을 중지했어요.
+pluginUsed|当前表格或历史记录仍需要这个扩展。|The table or undo history still needs this extension.|この拡張は表または履歴で使用中です。|표 또는 실행 취소 기록에서 이 확장을 사용 중입니다.
+speechModel|未找到完整的本地语音组件，可继续打字。|Local speech files are unavailable. You can still type.|音声コンポーネントがありません。文字入力は使用できます。|로컬 음성 구성 요소가 없습니다. 텍스트 입력은 가능합니다.
+microphone|无法打开麦克风，请检查设备和麦克风权限。|Check microphone access and the input device.|入力機器とマイクの権限を確認してください。|입력 장치와 마이크 권한을 확인하세요.
+silence|没有听清，请再试一次。|No clear speech. Try again.|聞き取れませんでした。もう一度お試しください。|잘 들리지 않았습니다. 다시 시도하세요.
+speechInput|语音无法识别，可重试或打字。|Could not transcribe. Try again or type.|文字起こしできません。再試行するか入力してください。|음성을 인식하지 못했습니다. 다시 시도하거나 입력하세요.
+speechTimeout|语音识别超时，请缩短录音。|Try a shorter recording.|録音時間を短くしてください。|더 짧게 녹음해 보세요.
+`.trim().split('\n').reduce((out,s)=>{
+  const [k,...v]=s.split('|'); if(!k||out[k]||v.length!==4) throw Error('locale '+k);
+  out[k]=v.map(s=>s.replaceAll('\\n','\n')); return out;
+},Object.create(null));
+let lang=0;
+const t=(k,...args)=>(labels[k]||labels.invalid)[lang].replace(/\{(\d+)\}/g,(_,i)=>args[i]??'');
+const message=code=>t(({row:'rowError',expression:'mathError',steps:'tooMany'})[code]||code);

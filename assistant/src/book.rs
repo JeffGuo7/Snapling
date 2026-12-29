@@ -17,6 +17,7 @@ pub struct Book {
     pub name: String,
     pub path: Option<PathBuf>,
     source: Option<Vec<u8>>,
+    copy_only: bool,
     pub digest: Option<[u8; 32]>,
 }
 impl Book {
@@ -98,6 +99,7 @@ impl Book {
             name: String::new(),
             path: None,
             source,
+            copy_only: false,
             digest: None,
         })
     }
@@ -110,8 +112,14 @@ impl Book {
     pub fn changed(&self) -> usize {
         self.sheets.iter().map(|g| g.draft.changes.len()).sum()
     }
+    pub fn restrict_to_copy(&mut self) {
+        self.copy_only = true;
+    }
+    pub fn copy_only(&self) -> bool {
+        self.copy_only
+    }
     pub fn can_replace(&self) -> bool {
-        self.path.is_some() && self.source.is_some()
+        !self.copy_only && self.path.is_some() && self.source.is_some()
     }
     pub fn export(&self) -> Result<Vec<u8>> {
         let bytes = match self.source.as_ref() {

@@ -67,7 +67,6 @@ fn samples(mut input: impl Read) -> Result<(i32, Vec<f32>)> {
 }
 
 fn recognize() -> Result<String> {
-    let (rate, samples) = samples(io::stdin().lock())?;
     let root = std::env::current_exe()
         .map_err(|_| "speechModel")?
         .with_file_name("sensevoice");
@@ -80,6 +79,9 @@ fn recognize() -> Result<String> {
     config.model_config.tokens = Some(verify(&root, TOKENS)?);
     config.model_config.num_threads = 3;
     let recognizer = OfflineRecognizer::create(&config).ok_or("speechModel")?;
+    // The parent starts this worker on microphone activation so model loading
+    // overlaps speech. Dropping the parent pipe cancels a pending request.
+    let (rate, samples) = samples(io::stdin().lock())?;
     let stream = recognizer.create_stream();
     stream.accept_waveform(rate, &samples);
     recognizer.decode(&stream);

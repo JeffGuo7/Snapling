@@ -75,6 +75,7 @@ function layout() {
     else {
         for (const [id,key] of [["home","首页"],["plugins","插件管理"],["store","插件商店"],["prefs","设置"]])
             btn(tabs,key,()=>navigate(id),section === id ? "active" : "");
+        if (section === "home" && state.assistant) btn(actions,"助手",()=>run("assistant",{text:query.value}),"ghost","轻划助手");
         if (section === "home") btn(actions,state.list ? "▦" : "☷",()=>saveLayout(!state.list,state.order),"ghost",state.list ? "宫格" : "列表");
         if (section === "store") {
             const pick=node("select",actions);
@@ -232,6 +233,7 @@ async function search(preserve=false) {
     const all = section === "store" ? state.store : items();
     const index=new Map(all.map(p=>[p.id,p]));
     rows = result.ids.map(id=>index.get(id)).filter(Boolean);
+    if(result.assistant)rows.push({assistant:true,icon:109,name:tr("轻划助手"),summary:tr("用文字或语音处理表格")});
     if (section === "home" && text.trim()) rows.push({...items().find(p=>p.id==="translate"),summary:text,instant:true});
     if(current && index.has(current))selected=Math.max(0,rows.findIndex(p=>p.id===current));
     selected = Math.max(0,Math.min(selected,rows.length-1));
@@ -312,6 +314,7 @@ function activate(p) {
         if (p.status!=="需升级轻划") change("install",p.id);
         return;
     }
+    if(p.assistant)return run("assistant");
     if (p.id==="tools" || p.id==="library") return navigate(p.mode);
     if(p.mode==="component")return run("component",{id:p.id});
     tool=p;epoch++;searchToken++;
@@ -691,6 +694,7 @@ document.addEventListener("keydown",async e=>{
         e.preventDefault();
         const token=searchToken;
         const typed=query.value;
+        if(e.shiftKey && (e.ctrlKey||e.metaKey) && section==="home" && state.assistant)return run("assistant",{text:typed});
         if(typed.trim() && section==="home" && (e.ctrlKey||e.metaKey))return activate({...state.items[0],instant:true});
         if(pending.size || scheduledSearch){clearTimeout(scheduledSearch);scheduledSearch=0;await search();if(query.value!==typed||searchToken!==token+1)return}
         activate(rows[selected]);

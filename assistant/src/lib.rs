@@ -2,6 +2,7 @@
 #![deny(unsafe_code)]
 pub mod action;
 mod compute;
+pub mod conversation;
 pub mod grid;
 pub mod registry;
 mod sandbox;
