@@ -55,7 +55,7 @@
   "network": "LAN",
   "start": "Get started",
   "release": "What’s new in {version}?",
-  "releaseDetail": "Try the first macOS and Linux previews. Grid ordering, the Plugin Store, file tools and four languages now span all three platforms. Windows updates in-app. Mac and Linux link to the release page for updates.",
+  "releaseDetail": "Search the store with multiple keywords. Add File search, Recent screenshots or Clipboard shelf, and read QR codes from images offline. The Mac and Linux previews show the cached catalog while it refreshes.",
   "notes": "Release notes",
   "legacy": "Plugins for 0.8",
   "signature": "This installer is unsigned. Compare the SHA-256 of your download with the value below.",

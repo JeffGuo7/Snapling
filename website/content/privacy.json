@@ -23,7 +23,7 @@
       ],
       [
         "可选插件与局域网",
-        "打开或刷新插件商店时，轻划会向 plugins.snapling.net 请求目录并缓存在本机。安装或更新时只请求所选插件的文件。搜索词和已安装列表留在本机。本地插件处理你提供的数据。库存核对在本机读取选定的表格，按你的操作写出结果。只有主动开始局域网传输才会建立共享。网络内能访问共享地址并持有链接的人可收发文件。此通道使用未加密的 HTTP，请仅在可信网络使用，勿分享敏感文件。停止共享可阻止后续访问，但不会撤回已接收的文件。"
+        "打开或刷新插件商店时，轻划会向 plugins.snapling.net 请求目录并缓存在本机。安装或更新时只请求所选插件的文件。搜索词和已安装列表留在本机。本地插件处理你提供的数据。库存核对在本机读取选定的表格，按你的操作写出结果。只有主动开始局域网传输才会建立共享。网络内能访问共享地址并持有链接的人可收发文件。此通道使用未加密的 HTTP，请仅在可信网络使用，勿分享敏感文件。停止共享可阻止后续访问，但不会撤回已接收的文件。 文件搜索和截图回看仅在所选目录内查找，预览和二维码识别在本机处理。剪贴板暂存只在内存中保留主动添加的文字，关闭工具后清空。本机诊断由你主动复制，不会自动上传。"
       ],
       [
         "更新、网站与联系",
@@ -59,7 +59,7 @@
       ],
       [
         "Optional plugins and the local network",
-        "Opening or refreshing the plugin store can fetch the catalog from plugins.snapling.net and cache it locally. Installing or updating requests the selected plugin file. Searches and the list of installed plugins stay on your device. Local plugins process your input. Inventory check reads selected tables locally and exports on request. Starting LAN transfer opens a share. Anyone with the link and network access can exchange files. Traffic uses unencrypted HTTP. Use a trusted network and avoid sensitive files. Stopping a share does not revoke files already received."
+        "Opening or refreshing the plugin store can fetch the catalog from plugins.snapling.net and cache it locally. Installing or updating requests the selected plugin file. Searches and the list of installed plugins stay on your device. Local plugins process your input. Inventory check reads selected tables locally and exports on request. Starting LAN transfer opens a share. Anyone with the link and network access can exchange files. Traffic uses unencrypted HTTP. Use a trusted network and avoid sensitive files. Stopping a share does not revoke files already received. File search and Recent screenshots scan only the selected folder and its subfolders. Image previews and QR reading run locally. Clipboard shelf keeps only manually added text in memory until you close it. Diagnostics are copied on request and never uploaded automatically."
       ],
       [
         "Updates, sites and support",
@@ -95,7 +95,7 @@
       ],
       [
         "プラグインと LAN",
-        "ストアを開くか再読み込みすると、plugins.snapling.net から一覧を取得して端末に保存することがあります。インストールや更新時には選択したプラグインをダウンロードします。検索語と導入済みの一覧は端末内に留まります。ローカルプラグインは端末で入力を処理します。在庫照合は選択した表を読み込み、指示に応じて出力します。LAN 転送を開始するとリンクを持ちネットワークからアクセスできる人とファイルを交換できます。暗号化されていない HTTP を使うため、信頼できるネットワークに限定し、機密ファイルは扱わないでください。共有を停止しても転送済みのファイルは回収できません。"
+        "ストアを開くか再読み込みすると、plugins.snapling.net から一覧を取得して端末に保存することがあります。インストールや更新時には選択したプラグインをダウンロードします。検索語と導入済みの一覧は端末内に留まります。ローカルプラグインは端末で入力を処理します。在庫照合は選択した表を読み込み、指示に応じて出力します。LAN 転送を開始するとリンクを持ちネットワークからアクセスできる人とファイルを交換できます。暗号化されていない HTTP を使うため、信頼できるネットワークに限定し、機密ファイルは扱わないでください。共有を停止しても転送済みのファイルは回収できません。 ファイル検索と最近のスクリーンショットは選択したフォルダ以下のみを検索します。画像のプレビューと QR コードの読み取りは端末内で行います。クリップ一時保存は手動で追加したテキストだけをメモリに保持し、ツールを閉じると消去します。診断情報は操作時にコピーされ、自動送信されません。"
       ],
       [
         "更新、サイト、お問い合わせ",
@@ -131,7 +131,7 @@
       ],
       [
         "플러그인과 LAN",
-        "스토어를 열거나 새로 고치면 plugins.snapling.net에서 목록을 받아 기기에 저장할 수 있습니다. 설치나 업데이트 시 선택한 플러그인 파일을 받습니다. 검색어와 설치 목록은 기기에만 보관됩니다. 로컬 플러그인은 입력을 기기에서 처리합니다. 재고 대조는 선택한 표를 읽고 요청할 때 결과를 저장합니다. LAN 전송을 시작하면 네트워크에서 공유 주소에 접근할 수 있고 링크를 가진 사람이 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰하는 네트워크에서만 사용하고 민감한 파일은 전송하지 마세요. 공유를 중지해도 이미 전송한 파일은 회수되지 않습니다."
+        "스토어를 열거나 새로 고치면 plugins.snapling.net에서 목록을 받아 기기에 저장할 수 있습니다. 설치나 업데이트 시 선택한 플러그인 파일을 받습니다. 검색어와 설치 목록은 기기에만 보관됩니다. 로컬 플러그인은 입력을 기기에서 처리합니다. 재고 대조는 선택한 표를 읽고 요청할 때 결과를 저장합니다. LAN 전송을 시작하면 네트워크에서 공유 주소에 접근할 수 있고 링크를 가진 사람이 파일을 주고받을 수 있습니다. 암호화되지 않은 HTTP를 사용하므로 신뢰하는 네트워크에서만 사용하고 민감한 파일은 전송하지 마세요. 공유를 중지해도 이미 전송한 파일은 회수되지 않습니다. 파일 검색과 최근 스크린샷은 선택한 폴더와 하위 폴더만 검색합니다. 미리 보기와 QR 코드 인식은 기기에서 처리합니다. 클립보드 보관함은 직접 추가한 텍스트만 메모리에 보관하고 도구를 닫으면 지웁니다. 진단 정보는 요청할 때만 복사되며 자동으로 업로드되지 않습니다."
       ],
       [
         "업데이트, 웹사이트 및 문의",

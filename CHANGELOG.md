@@ -1,6 +1,6 @@
 # 轻划更新记录 · Snapling changelog
 
-## 0.14.0 · 开发中
+## [0.14.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.14.0) · 本机工具与插件商店优化
 
 - 插件商店支持跨语言多词搜索。Mac 和 Linux 先展示缓存，后台刷新目录。切换筛选和翻页时可继续用键盘操作。
 - 新增可选的文件搜索、截图回看和剪贴板暂存。二维码插件可离线读取 PNG、JPEG 中的文字二维码。
