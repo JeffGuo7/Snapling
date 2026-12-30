@@ -1,7 +1,7 @@
 //! Microphone is opened only for a single explicit gesture. This thread owns
 //! the stream; no audio callbacks, model or worker stay resident after a turn.
 #[path = "../../speech/src/protocol.rs"]
-mod protocol;
+pub(crate) mod protocol;
 use cpal::{
     Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
     traits::{DeviceTrait, HostTrait, StreamTrait},
@@ -34,6 +34,12 @@ fn program() -> Option<PathBuf> {
     if !cfg!(debug_assertions) && LISTEN_HASH.is_none() {
         return None;
     }
+    let sibling = std::env::current_exe()
+        .ok()?
+        .with_file_name(format!("snapling-listen{}", std::env::consts::EXE_SUFFIX));
+    if sibling.is_file() {
+        return Some(sibling);
+    }
     let path = std::env::current_exe()
         .ok()?
         .with_file_name("speech")
@@ -62,7 +68,9 @@ pub fn installed() -> Vec<&'static str> {
             let Some(pack) = Pack::parse(id) else {
                 return false;
             };
-            let root = exe.with_file_name(pack.dir());
+            let Some(root) = protocol::model_dir(pack, &exe) else {
+                return false;
+            };
             pack.assets(&root).into_iter().all(|(file, size, _)| {
                 root.join(file)
                     .symlink_metadata()

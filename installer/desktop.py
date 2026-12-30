@@ -11,6 +11,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+import companions
+
 ROOT = Path(__file__).resolve().parents[1]
 KERNEL = ("node", "models.json", "pi.cjs", "lan.cjs", "pdf.cjs", "PiNotices.txt")
 
@@ -46,6 +48,9 @@ def stage(dest, meta, executable_dir=None):
     binary = executable_dir or dest
     binary.mkdir(exist_ok=True)
     shutil.copy2(ROOT / "target/release/snapling", binary)
+    for name in companions.BINARIES:
+        shutil.copy2(companions.OUT / name, binary)
+    shutil.copy2(companions.OUT / "AssistantNotices.txt", dest)
     for name in KERNEL:
         shutil.copy2(ROOT / "target/pi" / name, kernel)
     shutil.copy2(ROOT / "LICENSE", dest)
@@ -75,12 +80,15 @@ def mac(folder, output, version, meta):
                 CFBundleShortVersionString=version, CFBundleVersion=version,
                 CFBundleDevelopmentRegion="en", CFBundleLocalizations=["zh_CN", "en", "ja", "ko"],
                 NSHighResolutionCapable=True, LSMinimumSystemVersion="12.0",
+                NSMicrophoneUsageDescription="Record only when you request offline Mandarin dictation.",
+                NSDesktopFolderUsageDescription="Open files you choose for a task.",
                 NSLocalNetworkUsageDescription="Share files only when you start LAN transfer.")
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     # Local testing only. Developer ID and notarization are separate release steps.
     run("codesign", "--force", "--sign", "-", resources / "kernel/node")
     run("codesign", "--force", "--sign", "-", app)
     run("codesign", "--verify", "--deep", "--strict", app)
+    companions.verify(contents / "MacOS")
     (volume / "Applications").symlink_to("/Applications")
     run("hdiutil", "create", "-volname", "Snapling", "-srcfolder", volume, "-format", "UDZO", output)
     run("hdiutil", "verify", output)
@@ -90,6 +98,7 @@ def linux(folder, output, version, meta, arch, kind):
     root = folder / "Snapling.AppDir"
     usr = root / "usr"
     stage(usr / "lib/snapling", meta)
+    companions.verify(usr / "lib/snapling")
     (usr / "bin").mkdir()
     (usr / "bin/snapling").symlink_to("../lib/snapling/snapling")
     icon = usr / "share/icons/hicolor/512x512/apps/snapling.png"
@@ -112,7 +121,7 @@ Categories=Utility;
             f"Package: snapling\nVersion: {version}\nArchitecture: {arch}\n"
             "Maintainer: Snapling <guojeff7@gmail.com>\nSection: utils\nPriority: optional\n"
             "Depends: libc6, libstdc++6, python3, python3-gi, gir1.2-gtk-3.0, "
-            "gir1.2-webkit2-4.1, zenity, curl, libsecret-tools, libxi6, libxfixes3\n"
+            "gir1.2-webkit2-4.1, libasound2t64 | libasound2, zenity, curl, libsecret-tools, libxi6, libxfixes3\n"
             "Recommends: xclip, wl-clipboard, gnome-screenshot | kde-spectacle | grim, "
             "slurp, tesseract-ocr, tesseract-ocr-eng, tesseract-ocr-chi-sim, "
             "tesseract-ocr-jpn, tesseract-ocr-kor\n"
@@ -142,7 +151,7 @@ def main():
     meta = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", triple], cwd=ROOT))
     version = next(p["version"] for p in meta["packages"] if p["id"] == meta["resolve"]["root"])
-    run("cargo", "build", "--release", "--locked")
+    companions.build()
     run("npm", "--prefix", "kernel", "run", "build")
     run("node", "kernel/check-bundle.cjs")
     output = ROOT / "dist" / f"Snapling-{version}-{arch}.{kind}"

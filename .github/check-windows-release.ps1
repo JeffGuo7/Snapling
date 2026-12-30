@@ -78,6 +78,7 @@ function Install-SnaplingRelease([string]$Folder, [string]$Version, [string]$Dig
 }
 
 $digests = @{
+    '0.15.0' = 'a3caba5156ba10984318e08a0ca19428a28c7945fc45c92e79a30ba9e0026fdc'
     '0.14.0' = 'fbb1134d921477b78f6983939dc4bec0a62b054c3ace55795f4ca14743431e2d'
     '0.13.0' = '3a342f96f5aa53f5f5b1f6245ee8a0e484883f3813e3733ec14a5f4e5004870e'
     '0.12.0' = '0709a304e03c54a3a9ef81e80c04a177f3c4af4c99344498b98b956d98d0171f'
@@ -141,6 +142,8 @@ if ($env:GITHUB_REF_TYPE -eq 'branch') {
     }
     Write-Host "Verified all $($files.Count) program files."
 }
+python -I -X utf8 installer/companions.py $dir
+if ($LASTEXITCODE) { throw 'Assistant chain or capture dispatch failed.' }
 node kernel/check-bundle.cjs "$dir\kernel"
 if ($LASTEXITCODE) { throw 'Installed kernel smoke test failed.' }
 Write-Host "Verified setup from $env:FROM_VERSION with deliberately unusable TEMP and TMP."

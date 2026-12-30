@@ -29,7 +29,7 @@ def main():
     args = parser.parse_args()
     env = os.environ.copy()
     for key in [
-        "SNAPLING_PREVIEW_SHEETS_SHA256",
+        "SNAPLING_SHEETS_SHA256",
         "SNAPLING_LISTEN_SHA256",
         "SNAPLING_ASSISTANT_SHA256",
     ]:
@@ -67,7 +67,7 @@ def main():
         shutil.copy2(args.listen, worker)
         env["SNAPLING_LISTEN_SHA256"] = digest(worker)
     if args.sheets:
-        env["SNAPLING_PREVIEW_SHEETS_SHA256"] = build(
+        env["SNAPLING_SHEETS_SHA256"] = build(
             ROOT, "snapling-assistant", "snapling-sheets"
         )
     env["SNAPLING_ASSISTANT_SHA256"] = build(ROOT, "snapling-hub", "snapling-hub")

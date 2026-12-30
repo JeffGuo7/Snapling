@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod agent;
 mod computer;
+mod import_voice;
 mod mcp;
 #[cfg(windows)]
 mod native;
@@ -161,7 +162,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 assistant.dismiss();
                 continue;
             }
-            let mut v = if req["op"] == "init" || req["op"] == "refresh" {
+            let mut v = if req["op"] == "importVoice" {
+                assistant.dismiss();
+                import_voice::select(|| signal.load(Ordering::Acquire))
+                    .map(|id| json!({"voiceReady":id}))
+                    .unwrap_or_else(|e| json!({"error":e}))
+            } else if req["op"] == "init" || req["op"] == "refresh" {
                 if req["op"] == "refresh" {
                     let old = std::mem::replace(&mut registry, registry::Registry::load());
                     registry.tools.extend(
@@ -269,7 +275,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     "dismiss" if ready => {
                         let _ = tx.try_send(v);
                     }
-                    "init" | "refresh" | "run" | "approve" if (op == "init") != ready => {
+                    "init" | "refresh" | "run" | "approve" | "importVoice"
+                        if (op == "init") != ready =>
+                    {
                         stop.store(false, Ordering::Release);
                         busy = tx.try_send(v).is_ok();
                         if !busy {

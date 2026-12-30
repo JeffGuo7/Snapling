@@ -92,3 +92,6 @@ more|更多|More|その他|더보기
 busy|任务尚未结束|Still working|処理中|작업 중
 reviewBack|返回修改|Edit|編集|수정
 dictate|语音|Dictate|音声入力|말하기
+voicePick|导入本地听写包 · 选择含 model.int8.onnx 和 tokens.txt 的文件夹|Import dictation · Choose a folder with model.int8.onnx and tokens.txt|音声入力 · model.int8.onnx と tokens.txt を含むフォルダを選択|받아쓰기 · model.int8.onnx 및 tokens.txt가 있는 폴더 선택
+voiceReady|语音包已导入，点「语音」开始听写|Pack imported. Click Dictate to start.|導入完了。音声入力を押してください|가져왔습니다. 말하기를 눌러 시작하세요
+voiceInvalid|校验未通过，请检查语音包版本或目录|Check voice pack version and folder|音声パックのバージョンとフォルダを確認してください|음성 팩 버전 및 폴더를 확인하세요

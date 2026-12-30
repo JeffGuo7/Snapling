@@ -12,4 +12,5 @@
 portable/CC-BY-4.0.txt whitespace=-blank-at-eof
 # Preserve upstream bytes checked by kernel/build.mjs.
 kernel/licenses/*.txt -text -whitespace
+installer/assistant-notices.txt -text -whitespace
 website/assets/OFL-*.txt -text -whitespace

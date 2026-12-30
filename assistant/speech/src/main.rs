@@ -55,9 +55,8 @@ fn samples(input: &[u8]) -> Result<(i32, Vec<f32>)> {
 }
 
 fn load(pack: Pack) -> Result<OfflineRecognizer> {
-    let root = std::env::current_exe()
-        .map_err(|_| "speechModel")?
-        .with_file_name(pack.dir());
+    let root = protocol::model_dir(pack, &std::env::current_exe().map_err(|_| "speechModel")?)
+        .ok_or("speechModel")?;
     let [model, tokens] = pack.assets(&root);
     let model = Some(verify(&root, model)?);
     let mut config = OfflineRecognizerConfig::default();

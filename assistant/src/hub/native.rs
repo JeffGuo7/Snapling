@@ -748,7 +748,7 @@ impl Panel {
             }
             MIC | DICTATE => {
                 if !self.has_voice {
-                    self.note(tr("speechModel"));
+                    self.request(json!({"op":"importVoice"}));
                     return;
                 }
                 self.reset();
@@ -875,6 +875,13 @@ impl Panel {
                 _ if voice => tr("microphone"),
                 _ => tr("invalid"),
             });
+            return;
+        }
+        if v["voiceReady"].is_string() {
+            self.has_voice = true;
+            self.refresh();
+            self.note(tr("voiceReady"));
+            self.focus();
             return;
         }
         if let Some(s) = v["heard"].as_str() {

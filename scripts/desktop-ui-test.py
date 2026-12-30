@@ -24,7 +24,7 @@ window.webkit = {messageHandlers:{snapling:{postMessage(data){
     calls.push(req);
     let result = {};
     if(action==="ready") result = {icons:{},state:{...window.fixture,
-        items:tools,list:false,order:[],store:[],font:18,version:"0.15.0"}};
+        items:tools,list:false,order:[],store:[],font:18,version:"0.16.0"}};
     if(action==="store") result={store:cached,refreshing:true};
     if(action==="storePoll"){
         catalog = [...cached].reverse();

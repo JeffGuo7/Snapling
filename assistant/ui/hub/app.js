@@ -256,6 +256,13 @@ window.receive = (v) => {
     draft.focus();
     return;
   }
+  if (v.voiceReady) {
+    model = v.voiceReady;
+    $('mic').title = t('mic');
+    $('mic').setAttribute('aria-label', t('mic'));
+    draft.focus();
+    return note(t('voiceReady'));
+  }
   if (v.heard !== undefined) {
     let [a, b] = position;
     const text = original.slice(0, a) + v.heard + original.slice(b);
@@ -274,7 +281,7 @@ window.receive = (v) => {
   show(v);
 };
 function listen() {
-  if (!model) return note(t('speechModel'), true);
+  if (!model) return request({ op: 'importVoice' });
   if (voice || busy) return;
   reset();
   original = draft.value;

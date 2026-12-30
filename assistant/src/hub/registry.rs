@@ -13,8 +13,8 @@ use snapling_assistant::Result;
 use std::path::{Path, PathBuf};
 
 pub const SHEETS: &str = component::SHEETS;
-const PREVIEW: Option<&str> = option_env!("SNAPLING_PREVIEW_SHEETS_SHA256");
-const PREVIEW_MANIFEST: &[u8] = include_bytes!("../../plugin/studio.sheets.snapling");
+const BUNDLED: Option<&str> = option_env!("SNAPLING_SHEETS_SHA256");
+const BUNDLED_MANIFEST: &[u8] = include_bytes!("../../plugin/studio.sheets.snapling");
 pub const ASK: &str = "system.answer";
 pub const TRANSLATE: &str = "system.translate";
 
@@ -23,7 +23,7 @@ pub enum Target {
     Local(Plugin),
     Online(String),
     Window(Plugin),
-    Preview,
+    Bundled,
     Host,
     Remote(Remote),
     Computer(Action),
@@ -107,7 +107,7 @@ impl Tool {
     }
 }
 
-fn preview_path() -> Result<PathBuf> {
+fn bundled_path() -> Result<PathBuf> {
     Ok(std::env::current_exe()
         .map_err(|_| "component")?
         .with_file_name(format!("snapling-sheets{}", std::env::consts::EXE_SUFFIX)))
@@ -166,14 +166,14 @@ impl Registry {
                 manifest: None,
             })
         }
-        // Developer lab only. Release components use signed, catalog-backed installs.
-        if PREVIEW.is_some()
+        // Use the pinned first-party sheets plugin when no catalog copy is installed.
+        if BUNDLED.is_some()
             && r.get(SHEETS).is_err()
-            && preview_path().is_ok_and(|p| p.is_file())
-            && let Ok(plugin) = Plugin::parse(PREVIEW_MANIFEST)
+            && bundled_path().is_ok_and(|p| p.is_file())
+            && let Ok(plugin) = Plugin::parse(BUNDLED_MANIFEST)
             && let Some(mut tool) = Tool::from_plugin(plugin)
         {
-            tool.target = Target::Preview;
+            tool.target = Target::Bundled;
             r.tools.push(tool);
         }
         r
@@ -258,7 +258,7 @@ impl Registry {
                 let path = self.config.as_deref().ok_or("component")?;
                 component::launch_draft(p, path, input).map_err(|_| "component")
             }
-            Target::Preview => open_preview(&preview_path()?, input),
+            Target::Bundled => open_bundled(&bundled_path()?, input),
             _ => Err("invalid"),
         }
     }
@@ -276,7 +276,7 @@ impl Registry {
             let Some(manifest) = tool.manifest.as_ref() else {
                 continue;
             };
-            if matches!(tool.target, Target::Preview) {
+            if matches!(tool.target, Target::Bundled) {
                 continue;
             }
             if snapshot.is_none() {
@@ -293,13 +293,13 @@ impl Registry {
     }
 }
 
-fn open_preview(path: &Path, input: &str) -> Result<()> {
+fn open_bundled(path: &Path, input: &str) -> Result<()> {
     use std::{
         io::Write,
         process::{Command, Stdio},
     };
     let _hold =
-        snapling::companion::verify(path, PREVIEW.ok_or("missing")?).map_err(|_| "component")?;
+        snapling::companion::verify(path, BUNDLED.ok_or("missing")?).map_err(|_| "component")?;
     let mut child = Command::new(path)
         .args([
             "--lang",

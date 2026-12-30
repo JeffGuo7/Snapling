@@ -13,8 +13,8 @@ if (!$MakeNSIS) {throw 'Install NSIS 3 or set -MakeNSIS to makensis.exe'}
 New-Item -ItemType Directory -Force -Path dist,target\redist,target\setup | Out-Null
 
 $env:CARGO_ENCODED_RUSTFLAGS='--remap-path-prefix='+$env:USERPROFILE+'=/builder'+[char]31+'--remap-path-prefix='+$pwd.Path+'=/snapling'
-cargo build --locked --release
-if ($LASTEXITCODE) {throw 'Rust build failed'}
+python -X utf8 installer/companions.py
+if ($LASTEXITCODE) {throw 'Pinned assistant build failed'}
 Copy-Item target\release\snapling.exe portable\snapling.exe
 Copy-Item assets\snapling.ico target\redist\snapling-swift.ico
 & ./installer/rust-notices.ps1
@@ -23,6 +23,10 @@ if ($LASTEXITCODE) {throw 'Run npm ci in kernel and check the Pi build'}
 
 $manifest=[ordered]@{
     'snapling.exe'='portable\snapling.exe'
+    'snapling-hub.exe'='target\redist\snapling-hub.exe'
+    'snapling-sheets.exe'='target\redist\snapling-sheets.exe'
+    'snapling-listen.exe'='target\redist\snapling-listen.exe'
+    'AssistantNotices.txt'='target\redist\AssistantNotices.txt'
     'LICENSE'='LICENSE'
     '使用说明.txt'='portable\使用说明.txt'
     '来源与许可.txt'='portable\来源与许可.txt'

@@ -69,3 +69,28 @@ impl Pack {
         files
     }
 }
+
+/// The read-only app bundle and a user's optional data have separate lifecycles.
+pub fn model_dir(pack: Pack, exe: &std::path::Path) -> Option<std::path::PathBuf> {
+    let sibling = exe.with_file_name(pack.dir());
+    if sibling.is_dir() {
+        return Some(sibling);
+    }
+    user_dir(pack)
+}
+
+pub fn user_dir(pack: Pack) -> Option<std::path::PathBuf> {
+    use std::{env::var_os, path::PathBuf};
+    #[cfg(windows)]
+    let base = PathBuf::from(var_os("LOCALAPPDATA")?).join("Snapling");
+    #[cfg(target_os = "macos")]
+    let base = PathBuf::from(var_os("HOME")?).join("Library/Application Support/Snapling");
+    #[cfg(target_os = "linux")]
+    let base = var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| Some(PathBuf::from(var_os("HOME")?).join(".local/share")))?
+        .join("snapling");
+    base.is_absolute()
+        .then(|| base.join("speech").join(pack.dir()))
+}
