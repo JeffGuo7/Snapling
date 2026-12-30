@@ -1,6 +1,8 @@
-name: Desktop assistant preview
+name: Desktop assistant
 
 on:
+  push:
+    branches: ['work/native-assistant', 'candidate/v*']
   workflow_dispatch:
   pull_request:
     paths:
@@ -25,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15-intel, macos-26, ubuntu-24.04]
+        os: [windows-latest, macos-15-intel, macos-15, ubuntu-24.04]
     defaults:
       run:
         working-directory: assistant
@@ -51,6 +53,11 @@ jobs:
       - name: Exercise the native host and integrations
         run: cargo +stable test --locked --all-targets
       - run: cargo +stable build --locked
+      - name: Exercise the native Windows task panel and a temporary MCP server
+        if: runner.os == 'Windows'
+        run: |
+          python -m pip install pywin32 psutil pillow
+          python -X utf8 qa/native_panel.py
       - name: Check macOS desktop and speech purpose strings
         if: runner.os == 'macOS'
         run: |
