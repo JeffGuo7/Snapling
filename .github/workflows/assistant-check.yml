@@ -9,6 +9,7 @@ on:
       - 'assistant/**'
       - 'src/companion.rs'
       - 'src/assistant.rs'
+      - 'src/assistant/**'
       - 'src/inventory/**'
       - '.github/workflows/assistant-check.yml'
 
@@ -53,6 +54,9 @@ jobs:
       - name: Exercise the native host and integrations
         run: cargo +stable test --locked --all-targets
       - run: cargo +stable build --locked
+      - name: Exercise inline voice-command parsing, plugin dispatch and review cancellation
+        shell: bash
+        run: python3 -I -X utf8 qa/inline.py
       - name: Exercise the native Windows task panel and a temporary MCP server
         if: runner.os == 'Windows'
         run: |

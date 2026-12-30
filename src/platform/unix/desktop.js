@@ -75,7 +75,12 @@ function layout() {
     else {
         for (const [id,key] of [["home","首页"],["plugins","插件管理"],["store","插件商店"],["prefs","设置"]])
             btn(tabs,key,()=>navigate(id),section === id ? "active" : "");
-        if (section === "home" && state.assistant) btn(actions,"助手",()=>run("assistant",{text:query.value}),"ghost","轻划助手");
+        if (section === "home" && state.assistant) {
+            const mic=btn(actions,"语音输入",()=>startTask(true),"mic","语音输入");
+            mic.title+="  Ctrl / ⌘ + M";
+            mic.setAttribute("aria-keyshortcuts","Control+m Meta+m");
+            btn(actions,"助手",()=>run("assistant",{text:""}),"ghost","轻划助手");
+        }
         if (section === "home") btn(actions,state.list ? "▦" : "☷",()=>saveLayout(!state.list,state.order),"ghost",state.list ? "宫格" : "列表");
         if (section === "store") {
             const pick=node("select",actions);
@@ -93,7 +98,96 @@ function layout() {
         btn(actions,"×",()=>send("quit"),"ghost","关闭");
     }
 }
+// Only poll while one explicit turn is running. Stale replies cannot update a
+// newer query or turn. All model output and tool descriptions are text nodes.
+let turn;
+function cancelTask(restore=true) {
+    if(!turn)return;
+    clearTimeout(turn.timer);
+    turn=null;
+    send("taskCancel");
+    if(restore){layout();notify();query.focus();onQuery()}
+}
+function showTask(message,label,action){
+    main.replaceChildren();
+    main.className="";
+    const body=node("div",main,message,"result");
+    body.setAttribute("role","status");
+    body.tabIndex=0;
+    const bar=node("div",main,undefined,"bar");
+    btn(bar,turn.done?"返回工具":"取消",()=>cancelTask());
+    if(label)btn(bar,label,action,"primary");
+}
+async function nextTask(action,data={}) {
+    const active=turn;
+    if(!active)return;
+    const r=await send(action,data);
+    if(active!==turn)return;
+    if(r.pending||r.type){
+        if(r.type==="recording"&&active.voice)showTask(tr("正在听，请说普通话…"),"停止听写",finishVoice);
+        if(r.type==="decoding"){
+            active.voice=false;
+            showTask(tr("正在识别…"));
+        }
+        active.timer=setTimeout(()=>nextTask("taskPoll"),60);
+        return;
+    }
+    active.voice=false;
+    actions.querySelector(".stopVoice")?.remove();
+    if(r.review){
+        showTask(r.review,r.label,()=>{
+            showTask(tr("处理中…"));
+            nextTask("taskContinue");
+        });
+        if(r.details){
+            const disclosure=node("details",main);
+            node("summary",disclosure,tr("发送详情"));
+            node("div",disclosure,r.details,"result");
+        }
+        return;
+    }
+    if(r.heard?.trim()){
+        const {from,to}=active;
+        query.setRangeText(r.heard.replace(/[\r\n]+/g," "),from,to,"end");
+        cancelTask();
+        return;
+    }
+    if(r.opened || r.handoff){
+        const p=items().find(x=>x.id===r.handoff);
+        cancelTask(!p);
+        if(p)activate(p);
+        return;
+    }
+    active.done=true;
+    if(typeof r.output==="string"){
+        if(r.toolName)notify(r.toolName);
+        showTask(r.output||tr("结果为空"),"复制结果",async()=>{
+            if(await run("copy",{text:r.output}))notify(tr("已复制"));
+        });
+    }else showTask(r.notice||r.error||tr("没有识别到语音"));
+}
+function finishVoice(){
+    if(!turn?.voice)return;
+    turn.voice=false;
+    actions.querySelector(".stopVoice")?.remove();
+    showTask(tr("正在识别…"));
+    // The existing polling loop is the only consumer of the result.
+    send("taskFinish");
+}
+function startTask(voice=false){
+    if(turn||busy||composing||tool||section!=="home"||!state.assistant)return;
+    clearTimeout(scheduledSearch);scheduledSearch=0;searchToken++;
+    turn={voice,from:query.selectionStart,to:query.selectionEnd};
+    actions.replaceChildren();pager.replaceChildren();tabs.replaceChildren();
+    if(voice)btn(actions,"■",finishVoice,"ghost stopVoice","停止听写");
+    btn(actions,"×",()=>cancelTask(),"ghost","取消");
+    query.focus();
+    notify(tr("轻划助手"));
+    showTask(tr(voice?"正在启动听写…":"处理中…"),voice?"停止听写":null,finishVoice);
+    nextTask("task",{text:voice?"":query.value,voice});
+}
 function navigate(where, preserve = false) {
+    cancelTask(false);
     if(busy)return;
     composing=false;
     clearTimeout(poll);
@@ -233,7 +327,7 @@ async function search(preserve=false) {
     const all = section === "store" ? state.store : items();
     const index=new Map(all.map(p=>[p.id,p]));
     rows = result.ids.map(id=>index.get(id)).filter(Boolean);
-    if(result.assistant)rows.push({assistant:true,icon:109,name:tr("轻划助手"),summary:tr("用文字或语音调用工具")});
+    if(result.assistant)rows.unshift({assistant:true,manage:result.manageAssistant,icon:109,name:tr(result.manageAssistant?"轻划助手":"执行任务"),summary:tr(result.manageAssistant?"用文字或语音调用工具":"自动选择工具")});
     if (section === "home" && text.trim()) rows.push({...items().find(p=>p.id==="translate"),summary:text,instant:true});
     if(current && index.has(current))selected=Math.max(0,rows.findIndex(p=>p.id===current));
     selected = Math.max(0,Math.min(selected,rows.length-1));
@@ -314,7 +408,7 @@ function activate(p) {
         if (p.status!=="需升级轻划") change("install",p.id);
         return;
     }
-    if(p.assistant)return run("assistant",{text:query.value});
+    if(p.assistant)return p.manage?run("assistant",{text:query.value}):startTask();
     if (p.id==="tools" || p.id==="library") return navigate(p.mode);
     if(p.mode==="component")return run("component",{id:p.id});
     tool=p;epoch++;searchToken++;
@@ -648,6 +742,7 @@ function lan() {
 }
 let scheduledSearch;
 function onQuery(){
+    if(turn){cancelTask(false);layout();notify()}
     if(composing)return;
     selected=0;
     const token=++searchToken;
@@ -659,6 +754,21 @@ query.addEventListener("compositionend",()=>{composing=false;onQuery()});
 query.oninput=onQuery;
 document.addEventListener("keydown",async e=>{
     if(e.isComposing || composing || busy)return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="m"&&!tool&&section==="home"&&state.assistant){
+        e.preventDefault();
+        if(!e.repeat)turn?finishVoice():startTask(true);
+        return;
+    }
+    if(turn){
+        if(e.key==="Escape"){e.preventDefault();cancelTask()}
+        if(e.key==="Enter"&&e.target===query){
+            e.preventDefault();
+            if(!e.repeat && (e.ctrlKey||e.metaKey) && !e.shiftKey && query.value.trim()){
+                cancelTask(false);activate({...state.items[0],instant:true});
+            }else if(!e.repeat)finishVoice();
+        }
+        return;
+    }
     if(e.key==="Escape"){
         if(tool)back();
         else if(section!=="home" || query.value)navigate("home");
@@ -694,13 +804,13 @@ document.addEventListener("keydown",async e=>{
         e.preventDefault();
         const token=searchToken;
         const typed=query.value;
-        if(e.shiftKey && (e.ctrlKey||e.metaKey) && section==="home" && state.assistant)return run("assistant",{text:typed});
+        if(e.shiftKey && (e.ctrlKey||e.metaKey) && section==="home" && state.assistant)return typed.trim()?startTask():run("assistant",{text:""});
         if(typed.trim() && section==="home" && (e.ctrlKey||e.metaKey))return activate({...state.items[0],instant:true});
         if(pending.size || scheduledSearch){clearTimeout(scheduledSearch);scheduledSearch=0;await search();if(query.value!==typed||searchToken!==token+1)return}
         activate(rows[selected]);
     }
 });
-window.onresize=()=>{if(state && !tool && section==="home" && grid() && columns!==gridColumns())renderRows()};
+window.onresize=()=>{if(state && !turn && !tool && section==="home" && grid() && columns!==gridColumns())renderRows()};
 send("ready").then(r=>{
     state=r.state;icons=r.icons;$("brand").src=icons.brand;
     if(r.handoff && items().some(p=>p.id===r.handoff)){

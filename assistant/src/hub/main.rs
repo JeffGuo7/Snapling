@@ -2,6 +2,7 @@
 mod agent;
 mod computer;
 mod import_voice;
+mod inline;
 mod mcp;
 #[cfg(windows)]
 mod native;
@@ -81,6 +82,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     }
     .apply();
+    if args.iter().any(|s| s == "--inline") {
+        // Broken pipes are normal when the launcher is dismissed.
+        let _ = inline::run(args.iter().any(|s| s == "--dictate"));
+        return Ok(());
+    }
     let mut draft = String::new();
     if args.iter().any(|s| s == "--draft-stdin")
         && std::io::stdin().take(2049).read_to_string(&mut draft)? > 2048

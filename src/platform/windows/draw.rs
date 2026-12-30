@@ -61,7 +61,13 @@ impl Controls {
         let on = self.hover == a;
         let primary = matches!(
             a,
-            Action::Copy | Action::Submit | Action::Paste | Action::Retry | Action::Install
+            Action::Copy
+                | Action::Submit
+                | Action::Approve
+                | Action::Dictate
+                | Action::Paste
+                | Action::Retry
+                | Action::Install
         );
         let (bg, fg) = match (primary, on, a) {
             (true, true, _) => (Some(color(0x06645d)), WHITE),

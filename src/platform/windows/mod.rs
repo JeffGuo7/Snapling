@@ -1088,9 +1088,14 @@ unsafe fn run() {
             QUIT => break,
             bar::OPEN => app.open_bar(),
             bar::HANDOFF if h == host => app.handoff(),
+            bar::TASK_EVENT if h == host => app.task_event(),
             bar::STORE_DONE if h == launch => app.store_done(),
             bar::REFRESH => app.refresh_catalog(),
-            bar::BLUR if app.bar.visible && (w == 1 || GetForegroundWindow() != launch) => {
+            bar::BLUR
+                if app.bar.visible
+                    && !app.bar.task_dialog()
+                    && (w == 1 || GetForegroundWindow() != launch) =>
+            {
                 app.hide()
             }
             bar::CHANGED if app.bar.visible => app.sync_query(),

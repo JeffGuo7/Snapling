@@ -6,6 +6,18 @@ use std::{
     process::{Command, Stdio},
 };
 
+mod inline;
+pub(crate) use inline::Session;
+
+pub(crate) fn management(input: &str) -> bool {
+    let s = input.trim().strip_prefix("/ ").unwrap_or(input).trim();
+    shortcut(s)
+        || matches!(s, "import skill" | "导入技能" | "导入 Skill")
+        || ["mcp ", "MCP ", "连接 MCP "]
+            .iter()
+            .any(|prefix| s.starts_with(prefix))
+}
+
 const DIGEST: Option<&str> = option_env!("SNAPLING_ASSISTANT_SHA256");
 const UNAVAILABLE: &str = "无法验证轻划助手，请检查组件是否完整。";
 
@@ -20,8 +32,8 @@ pub(crate) fn shortcut(input: &str) -> bool {
     )
 }
 
-/// Prefer explicit tools and preserve literal translation for ordinary text.
-/// A leading slash is unambiguous even when a tool isn't installed.
+/// Prefer a request over a fuzzy plugin hit. Unmatched launcher text already
+/// has an inline action and an explicit literal translation shortcut.
 pub(crate) fn task(input: &str) -> bool {
     let q = input.trim().to_ascii_lowercase();
     q.starts_with("/ ")
@@ -130,6 +142,9 @@ pub(crate) fn open(input: &str) -> Result<(), &'static str> {
     open_with(input, None)
 }
 pub(crate) fn open_with(input: &str, on_tool: Option<ReturnTool>) -> Result<(), &'static str> {
+    spawn(draft(input)?, DIGEST.ok_or(UNAVAILABLE)?, on_tool).map_err(|_| UNAVAILABLE)
+}
+fn draft(input: &str) -> Result<&str, &'static str> {
     let draft = if shortcut(input) {
         ""
     } else {
@@ -142,7 +157,7 @@ pub(crate) fn open_with(input: &str, on_tool: Option<ReturnTool>) -> Result<(), 
     if draft.len() > 2048 || draft.encode_utf16().count() > 1400 {
         return Err("这条指令太长，请拆成几步。");
     }
-    spawn(draft, DIGEST.ok_or(UNAVAILABLE)?, on_tool).map_err(|_| UNAVAILABLE)
+    Ok(draft)
 }
 
 #[cfg(test)]

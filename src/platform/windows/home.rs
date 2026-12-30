@@ -273,7 +273,15 @@ fn grid_hit_zones_paging_and_search() {
         }
         assert!(b.update_query("hello world".into()));
         assert!(!b.grid());
-        assert_eq!(b.search.current(), Action::TranslateText);
+        assert_eq!(b.search.results.last(), Some(&Action::TranslateText));
+        assert_eq!(
+            b.search.current(),
+            if b.voice_available() {
+                Action::Assistant
+            } else {
+                Action::TranslateText
+            }
+        );
         assert!(b.update_query(String::new()));
         assert_eq!(b.search.current(), Action::Library);
     }

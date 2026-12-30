@@ -9,10 +9,41 @@ fn main() {
     let folder = dir.file_name().unwrap().to_str().unwrap();
     let mut args = env::args().skip(1).collect::<Vec<_>>();
     assert_eq!(args.remove(2), "--return-tool");
-    assert!(args.len() == 2 || args.len() == 4);
+    assert!((2..=4).contains(&args.len()));
     assert_eq!(args[0], "--lang");
     assert!(folder.starts_with("snapling_qa_") && folder.ends_with(&args[1]));
     assert_eq!(dir.parent().unwrap().file_name().unwrap(), "ui-smoke");
+    if args.get(2).is_some_and(|arg| arg == "--inline") {
+        let mut line = String::new();
+        let read = || {
+            let mut s = String::new();
+            std::io::stdin().read_line(&mut s).unwrap();
+            s
+        };
+        std::io::stdin().read_line(&mut line).unwrap();
+        match line.trim() {
+            "\"capture\"" => println!("{{\"handoff\":\"capture\"}}"),
+            "\"\"" => {
+                assert_eq!(args[3], "--dictate");
+                println!("{{\"type\":\"recording\"}}");
+                std::io::stdout().flush().unwrap();
+                if read() == "finish\n" {
+                    println!("{{\"heard\":\"6*7\"}}")
+                }
+            }
+            "\"6*7\"" => println!("{{\"output\":\"42\"}}"),
+            "\"(128+32)*0.85\"" => {
+                std::fs::write(dir.join("draft-received"), line).unwrap();
+                println!("{{\"review\":\"Test confirmation\",\"label\":\"OK\",\"ticket\":1}}");
+                std::io::stdout().flush().unwrap();
+                assert_eq!(read(), "1\n");
+                std::fs::write(dir.join("approved"), "once").unwrap();
+                println!("{{\"output\":\"136\"}}");
+            }
+            _ => panic!("Unexpected draft"),
+        }
+        return;
+    }
     if args.len() == 4 {
         assert_eq!(&args[2..], ["--draft-stdin", "--submit-draft"]);
         let body = std::io::read_to_string(std::io::stdin()).unwrap();

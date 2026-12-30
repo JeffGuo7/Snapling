@@ -1,5 +1,8 @@
 #[path = "home.rs"]
 mod home;
+#[path = "inline.rs"]
+mod inline;
+pub(crate) use inline::EVENT as TASK_EVENT;
 #[path = "market.rs"]
 mod market;
 use super::*;
@@ -41,14 +44,9 @@ fn search_entries(
     if q.is_empty() {
         return;
     }
+    let available = crate::assistant::enabled() && !store::packaged();
     let command = match q.to_ascii_lowercase().as_str() {
-        _ if crate::assistant::enabled()
-            && !store::packaged()
-            && (crate::assistant::shortcut(q)
-                || (crate::assistant::task(q) && search.current() == Action::TranslateText)) =>
-        {
-            Some(Action::Assistant)
-        }
+        _ if available && crate::assistant::shortcut(q) => Some(Action::Assistant),
         "关于"
         | "关于轻划"
         | "轻划官网"
@@ -136,6 +134,14 @@ fn search_entries(
             // Keep the literal translation shortcut last.
             search.results.insert(search.results.len() - 1, action);
         }
+    }
+    if available
+        && command.is_none()
+        && (search.results == [Action::TranslateText]
+            || (crate::assistant::task(q)
+                && matches!(search.current(),Action::Plugin(i) if !catalog.entries[i].exact_match(q))))
+    {
+        search.results.insert(0, Action::Assistant);
     }
 }
 
@@ -242,6 +248,7 @@ pub struct Bar {
     pending_search: tools::Search,
     previous_row: Option<usize>,
     query: String,
+    inline: Option<inline::Task>,
     pub translating: bool,
     return_query: String,
     page: usize,
@@ -337,6 +344,7 @@ impl Bar {
         })
     }
     pub fn reset(&mut self) {
+        self.inline = None;
         self.previous_row = None;
         self.busy = false;
         self.body.clear();
@@ -673,7 +681,9 @@ impl Bar {
         if previous.is_none() {
             s.fill(rect(0, 0, w, h), WHITE);
             self.controls.clear();
-            if self.translating {
+            if self.inline.is_some() {
+                s.icon(1, z(16), z(15), z(30));
+            } else if self.translating {
                 self.plugin
                     .and_then(|i| self.catalog.entries.get(i))
                     .map_or(tools::TRANSLATE_ICON, |p| p.icon)
@@ -690,6 +700,9 @@ impl Bar {
             }
             if !self.managing && !self.translating && self.query.is_empty() {
                 self.layout_button(&s);
+            }
+            if self.voice_available() || self.listening() {
+                self.mic(&s);
             }
             languages::globe(&s, &mut self.controls, w - z(76), z(15), dpi);
             s.close_button(&mut self.controls, rect(w - z(41), z(15), z(30), z(30)));
@@ -761,8 +774,12 @@ impl Bar {
                         (p.display_name(), info, p.icon)
                     }
                     Action::Assistant => (
-                        t("轻划助手"),
-                        t("用文字或语音调用工具"),
+                        if crate::assistant::management(&self.query) {
+                            t("轻划助手")
+                        } else {
+                            t("执行任务")
+                        },
+                        t("自动选择工具"),
                         tools::Icon::Plugin(109),
                     ),
                     Action::About => (
@@ -962,6 +979,38 @@ impl Bar {
         let btn = |x, width| rect(x, foot + z(6), z(width), z(30));
         if managing {
             self.footer(&s, foot);
+        } else if let Some(task) = &self.inline {
+            let (back, label, action) = inline::footer(self.busy, self.valid, self.copied, task);
+            controls.button(&s, btn(z(8), 82), Action::Back, back, z(13));
+            if !task.details.is_empty() && w >= z(340) {
+                controls.button(
+                    &s,
+                    btn(z(96), 104),
+                    Action::ReviewDetails,
+                    t(if task.expanded {
+                        "返回摘要"
+                    } else {
+                        "发送详情"
+                    }),
+                    z(12),
+                );
+            }
+            if self.valid && !task.tool.is_empty() && w >= z(410) {
+                s.text(
+                    &task.tool,
+                    btn(z(94), w * 96 / dpi - 328),
+                    z(12),
+                    false,
+                    MUTED,
+                    DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+                );
+            }
+            if !label.is_empty() {
+                controls.button(&s, btn(w - z(130), 120), action, &label, z(13));
+            }
+            if self.valid && w >= z(370) {
+                reading::zoom_controls(&s, controls, w - z(228), foot + z(6), dpi);
+            }
         } else if self.translating {
             let plugin = self.plugin.and_then(|i| self.catalog.entries.get(i));
             controls.button(
@@ -1125,13 +1174,18 @@ impl Bar {
         let mut current = RECT::default();
         GetClientRect(self.edit, &mut current);
         let width = (self.width
-            - z(
-                if self.managing || self.translating || !self.query.is_empty() {
-                    139
-                } else {
-                    174
-                },
-            ))
+            - z(if self.managing
+                || (self.translating && !self.listening())
+                || !self.query.is_empty()
+            {
+                139
+            } else {
+                174
+            } + if self.voice_available() || self.listening() {
+                35
+            } else {
+                0
+            }))
         .max(1);
         if current.right != width || current.bottom != z(26) {
             SetWindowPos(
@@ -1218,13 +1272,16 @@ impl App {
         {
             return;
         }
+        self.receive_tool(&id)
+    }
+    unsafe fn receive_tool(&mut self, id: &str) {
         if id == "capture" {
             self.capture();
             return;
         }
         invalidate_catalog();
         self.bar.refresh_plugins();
-        if let Some(i) = self.bar.catalog.find(&id)
+        if let Some(i) = self.bar.catalog.find(id)
             && self.bar.catalog.entries[i].host_window()
         {
             self.run_plugin(i);
@@ -1371,14 +1428,14 @@ impl App {
                     }
                 }
             }
-            Action::Assistant if !store::packaged() => {
-                match crate::assistant::open_with(&self.bar.query, Some(handoff)) {
-                    Ok(()) => {
-                        self.waiting_hub = menu_preview();
-                        self.dismiss_bar()
-                    }
-                    Err(e) => notice(e),
-                }
+            Action::Assistant => self.start_task(false),
+            Action::Dictate if self.bar.inline.is_some() => self.advance_task(false),
+            Action::Dictate => self.start_task(true),
+            Action::ReviewDetails => self.review_details(),
+            Action::Approve => self.advance_task(true),
+            Action::Back if self.bar.inline.is_some() => {
+                self.bar.leave_task();
+                self.bar.paint();
             }
             Action::TranslateText => self.translate_query(),
             Action::Submit => self.submit(),
@@ -1418,7 +1475,11 @@ impl App {
             return;
         }
         self.cancel_current();
-        if self.bar.update_query(text) {
+        let task = self.bar.inline.is_some();
+        if task {
+            self.bar.leave_task();
+        }
+        if self.bar.update_query(text) || task {
             self.bar.paint();
         }
     }
@@ -1455,6 +1516,9 @@ impl App {
                     VK_OEM_PLUS | VK_ADD | VK_OEM_MINUS | VK_SUBTRACT | VK_0 | VK_NUMPAD0
                 ))
         {
+            return true;
+        }
+        if ctrl && key == VK_M && (self.bar.voice_available() || self.bar.inline.is_some()) {
             return true;
         }
         if !self.bar.translating && ctrl && key == VK_I {
@@ -1501,6 +1565,7 @@ impl App {
                 }
             }
             _ if repeated => (),
+            VK_M if ctrl => self.bar_action(Action::Dictate),
             VK_F5 if self.bar.shopping() => self.bar.reload(),
             VK_RETURN | VK_F1 | VK_D | VK_DELETE | VK_S | VK_APPS if self.bar.shopping() => {
                 if let Action::Listing(i) = self.bar.search.current() {
@@ -1567,6 +1632,14 @@ impl App {
             }
             VK_ESCAPE if self.bar.translating || self.bar.managing => self.bar_action(Action::Back),
             VK_ESCAPE => self.dismiss_bar(),
+            VK_RETURN
+                if ctrl
+                    && self.bar.inline.is_some()
+                    && !self.bar.query.is_empty()
+                    && GetKeyState(VK_SHIFT as i32) >= 0 =>
+            {
+                self.translate_query()
+            }
             VK_RETURN if self.bar.translating => self.submit(),
             VK_RETURN
                 if ctrl
@@ -1585,7 +1658,14 @@ impl App {
     pub unsafe fn submit(&mut self) {
         self.sync_query();
         let b = &mut self.bar;
-        if !b.visible || b.busy {
+        if !b.visible {
+            return;
+        }
+        if b.inline.is_some() && !b.valid {
+            self.advance_task(false);
+            return;
+        }
+        if b.busy {
             return;
         }
         if b.valid {
@@ -1802,7 +1882,16 @@ fn about_is_discoverable_without_adding_a_home_row() {
         assert_eq!(bar.search.results.last(), Some(&Action::TranslateText));
     }
     bar.update_query("a question about Snapling".into());
-    assert_eq!(bar.search.current(), Action::TranslateText);
+    assert!(!bar.search.results.contains(&Action::About));
+    assert_eq!(bar.search.results.last(), Some(&Action::TranslateText));
+    assert_eq!(
+        bar.search.current(),
+        if bar.voice_available() {
+            Action::Assistant
+        } else {
+            Action::TranslateText
+        }
+    );
 }
 
 #[test]
@@ -1843,7 +1932,14 @@ fn find_settings_without_changing_the_empty_launcher_or_submitting_text() {
     for (text, first) in [
         ("快捷键", Action::Wake),
         ("Model", Action::Settings),
-        ("怎么设置模型", Action::TranslateText),
+        (
+            "怎么设置模型",
+            if bar.voice_available() {
+                Action::Assistant
+            } else {
+                Action::TranslateText
+            },
+        ),
         ("", Action::Tool(0)),
     ] {
         bar.update_query(text.into());

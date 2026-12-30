@@ -24,7 +24,7 @@ window.webkit = {messageHandlers:{snapling:{postMessage(data){
     calls.push(req);
     let result = {};
     if(action==="ready") result = {icons:{},state:{...window.fixture,
-        items:tools,list:false,order:[],store:[],font:18,version:"0.16.0"}};
+        items:tools,list:false,order:[],store:[],font:18,version:"0.17.0"}};
     if(action==="store") result={store:cached,refreshing:true};
     if(action==="storePoll"){
         catalog = [...cached].reverse();
@@ -32,10 +32,17 @@ window.webkit = {messageHandlers:{snapling:{postMessage(data){
     }
     if(action==="search"){
         const items = req.page.startsWith("store") ? catalog : tools;
-        result.assistant = req.page === 'home' && state.assistant && req.text === "assistant";
+        result.assistant = req.page === 'home' && state.assistant && !!req.text;
+        result.manageAssistant = req.text === "assistant";
         result.ids = items.filter(p=>req.page==="store3" ? p.status==="更新" :
             p.id.includes(req.text)).map(p=>p.id);
     }
+    if(action==="task"||action==="taskContinue")result={pending:true};
+    if(action==="task")window.mode=req.voice?"mic":"review";
+    if(action==="taskContinue")window.mode="result";
+    if(action==="taskFinish"&&window.mode==="mic")window.mode="heard";
+    if(action==="taskPoll")result=({mic:{type:"recording"},heard:{heard:"6*7"},
+        review:{review:"Review example",label:"OK",ticket:1},result:{output:"42"}})[window.mode];
     if(action==="job") result={items:[req.text || "/tmp/shot.png"],text:"https://example.invalid/",
         png:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="};
     queueMicrotask(()=>window.reply({...result,seq}));
@@ -116,8 +123,24 @@ def check(page, i, lang):
     wait_for_event(page, "calls.some(r=>r.action==='assistant'&&r.text==='assistant')")
     query.fill("Check this table")
     query.press("Control+Shift+Enter")
-    wait_for_event(page, "calls.some(r=>r.action==='assistant'&&r.text==='Check this table')")
-    assert page.evaluate("calls.filter(r=>r.action==='assistant').length===2")
+    wait_for_event(page, "calls.some(r=>r.action==='task'&&r.text==='Check this table')")
+    wait_for_event(page,"document.querySelector('.result')?.textContent==='Review example'")
+    query.press("Enter")
+    assert not page.evaluate("calls.some(r=>r.action==='taskContinue')")
+    page.locator("main button").last.click()
+    wait_for_event(page,"document.querySelector('.result')?.textContent==='42'")
+    query.press("Escape")
+    query.fill("replace")
+    query.select_text()
+    query.press("Control+m")
+    wait_for_event(page,"turn?.voice===true")
+    query.press("Control+m")
+    wait_for_event(page,"!turn&&query.value==='6*7'")
+    query.press("Enter")
+    wait_for_event(page,"calls.some(r=>r.action==='task'&&r.text==='6*7')")
+    query.press("Escape")
+    assert page.evaluate("calls.filter(r=>r.action==='assistant').length===1")
+    assert page.evaluate("!turn&&document.body.scrollWidth<=innerWidth")
     print(lang, "keyboard, composition, shelf, store, diagnostics, QR and optional assistant passed")
 
 

@@ -800,3 +800,14 @@ PDF 工具箱	PDF toolkit	PDF ツール	PDF 도구
 表格在独立窗口处理。仅在确认后发送模型请求。	Sheets open separately. Model requests require confirmation.	表を別のウィンドウで処理します。モデルへの送信には確認が必要です。	별도 창에서 표를 처리합니다. 모델 요청은 확인 후에만 전송합니다.
 用文字或语音调用工具	Run tools by text or voice	文字や音声でツールを実行	텍스트 또는 음성으로 도구 실행
 搜索工具，或描述任务	Find a tool or describe a task	ツールを検索、または依頼を入力	도구 검색 또는 작업 입력
+正在启动听写…	Starting dictation…	音声入力を開始中…	받아쓰기 시작 중…
+正在识别…	Transcribing…	音声を認識中…	음성 인식 중…
+正在听，请说普通话…	Listening in Mandarin…	中国語を聞き取り中…	중국어 듣는 중…
+没有识别到语音	No speech detected	音声を検出できませんでした	음성이 감지되지 않았습니다
+结果为空	Empty result	結果は空です	결과가 없습니다
+停止听写	Stop dictation	音声入力を停止	받아쓰기 중지
+语音输入	Dictate	音声入力	받아쓰기
+自动选择工具	Choose a tool automatically	ツールを自動選択	도구 자동 선택
+执行任务	Run task	タスクを実行	작업 실행
+发送详情	Send details	送信の詳細	전송 세부 정보
+返回摘要	Summary	概要に戻る	요약으로

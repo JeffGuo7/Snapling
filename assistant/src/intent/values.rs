@@ -68,7 +68,7 @@ fn cjk_number(s: &str) -> Option<String> {
     Some((total + unit.unwrap_or_default()).to_string())
 }
 
-fn spoken(s: &str) -> Option<String> {
+pub(super) fn spoken(s: &str) -> Option<String> {
     if let Some((left, right)) = s.split_once('点') {
         if right.is_empty() || !right.chars().all(|c| digit(c).is_some()) {
             return None;

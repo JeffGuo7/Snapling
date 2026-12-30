@@ -1,4 +1,4 @@
-轻划  0.16.0  |  Windows x64  |  工具、翻译与截图
+轻划  0.17.0  |  Windows x64  |  工具、翻译与截图
 官网 https://snapling.net/    插件库 https://plugins.snapling.net/
 
 双击「轻划」或 snapling.exe 打开工具搜索。桌面右下角的青绿色飞燕是轻划的托盘图标。可从 Windows 设置中的「已安装的应用」卸载轻划。

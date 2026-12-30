@@ -82,6 +82,7 @@ struct Host {
     refresh: market::Refresh,
     picture: Option<Vec<u8>>,
     jobs: jobs::Jobs,
+    inline: Option<crate::assistant::Session>,
 }
 impl Host {
     fn new() -> Result<Self> {
@@ -95,6 +96,7 @@ impl Host {
             refresh: Default::default(),
             picture: None,
             jobs: Default::default(),
+            inline: None,
         })
     }
     fn listings(&self) -> Vec<Value> {
@@ -141,7 +143,14 @@ impl Host {
             .map(|&a| home::id(&self.catalog, a))
             .filter(|id| !id.is_empty())
             .collect();
-        json!({"ids":ids,"assistant":page=="home" && crate::assistant::enabled() && (crate::assistant::shortcut(q) || (ids.is_empty() && crate::assistant::task(q)))})
+        let show = page == "home"
+            && crate::assistant::enabled()
+            && !q.trim().is_empty()
+            && (ids.is_empty()
+                || crate::assistant::shortcut(q)
+                || (crate::assistant::task(q)
+                    && matches!(search.current(),snapling::tools::Action::Plugin(i) if !self.catalog.entries[i].exact_match(q))));
+        json!({"ids":ids,"assistant":show,"manageAssistant":crate::assistant::management(q)})
     }
     fn dispatch(&mut self, v: &Value) -> Result<Value> {
         let action = prop(v, "action");
@@ -149,6 +158,59 @@ impl Host {
         let text = prop(v, "text");
         match action {
             "search" => return Ok(self.search(text, prop(v, "page"))),
+            "task" => {
+                self.inline = None;
+                let voice = v["voice"] == true;
+                if !voice && (text.is_empty() || crate::assistant::management(text)) {
+                    crate::assistant::open_with(text, Some(return_tool))?;
+                    return Ok(json!({"opened":true}));
+                }
+                self.inline = Some(crate::assistant::Session::start(
+                    if voice { "" } else { text },
+                    voice,
+                    || {},
+                )?);
+                return Ok(json!({"pending":true}));
+            }
+            "taskPoll" => {
+                let session = self.inline.as_mut().ok_or(INVALID)?;
+                let Some(reply) = session.poll() else {
+                    return Ok(json!({"pending":true}));
+                };
+                if let Some(id) = reply["handoff"].as_str()
+                    && id != "capture"
+                    && !self
+                        .catalog
+                        .find(id)
+                        .is_some_and(|i| self.catalog.entries[i].host_window())
+                {
+                    return Err(INVALID.into());
+                }
+                if !reply["ticket"].is_u64() && !reply["type"].is_string() {
+                    self.inline = None;
+                }
+                return Ok(reply);
+            }
+            "taskFinish" => {
+                if let Some(session) = self.inline.as_mut() {
+                    session.finish_voice();
+                }
+                return Ok(json!({}));
+            }
+            "taskContinue" => {
+                if !self
+                    .inline
+                    .as_mut()
+                    .is_some_and(crate::assistant::Session::approve)
+                {
+                    return Err(INVALID.into());
+                }
+                return Ok(json!({"pending":true}));
+            }
+            "taskCancel" => {
+                self.inline = None;
+                return Ok(json!({}));
+            }
             "assistant" => {
                 crate::assistant::open_with(text, Some(return_tool))?;
                 return Ok(json!({}));
@@ -431,6 +493,7 @@ mod tests {
             refresh: Default::default(),
             picture: None,
             jobs: Default::default(),
+            inline: None,
         };
         let ids = host.search("", "home");
         assert_eq!(

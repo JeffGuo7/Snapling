@@ -15,6 +15,51 @@ macro_rules! pattern {
     }};
 }
 mod values;
+
+/// Convert a dictated arithmetic expression only when every token is numeric
+/// or an operator. Leave ambiguous quantities and prose to the regular router.
+pub fn dictated_math(text: &str) -> Option<String> {
+    if text.len() > 1024 {
+        return None;
+    }
+    let normalized = text
+        .trim()
+        .trim_end_matches("等于多少")
+        .replace("乘以", "*")
+        .replace("除以", "/")
+        .replace("加上", "+")
+        .replace("减去", "-")
+        .replace('乘', "*")
+        .replace('加', "+")
+        .replace('减', "-");
+    if !normalized.contains(['+', '-', '*', '/', '×', '÷']) {
+        return None;
+    }
+    let mut result = String::new();
+    let mut start = 0;
+    let mut add = |s: &str, op: Option<char>| {
+        let n = s.trim();
+        if !n.is_empty() {
+            if n.chars().all(|c| c.is_ascii_digit() || c == '.') {
+                result.push_str(n)
+            } else {
+                result.push_str(&values::spoken(n)?)
+            }
+        }
+        if let Some(c) = op {
+            result.push(c)
+        }
+        Some(())
+    };
+    for (i, c) in normalized.char_indices() {
+        if "+-*/×÷()".contains(c) {
+            add(&normalized[start..i], Some(c))?;
+            start = i + c.len_utf8()
+        }
+    }
+    add(&normalized[start..], None)?;
+    Some(result)
+}
 pub(crate) use values::{amount, value_for};
 use values::{row_numbers, spoken_amounts};
 const UNKNOWN: &str = "unknown";

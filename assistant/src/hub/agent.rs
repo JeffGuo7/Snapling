@@ -79,12 +79,29 @@ fn local(text: &str, r: &Registry) -> Option<Plan> {
         .or_else(|| q.strip_prefix("open "))
         .unwrap_or(q)
         .trim();
-    if let Some(t) = r.tools.iter().find(|t| {
-        t.mode() == "window"
-            && (direct == t.name
-                || direct == t.id
-                || (t.id == "capture" && matches!(direct, "截屏" | "截图" | "screenshot")))
-    }) {
+    if matches!(
+        direct,
+        "截个图"
+            | "截张图"
+            | "截一下图"
+            | "截屏"
+            | "截图"
+            | "截图工具"
+            | "screenshot"
+            | "take a screenshot"
+            | "スクリーンショット"
+            | "화면 캡처"
+    ) && r
+        .get("capture")
+        .is_ok_and(|tool| matches!(tool.target, Target::Host))
+    {
+        return Some(Plan::one("capture", ""));
+    }
+    if let Some(t) = r
+        .tools
+        .iter()
+        .find(|t| t.mode() == "window" && (direct == t.name || direct == t.id))
+    {
         return Some(Plan::one(&t.id, ""));
     }
     for t in &r.tools {
@@ -161,6 +178,12 @@ fn local(text: &str, r: &Registry) -> Option<Plan> {
             }
         }
     }
+    let calc_input = |text: &str| {
+        let expr = snapling_assistant::intent::dictated_math(text)?;
+        r.get(CALC)
+            .is_ok_and(|t| matches!(&t.target,Target::Local(p) if p.transform(&expr).is_ok()))
+            .then(|| Plan::one(CALC, &expr))
+    };
     for (id, words) in [
         (
             CALC,
@@ -172,13 +195,33 @@ fn local(text: &str, r: &Registry) -> Option<Plan> {
                 "算",
                 "calculate ",
                 "calc ",
+                "計算 ",
+                "계산 ",
             ][..],
         ),
-        (UNITS, &["换算一下", "单位换算", "换算", "convert "][..]),
-        (TRANSLATE, &["翻译一下", "翻译", "translate "][..]),
+        (
+            UNITS,
+            &[
+                "换算一下",
+                "单位换算",
+                "换算",
+                "convert ",
+                "換算 ",
+                "단위 변환 ",
+            ][..],
+        ),
+        (
+            TRANSLATE,
+            &["翻译一下", "翻译", "translate ", "翻訳 ", "번역 "][..],
+        ),
     ] {
         if let Some(arg) = words.iter().find_map(|p| q.strip_prefix(p)) {
             let input = arg.trim_start_matches([' ', ':', '：']);
+            if id == CALC
+                && let Some(p) = calc_input(input)
+            {
+                return Some(p);
+            }
             if id == TRANSLATE
                 || r.get(id).is_ok_and(
                     |t| matches!(&t.target,Target::Local(p) if p.transform(input).is_ok()),
@@ -188,6 +231,9 @@ fn local(text: &str, r: &Registry) -> Option<Plan> {
             }
         }
     }
+    if let Some(plan) = calc_input(q) {
+        return Some(plan);
+    }
     if !q.is_empty() && q.contains(|c: char| c.is_ascii_digit()) {
         for id in [CALC, UNITS] {
             if r.get(id)
@@ -195,6 +241,24 @@ fn local(text: &str, r: &Registry) -> Option<Plan> {
             {
                 return Some(Plan::one(id, q));
             }
+        }
+    }
+    // Voice often omits the separator between a plugin name and its input.
+    // Match only a unique full display name and only local text transforms.
+    if !q.is_ascii() {
+        let mut matches = r.tools.iter().filter_map(|t| {
+            if !matches!(t.target, Target::Local(_)) || t.name.is_ascii() {
+                return None;
+            }
+            let value = q
+                .strip_prefix(&t.name)?
+                .trim_start_matches([' ', ':', '：', '，']);
+            (!value.is_empty()).then_some((t, value))
+        });
+        if let Some((t, arg)) = matches.next()
+            && matches.next().is_none()
+        {
+            return Some(Plan::one(&t.id, arg));
         }
     }
     if let Some((name, arg)) = q.split_once([' ', ':', '：']) {
@@ -472,11 +536,13 @@ impl Agent {
             }
             _ => return Err("stale"),
         };
+        let mut last_tool = None;
         while let Some(id) = plan.steps.first() {
             if stop() {
                 return Err("cancelled");
             }
             let t = r.get(id)?;
+            last_tool = Some(t.name.as_str());
             r.check(t)?;
             if plan.input.len() > 65536 {
                 return Err("tooBig");
@@ -532,7 +598,7 @@ impl Agent {
         if plan.input.len() > 65536 {
             return Err("tooBig");
         }
-        Ok(json!({"output":plan.input}))
+        Ok(json!({"output":plan.input,"toolName":last_tool}))
     }
 }
 
@@ -588,6 +654,10 @@ mod tests {
             ("帮我算一下 (128+32)*0.85", "136"),
             ("换算 1.5km 到 米", "1500 m"),
             ("36 km/h to m/s", "10 m/s"),
+            ("帮我算一下一百二十八乘以零点八五", "108.8"),
+            ("六乘七等于多少？", "42"),
+            ("計算 6*7", "42"),
+            ("계산 6*7", "42"),
         ] {
             assert_eq!(
                 a.run(&r, json!({"op":"run","text":text}), || false)
@@ -605,6 +675,18 @@ mod tests {
             a.run(&r, json!({"op":"run","text":"1+1"}), || true),
             Err("cancelled")
         );
+    }
+    #[test]
+    fn dictation_does_not_guess_ambiguous_numbers_or_change_text() {
+        for s in [
+            "一百二加五",
+            "把价格加上运费",
+            "text+20",
+            "二除三",
+            "五个加六个",
+        ] {
+            assert!(snapling_assistant::intent::dictated_math(s).is_none());
+        }
     }
     #[test]
     fn bounded_proposal_and_single_use_ticket() {
@@ -648,6 +730,11 @@ mod tests {
             a.run(&r, req.clone(), || false).unwrap()["output"],
             "SNAPLING"
         );
+        let spoken = a
+            .run(&r, json!({"op":"run","text":"帮我大写snapling"}), || false)
+            .unwrap();
+        assert_eq!(spoken["output"], "SNAPLING");
+        assert_eq!(spoken["toolName"], "大写");
         let mut updated = p.clone();
         updated["steps"] = json!(["lower"]);
         std::fs::write(
