@@ -111,7 +111,9 @@ def check(page, i, lang):
     query.fill("assistant")
     wait_for_event(page, "rows[0]?.assistant===true")
     query.press("Enter")
-    wait_for_event(page, "calls.some(r=>r.action==='assistant'&&!r.text)")
+    # The bridge passes the typed query. Rust strips only exact shortcut names
+    # before sending stdin, and must preserve natural-language drafts.
+    wait_for_event(page, "calls.some(r=>r.action==='assistant'&&r.text==='assistant')")
     query.fill("Check this table")
     query.press("Control+Shift+Enter")
     wait_for_event(page, "calls.some(r=>r.action==='assistant'&&r.text==='Check this table')")
