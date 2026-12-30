@@ -357,7 +357,15 @@ impl Shot {
             };
             let w = GetSystemMetrics(SM_CXVIRTUALSCREEN);
             let h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
-            let original = Surface::new(w, h, Some(origin))?;
+            // Private integration desktops cannot read the live screen. Exercise
+            // the real crop UI on a synthetic frame, never the user's desktop.
+            #[cfg(test)]
+            let source = None;
+            #[cfg(not(test))]
+            let source = Some(origin);
+            let original = Surface::new(w, h, source)?;
+            #[cfg(test)]
+            original.fill(rect(0, 0, w, h), color(0x19716d));
             let mut v = Self {
                 origin,
                 original,

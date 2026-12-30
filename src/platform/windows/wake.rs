@@ -134,6 +134,14 @@ pub struct Bindings {
     pub hook: bool,
 }
 impl Bindings {
+    pub fn passive(host: HWND) -> Self {
+        Self {
+            host,
+            prefs: Preferences::default(),
+            registered: [None; 3],
+            hook: false,
+        }
+    }
     pub unsafe fn load(host: HWND) -> Self {
         let prefs = std::fs::read(config())
             .ok()

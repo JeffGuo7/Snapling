@@ -36,6 +36,19 @@ pub(crate) fn task(input: &str) -> bool {
             "整理表格",
             "整理这张表",
             "把表格",
+            "mcp ",
+            "skill.",
+            "导入技能",
+            "读取文本",
+            "文件列表",
+            "整理文件",
+            "整理文本",
+            "窗口管理",
+            "窗口列表",
+            "左半屏",
+            "右半屏",
+            "最大化",
+            "切换到",
             "计算 ",
             "换算 ",
             "calculate ",
@@ -95,6 +108,13 @@ fn spawn(draft: &str, digest: &str, on_tool: Option<ReturnTool>) -> io::Result<(
                 })
             {
                 deliver(id)
+            } else if option_env!("SNAPLING_LAB").is_some()
+                && std::env::args_os()
+                    .nth(1)
+                    .is_some_and(|v| v == "--menu-preview")
+            {
+                // Release the one-shot preview even when dismissed without a tool.
+                deliver(String::new())
             }
         });
     } else {

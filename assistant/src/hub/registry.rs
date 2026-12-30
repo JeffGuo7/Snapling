@@ -1,6 +1,12 @@
 //! Discover capabilities from the same catalog used by the middle-button menu.
 //! No commands, process paths, secrets or plugin prompts in the planner schema.
-use super::pi;
+use super::{
+    computer::Action,
+    mcp::Remote,
+    pi,
+    skills::{self, Skill},
+    tr,
+};
 use serde_json::{Value, json};
 use snapling::plugins::{Catalog, Kind, Plugin, component};
 use snapling_assistant::Result;
@@ -19,6 +25,9 @@ pub enum Target {
     Window(Plugin),
     Preview,
     Host,
+    Remote(Remote),
+    Computer(Action),
+    Skill(Skill),
 }
 #[derive(Clone)]
 pub struct Tool {
@@ -33,7 +42,44 @@ impl Tool {
         match self.target {
             Target::Local(_) => "local",
             Target::Online(_) => "online",
+            Target::Remote(_) => "mcp",
+            Target::Computer(Action::Clean) => "local",
+            Target::Computer(_) => "computer",
+            Target::Skill(_) => "skill",
             _ => "window",
+        }
+    }
+    pub fn accepts_empty(&self) -> bool {
+        match &self.target {
+            Target::Computer(op) => op.empty(),
+            Target::Remote(t) => t.arguments("").is_ok(),
+            Target::Skill(_) => true,
+            _ => self.mode() == "window",
+        }
+    }
+    pub fn instruction(&self) -> Option<&str> {
+        match &self.target {
+            Target::Online(s) => Some(s),
+            Target::Skill(s) if s.steps.is_empty() => Some(&s.body),
+            _ => None,
+        }
+    }
+    pub fn hint(&self) -> String {
+        match &self.target {
+            Target::Remote(t) => t.schema["properties"]
+                .as_object()
+                .map(|p| {
+                    p.iter()
+                        .map(|(k, v)| format!("{}:{}", k, v["type"].as_str().unwrap_or("?")))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                })
+                .unwrap_or_default()
+                .chars()
+                .take(256)
+                .collect(),
+            Target::Skill(s) => s.description.chars().take(90).collect(),
+            _ => String::new(),
         }
     }
     fn from_plugin(p: Plugin) -> Option<Self> {
@@ -57,7 +103,7 @@ impl Tool {
         })
     }
     pub fn card(&self) -> Value {
-        json!({"id":self.id,"name":self.name,"description":self.description,"mode":self.mode()})
+        json!({"id":self.id,"name":self.name,"description":self.description,"mode":self.mode(),"empty":self.accepts_empty(),"hint":self.hint()})
     }
 }
 
@@ -92,6 +138,34 @@ impl Registry {
             r.tools.retain(|t| !matches!(t.target, Target::Host))
         }
         r.invalid = invalid;
+        let mut routines = skills::installed().unwrap_or_else(|_| {
+            r.invalid = true;
+            vec![]
+        });
+        // A local file must never inherit the built-in name and description.
+        routines.retain(|s| s.name != "clean-notes");
+        if let Ok(sample) = Skill::parse(include_str!("../../examples/clean-notes/SKILL.md")) {
+            routines.insert(0, sample)
+        }
+        for skill in routines {
+            let name = if skill.id() == "skill.clean-notes" {
+                tr("cleanNotes").to_owned()
+            } else {
+                skill.name.clone()
+            };
+            let description = if skill.id() == "skill.clean-notes" {
+                tr("cleanNotesInfo").to_owned()
+            } else {
+                skill.description.clone()
+            };
+            r.tools.push(Tool {
+                id: skill.id(),
+                name,
+                description,
+                target: Target::Skill(skill),
+                manifest: None,
+            })
+        }
         // Developer lab only. Release components use signed, catalog-backed installs.
         if PREVIEW.is_some()
             && r.get(SHEETS).is_err()
@@ -128,11 +202,52 @@ impl Registry {
                 manifest: None,
             });
         }
+        for op in Action::all() {
+            tools.push(Tool {
+                id: op.id().into(),
+                name: tr(op.id()).into(),
+                description: tr(&format!("{}.info", op.id())).into(),
+                target: Target::Computer(op),
+                manifest: None,
+            });
+        }
         Self {
             tools,
             config,
             invalid: false,
         }
+    }
+    pub fn connect(&mut self, port: u16, tools: Vec<Remote>) -> Result<()> {
+        let prefix = format!("mcp.{port}.");
+        if self
+            .tools
+            .iter()
+            .filter(|t| !t.id.starts_with(&prefix))
+            .count()
+            + tools.len()
+            > 256
+        {
+            return Err("tooBig");
+        }
+        if tools.iter().any(|m| {
+            self.tools
+                .iter()
+                .any(|t| t.id == m.id() && !matches!(t.target, Target::Remote(_)))
+        }) {
+            return Err("exists");
+        }
+        self.tools
+            .retain(|t| !matches!(t.target, Target::Remote(_)) || !t.id.starts_with(&prefix));
+        for remote in tools {
+            self.tools.push(Tool {
+                id: remote.id(),
+                name: format!("{} · {}", remote.name, port),
+                description: remote.description.chars().take(120).collect(),
+                manifest: None,
+                target: Target::Remote(remote),
+            });
+        }
+        Ok(())
     }
     pub fn get(&self, id: &str) -> Result<&Tool> {
         self.tools.iter().find(|v| v.id == id).ok_or("missing")
@@ -155,6 +270,9 @@ impl Registry {
     pub fn check_all<'a>(&self, tools: impl Iterator<Item = &'a Tool>) -> Result<()> {
         let mut snapshot = None;
         for tool in tools {
+            if let Target::Skill(s) = &tool.target {
+                s.check()?;
+            }
             let Some(manifest) = tool.manifest.as_ref() else {
                 continue;
             };

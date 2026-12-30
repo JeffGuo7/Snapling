@@ -305,7 +305,17 @@ impl Pending {
         self.spinner() + 1
     }
 }
+// Opt-in lab build only. A preview must never register a second middle
+// button hook or take the installed copy's hotkeys, tray or startup entry.
+fn menu_preview() -> bool {
+    option_env!("SNAPLING_LAB").is_some()
+        && !store::packaged()
+        && std::env::args_os()
+            .nth(1)
+            .is_some_and(|v| v == "--menu-preview")
+}
 struct App {
+    waiting_hub: bool,
     pending: Option<Pending>,
     inventory: Option<languages::Inventory>,
     foreground: Option<ForegroundWatch>,
@@ -838,10 +848,15 @@ unsafe fn run() {
         }
         return;
     }
-    if !store::packaged() {
+    let preview = menu_preview();
+    if !preview && !store::packaged() {
         update::cleanup_after_restart();
     }
-    let class = wide("Snapling.Light.1");
+    let class = wide(if preview {
+        "Snapling.Lab.Menu"
+    } else {
+        "Snapling.Light.1"
+    });
     let (own, other) = if store::packaged() {
         ("轻划 · Microsoft Store", "轻划")
     } else {
@@ -963,16 +978,26 @@ unsafe fn run() {
         RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) as _,
         Ordering::Relaxed,
     );
-    startup::request(host, false);
-    let mut bindings = wake::Bindings::load(host);
+    if !preview {
+        startup::request(host, false);
+    }
+    let mut bindings = if preview {
+        wake::Bindings::passive(host)
+    } else {
+        wake::Bindings::load(host)
+    };
     let [hot_b, hot_t, hot_s] = bindings.active();
-    let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(input::hook), inst, 0);
+    let hook = if preview {
+        null_mut()
+    } else {
+        SetWindowsHookExW(WH_MOUSE_LL, Some(input::hook), inst, 0)
+    };
     bindings.hook = !hook.is_null();
     if hook.is_null() {
         ENABLED.store(false, Ordering::Relaxed);
     }
     let diag = std::env::args().any(|s| s == "--diagnose");
-    let mut tray_ok = tray(host, NIM_ADD, icon);
+    let mut tray_ok = preview || tray(host, NIM_ADD, icon);
     if diag {
         println!(
             "bar={hot_b} startup={} language={} font={}",
@@ -1005,6 +1030,7 @@ unsafe fn run() {
     }
     let mut retries = 0;
     let mut app = App {
+        waiting_hub: false,
         pending: None,
         inventory: None,
         foreground: None,
@@ -1029,7 +1055,14 @@ unsafe fn run() {
         );
     }
     let mut msg = MSG::default();
-    while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+    while (!preview
+        || app.bar.visible
+        || app.waiting_hub
+        || app.shot.is_some()
+        || app.card.is_some()
+        || app.pending.is_some())
+        && GetMessageW(&mut msg, null_mut(), 0, 0) > 0
+    {
         let (m, h, w, l) = (msg.message, msg.hwnd, msg.wParam, msg.lParam);
         if diag && matches!(m, SHOW_PANEL | TRANSLATE | bar::BLUR | HIDE | WM_HOTKEY) {
             println!(
@@ -1145,7 +1178,7 @@ unsafe fn run() {
                     notice("无法更新开机自启，请检查 Windows 启动应用设置。");
                 }
             }
-            RESTORE if h == host => {
+            RESTORE if h == host && !preview => {
                 tray_ok = tray(host, NIM_ADD, icon);
                 if !tray_ok {
                     retries = 0;
@@ -1371,8 +1404,12 @@ unsafe fn run() {
         }
     }
     app.hide();
-    tray(host, NIM_DELETE, icon);
-    UnhookWindowsHookEx(hook);
+    if !preview {
+        tray(host, NIM_DELETE, icon);
+    }
+    if !hook.is_null() {
+        UnhookWindowsHookEx(hook);
+    }
     app.bindings.unregister();
     if let Some(worker) = app.translator.take() {
         worker.shutdown();

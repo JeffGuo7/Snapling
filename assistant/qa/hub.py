@@ -1,5 +1,7 @@
 """Isolated Windows hub interaction checks. No network approval, microphone or clipboard."""
 
+import os
+
 from desktop import QA, ROOT, native, synth, until
 
 EXE = ROOT / "target/debug/snapling-hub.exe"
@@ -7,6 +9,7 @@ READY = 'document.body.dataset.ready==="true"'
 
 
 def run():
+    os.environ["SNAPLING_QA_WEB"] = "1"
     with native(
         ["--lang", "zh-CN"], EXE, pcm=synth("synthesis/task-2.wav"), ready=READY
     ) as (page, _):
@@ -17,6 +20,12 @@ def run():
             page.press("#draft", "Enter")
             until(page, "!busy")
 
+        submit("mcp 43123")
+        assert "127.0.0.1:43123/mcp" in page.inner_text("#result")
+        page.click("#back")
+        submit("整理文件")
+        assert "system.save" in page.inner_text("#detail")
+        page.click("#back")
         submit("帮我算一下 (128+32)*0.85")
         assert page.inner_text("#result") == "136"
         page.click("#next")

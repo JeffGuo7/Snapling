@@ -71,6 +71,7 @@ def main():
             ROOT, "snapling-assistant", "snapling-sheets"
         )
     env["SNAPLING_ASSISTANT_SHA256"] = build(ROOT, "snapling-hub", "snapling-hub")
+    env["SNAPLING_LAB"] = "1"
     build(ROOT.parent, "snapling", "snapling")
     print(stage)
 

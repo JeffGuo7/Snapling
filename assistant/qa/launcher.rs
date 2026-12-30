@@ -16,6 +16,10 @@ fn main() {
     if args.len() == 4 {
         assert_eq!(&args[2..], ["--draft-stdin", "--submit-draft"]);
         let body = std::io::read_to_string(std::io::stdin()).unwrap();
+        if body == "capture" {
+            print!("capture");
+            return;
+        }
         assert_eq!(body, "(128+32)*0.85");
         std::fs::write(dir.join("draft-received"), body).unwrap();
         return;

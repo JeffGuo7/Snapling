@@ -1,5 +1,28 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod agent;
+mod computer;
+mod mcp;
+#[cfg(windows)]
+mod native;
+mod skills;
+#[path = "../desktop/transport.rs"]
+mod transport;
+mod view;
+fn tr(key: &str) -> &'static str {
+    let lang = snapling::locale::ui() as usize;
+    include_str!("../../ui/hub/labels.tsv")
+        .lines()
+        .find_map(|row| {
+            let mut cols = row.split('|');
+            if cols.next()? == key {
+                cols.nth(lang - 1)
+            } else {
+                None
+            }
+        })
+        .unwrap_or("Snapling")
+}
+
 #[path = "../desktop/pi.rs"]
 mod pi;
 mod registry;
@@ -20,7 +43,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use surface::{build_surface, emit, icon};
+use surface::icon;
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
@@ -28,8 +51,11 @@ use tao::{
     platform::run_return::EventLoopExtRunReturn,
     window::WindowBuilder,
 };
+use view::{View, emit};
 
 enum Ui {
+    #[cfg(windows)]
+    Control(u32),
     Message(u64, String),
     File(u64, PathBuf),
     Event(&'static str),
@@ -39,7 +65,7 @@ enum Ui {
 }
 fn main() {
     if run().is_err() {
-        rfd::MessageDialog::new().set_title("Snapling").set_description("无法启动轻划助手，请检查系统 WebView 组件。\nCannot open Snapling Assistant. Check the system WebView runtime.").set_level(rfd::MessageLevel::Error).show();
+        rfd::MessageDialog::new().set_title("Snapling").set_description("无法打开轻划助手，请检查应用组件。\nCannot open Snapling Assistant. Check the app components.").set_level(rfd::MessageLevel::Error).show();
     }
 }
 fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -77,41 +103,47 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Err(e) => initial_error = Some(e),
         }
     }
-    let html = include_str!("../../ui/hub/index.html")
-        .replace("/*STYLE*/", include_str!("../../ui/hub/style.css"))
-        .replace("<!--BRAND-->", include_str!("../../../assets/swift.svg"))
-        .replace("/*SCRIPT*/", include_str!("../../ui/hub/app.js"));
+    let html = || {
+        include_str!("../../ui/hub/index.html")
+            .replace("/*STYLE*/", include_str!("../../ui/hub/style.css"))
+            .replace("<!--BRAND-->", include_str!("../../../assets/swift.svg"))
+            .replace("/*SCRIPT*/", include_str!("../../ui/hub/app.js"))
+            .replace("/*LABELS*/", include_str!("../../ui/hub/labels.tsv").trim())
+    };
     #[cfg(debug_assertions)]
     let probe = std::env::var_os("SNAPLING_QA_HUB").as_deref() == Some(std::ffi::OsStr::new("1"));
     #[cfg(debug_assertions)]
     let mut passed = false;
     #[cfg(debug_assertions)]
-    let html = if probe {
-        html.replace(
-            "</body>",
-            concat!(
-                "<script nonce=\"snapling\">\n",
-                include_str!("../../qa/hub-probe.js"),
-                "\n</script></body>"
-            ),
-        )
-    } else {
-        html
+    let html = || {
+        if probe {
+            html().replace(
+                "</body>",
+                concat!(
+                    "<script nonce=\"snapling\">\n",
+                    include_str!("../../qa/hub-probe.js"),
+                    "\n</script></body>"
+                ),
+            )
+        } else {
+            html()
+        }
     };
     let mut event_loop = EventLoopBuilder::<Ui>::with_user_event().build();
     let window = WindowBuilder::new()
         .with_title(snapling::locale::t("轻划助手"))
         .with_inner_size(LogicalSize::new(584., 486.))
-        .with_min_inner_size(LogicalSize::new(358., 334.))
+        .with_min_inner_size(if cfg!(windows) {
+            LogicalSize::new(440., 450.)
+        } else {
+            LogicalSize::new(358., 334.)
+        })
         .with_window_icon(icon())
         .with_visible(false)
         .build(&event_loop)?;
     let proxy = event_loop.create_proxy();
-    let profile = tempfile::Builder::new().prefix("Snapling-Hub-").tempdir()?;
-    let surface = build_surface(&window, profile.path(), &proxy, &html, 0)?;
-    #[cfg(windows)]
-    let browser = surface::browser_process(&surface.view);
-    let view = &surface.view;
+    let surface = View::new(&window, &proxy, html)?;
+    let view = &surface;
     let mut ready = false;
     let mut handoff = None;
     let timeout = Instant::now() + Duration::from_secs(12);
@@ -129,9 +161,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 assistant.dismiss();
                 continue;
             }
-            let v = if req["op"] == "init" || req["op"] == "refresh" {
+            let mut v = if req["op"] == "init" || req["op"] == "refresh" {
                 if req["op"] == "refresh" {
-                    registry = registry::Registry::load();
+                    let old = std::mem::replace(&mut registry, registry::Registry::load());
+                    registry.tools.extend(
+                        old.tools
+                            .into_iter()
+                            .filter(|t| matches!(t.target, registry::Target::Remote(_))),
+                    );
                     assistant.dismiss()
                 }
                 json!({
@@ -143,9 +180,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 })
             } else {
                 assistant
-                    .run(&registry, req, || signal.load(Ordering::Acquire))
+                    .handle(&mut registry, req, || signal.load(Ordering::Acquire))
                     .unwrap_or_else(|e| json!({"error":e}))
             };
+            if v["changed"] == true {
+                v["updated"] = json!(registry.tools.iter().map(|t| t.card()).collect::<Vec<_>>());
+            }
             if worker.send_event(Ui::Done(v)).is_err() {
                 break;
             }
@@ -163,16 +203,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         match event {
             #[cfg(windows)]
+            Event::UserEvent(Ui::Control(id)) => view.control(id),
+            #[cfg(windows)]
+            Event::WindowEvent {
+                event: WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. },
+                ..
+            } => view.layout(),
+            #[cfg(windows)]
             Event::WindowEvent {
                 event: WindowEvent::Focused(focused),
                 ..
             } => {
-                use wry::{MemoryUsageLevel, WebViewExtWindows};
-                let _ = view.set_memory_usage_level(if focused {
-                    MemoryUsageLevel::Normal
-                } else {
-                    MemoryUsageLevel::Low
-                });
+                view.active(focused);
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
@@ -247,7 +289,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     window.set_visible(true);
                     window.set_focus();
-                    let _ = view.focus();
+                    view.focus();
                 }
                 if stop.load(Ordering::Acquire) {
                     emit(view, json!({"error":"cancelled"}))
@@ -291,11 +333,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let _ = h.join();
     }
     let _ = agent.join();
-    surface::cleanup(
-        profile,
-        #[cfg(windows)]
-        browser,
-    );
     #[cfg(debug_assertions)]
     if probe {
         std::process::exit(if passed { 73 } else { 1 })
@@ -305,7 +342,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         std::io::stdout().write_all(id.as_bytes())?;
     }
     if !ready {
-        return Err("WebView startup timeout".into());
+        return Err("Task panel startup timeout".into());
     }
     Ok(())
 }

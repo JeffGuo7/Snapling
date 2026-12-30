@@ -1049,10 +1049,10 @@ impl Bar {
             );
         } else {
             let assistant = w >= z(440) && crate::assistant::enabled() && !store::packaged();
-            if assistant && self.query.is_empty() {
+            if assistant && self.query.is_empty() && !menu_preview() {
                 controls.button(&s, btn(w - z(322), 63), Action::Assistant, t("助手"), z(13));
             }
-            if self.query.is_empty() && w >= z(304) {
+            if self.query.is_empty() && w >= z(304) && !menu_preview() {
                 let label = (w - z(if assistant {
                     378
                 } else if w >= z(365) {
@@ -1102,7 +1102,7 @@ impl Bar {
             if w >= z(365) && !self.search.results.contains(&Action::Manage) {
                 controls.button(&s, btn(w - z(255), 61), Action::Manage, t("插件"), z(13));
             }
-            if w >= z(200) && !self.search.results.contains(&Action::Wake) {
+            if !menu_preview() && w >= z(200) && !self.search.results.contains(&Action::Wake) {
                 controls.button(&s, btn(w - z(189), 48), Action::Wake, t("唤醒"), z(13));
             }
             if !self.search.results.contains(&Action::Settings) {
@@ -1209,7 +1209,12 @@ impl App {
         let Some(id) = TOOL.lock().ok().and_then(|mut slot| slot.take()) else {
             return;
         };
-        if self.shot.is_some() || self.bar.visible || self.pending.is_some() || input::in_settings()
+        self.waiting_hub = false;
+        if id.is_empty()
+            || self.shot.is_some()
+            || self.bar.visible
+            || self.pending.is_some()
+            || input::in_settings()
         {
             return;
         }
@@ -1314,6 +1319,15 @@ impl App {
         }
     }
     pub unsafe fn bar_action(&mut self, action: Action) {
+        if menu_preview() && matches!(action, Action::Wake | Action::Startup) {
+            notice(match locale::ui().tag() {
+                "zh-CN" => "请在正式版轻划中设置中键、快捷键和开机自启。",
+                "ja-JP" => "起動方法とショートカットは通常版で設定してください。",
+                "ko-KR" => "시작 설정과 단축키는 정식 버전에서 변경하세요.",
+                _ => "Change activation shortcuts and startup in your installed copy of Snapling.",
+            });
+            return;
+        }
         if matches!(
             action,
             Action::Tool(_)
@@ -1359,7 +1373,10 @@ impl App {
             }
             Action::Assistant if !store::packaged() => {
                 match crate::assistant::open_with(&self.bar.query, Some(handoff)) {
-                    Ok(()) => self.dismiss_bar(),
+                    Ok(()) => {
+                        self.waiting_hub = menu_preview();
+                        self.dismiss_bar()
+                    }
                     Err(e) => notice(e),
                 }
             }

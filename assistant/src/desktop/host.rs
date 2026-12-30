@@ -1,4 +1,4 @@
-use super::{mcp_client::Endpoint, pi::Selected};
+use super::{pi::Selected, transport::Endpoint};
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use serde_json::{Value, json};
 use snapling_assistant::{

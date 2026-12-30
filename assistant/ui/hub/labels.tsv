@@ -1,0 +1,94 @@
+brand|轻划助手|Snapling Assistant|Snapling アシスタント|Snapling 도우미
+hint|想做什么？试试「帮我算一下 128 × 0.85」|Try “calculate 128 × 0.85”|依頼を入力、例 128 × 0.85|작업을 입력하세요. 예 128 × 0.85
+tools|可用工具|Available tools|使えるツール|사용 가능한 도구
+refresh|刷新插件|Refresh plugins|再読み込み|새로 고침
+mic|中文听写，点按开始或按住说话|Dictate in Mandarin · click or hold|中国語の音声入力・クリックまたは長押し|중국어 받아쓰기 · 클릭 또는 길게 누르기
+speechModel|请先安装中文语音包|Install a Mandarin voice pack|中国語の音声パックが必要です|중국어 음성 팩이 필요합니다
+automatic|自动选择|Auto|自動選択|자동 선택
+start|执行|Run|実行|실행
+sample|试试示例|Try example|例を試す|예시 사용
+local|本机处理|On device|ローカル処理|기기에서 처리
+run|处理中…|Working…|処理中…|처리 중…
+system.translate|翻译|Translate|翻訳|번역
+system.answer|问模型|Ask AI|AI に質問|AI에게 질문
+translateInfo|中英互译 · 发送前确认|Chinese ↔ English · confirm first|中英翻訳・送信前に確認|중영 번역 · 전송 전 확인
+answerInfo|写作、总结与问答|Write, summarize and ask|文章作成・要約・質問|글쓰기, 요약 및 질문
+stop|停止|Stop|停止|중지
+finish|说完了|Finish|完了|완료
+listening|正在听，请说普通话…|Listening in Mandarin…|中国語を聞き取り中…|중국어 듣는 중…
+heard|已转写，可修改后执行|Review before running|確認して実行してください|확인한 후 실행하세요
+decoding|正在识别…|Transcribing…|認識中…|인식 중…
+microphone|无法识别，请检查麦克风权限或重试|Check microphone access and retry|マイクの権限を確認して再試行|마이크 권한 확인 후 다시 시도
+back|返回|Back|戻る|뒤로
+result|处理结果|Result|結果|결과
+next|接着处理|Use result|結果を使う|결과 사용
+copy|复制|Copy|コピー|복사
+copied|已复制|Copied|コピー済み|복사됨
+route|让模型选择工具？|Ask AI to plan?|AI にツール選択を依頼しますか？|AI에게 도구 선택을 맡길까요?
+call|发送给模型？|Send to AI?|AI に送信しますか？|AI에게 전송할까요?
+steps|确认执行步骤|Review steps|手順を確認|실행 단계 확인
+confirm|确认执行|Run plan|実行する|실행 확인
+send|确认发送|Send once|今回のみ送信|한 번 전송
+notice|以下文字将发送到|Send the text below to|次の内容を送信|다음 내용을 전송합니다
+routeNotice|会附带工具名称、标识和类型，可能产生费用。|Includes tool names, IDs and types. Fees may apply.|ツール名・ID・種類を含みます。料金が発生する場合があります。|도구 이름, ID, 유형이 포함되며 비용이 발생할 수 있습니다.
+details|查看附带的指令与工具|Review instructions and tools|指示とツールを確認|지침 및 도구 확인
+cancelled|已取消，草稿已保留|Cancelled · draft kept|中止・下書きを保持|취소됨 · 초안 유지
+empty|请先输入任务或选择工具|Enter a task or choose a tool|依頼を入力してください|작업을 입력하세요
+calc|请输入算式，例如 128 × 0.85|Enter an expression like 128 × 0.85|計算式の例 128 × 0.85|계산식 예 128 × 0.85
+units|请输入换算内容，例如 36 km/h to m/s|Try 36 km/h to m/s|例 36 km/h to m/s|예 36 km/h to m/s
+missing|缺少所需插件，请安装后刷新|Install the required plugin and refresh|プラグインをインストールして再読み込み|필요한 플러그인 설치 후 새로 고침
+stale|工具或模型已变更，请刷新后重试|Tool or model changed. Refresh and retry.|設定が変わりました。再読み込みしてください|설정이 변경되었습니다. 새로 고침하세요
+component|无法验证独立插件，请重新安装|Plugin verification failed. Reinstall it.|プラグインを検証できません|플러그인 확인 실패 · 다시 설치하세요
+opened|已打开|Opened|開きました|열림
+invalid|无法执行这项任务，请选择工具或换个说法|Choose a tool or rephrase the task|ツールの選択か再入力をお願いします|도구를 선택하거나 다시 입력하세요
+tooBig|内容过长，请拆成几步|Too long. Try smaller steps.|短く分けてください|짧게 나누어 주세요
+noModel|请在轻划中配置模型，或直接选择本机工具|Configure AI in Snapling or select a local tool|モデルを設定するかローカルツールを選択|모델 설정 또는 로컬 도구 선택
+modelFailed|模型请求失败，请检查配置和网络|Check your AI settings and connection|モデル設定と接続を確認してください|모델 설정과 연결을 확인하세요
+file|请先打开表格插件，再拖入文件|Open the sheets plugin before dropping a file|表計算プラグインにドロップしてください|표 플러그인에 파일을 놓으세요
+window|请清空输入后打开此插件|Clear the input to launch this plugin|入力を消して起動|입력을 지우고 실행하세요
+broken|插件配置异常，已加载基础工具|Plugin list unavailable · basic tools only|基本ツールのみ読み込みました|기본 도구만 로드됨
+system.read|读取文本|Read text|テキスト読込|텍스트 열기
+system.read.info|选择 UTF-8 文本，最多 64 KB|Choose UTF-8 text up to 64 KB|UTF-8 ファイルを選択、64 KB まで|UTF-8 파일 선택, 최대 64 KB
+system.save|保存文本|Save text|テキスト保存|텍스트 저장
+system.save.info|选择位置，新建 TXT，保留原文件|Choose a new TXT file, no overwriting|新しい TXT に保存、上書き不可|새 TXT로 저장, 덮어쓰기 안 함
+system.files|文件列表|List files|ファイル一覧|파일 목록
+system.files.info|选择文件夹，可输入文件名片段|Choose a folder, optional filename filter|フォルダーを選択、名前で絞り込み|폴더 선택, 파일명 필터 가능
+system.clean|整理文本|Clean text|テキスト整理|텍스트 정리
+system.clean.info|去空行、首尾空格和重复行|Trim and remove blank or repeated lines|空行・空白・重複行を整理|공백 및 빈 줄과 중복 행 제거
+system.windows|窗口管理|Windows|ウィンドウ|창 관리
+system.windows.info|列出窗口，或输入「左半屏 窗口名」|List or enter “left TITLE”|一覧、または left タイトル|목록 또는 left 제목
+listWindows|在本机列出可见窗口标题|List visible window titles locally|端末内でウィンドウ名を表示|기기에서 창 제목 표시
+left|左半屏|Left half|左半分|왼쪽
+right|右半屏|Right half|右半分|오른쪽
+maximize|最大化|Maximize|最大化|최대화
+restore|还原|Restore|元に戻す|복원
+focus|切换到|Switch to|切り替え|전환
+fileType|请选择 64 KB 内的 UTF-8 文本或可读文件夹|Choose readable UTF-8 text up to 64 KB or a folder|64 KB 以内の UTF-8 またはフォルダーを選択|64 KB 이내 UTF-8 또는 폴더를 선택하세요
+saveError|请选择新的 .txt 文件，不能覆盖原件|Choose a new .txt filename|新しい .txt 名を指定してください|새 .txt 이름을 지정하세요
+saved|已保存|Saved|保存しました|저장됨
+noMatches|没有找到匹配项|No match|該当なし|일치 없음
+ambiguous|匹配多个窗口，请补充标题|Multiple windows. Enter more of the title.|複数の候補。タイトルを詳しく入力|여러 창이 일치합니다. 제목을 더 입력하세요
+windowHint|例如「左半屏 记事本」或「最大化 记事本」|Try left TITLE or maximize TITLE|left タイトル または maximize タイトル|left 제목 또는 maximize 제목
+windowError|目标窗口没有按预期响应，请检查|Check the target window. It did not respond as expected.|対象ウィンドウを確認してください|대상 창을 확인하세요
+device|确认电脑操作|Review desktop action|操作を確認|컴퓨터 작업 확인
+external|确认 MCP 调用|Review MCP call|MCP 呼び出しを確認|MCP 호출 확인
+connect|连接本机 MCP|Connect local MCP|ローカル MCP に接続|로컬 MCP 연결
+connectInfo|仅读取工具清单。请核对服务地址。|Fetch tool list only. Check the address.|ツール一覧のみ取得。接続先を確認|도구 목록만 가져옵니다. 주소를 확인하세요
+connected|已接入本次会话|Connected for this session|このセッションで接続済み|이번 세션에 연결됨
+disconnected|已断开|Disconnected|切断済み|연결 끊김
+mcpPort|输入 mcp 和本机端口，例如 mcp 43123|Enter a local port, e.g. mcp 43123|例 mcp 43123|예 mcp 43123
+mcpFailed|MCP 服务调用失败，请检查服务|Check the MCP service|MCP サービスを確認|MCP 서비스 확인
+mcpProtocol|服务返回了不支持的 MCP 数据|Unsupported MCP reply|未対応の MCP 応答|지원되지 않는 MCP 응답
+arguments|参数有误，请按字段输入 JSON 对象|Check parameters and enter a JSON object|JSON の引数を確認|JSON 인수를 확인하세요
+import|导入 Skill|Import Skill|Skill を追加|Skill 가져오기
+installed|已导入|Imported|追加済み|가져옴
+skillError|请检查 SKILL.md 的名称、描述和步骤|Check SKILL.md name, description and steps|SKILL.md の名前・説明・手順を確認|SKILL.md 이름, 설명, 단계 확인
+exists|已存在同名技能，未覆盖|A skill with that name already exists|同名のスキルがあります|같은 이름이 있습니다
+cleanNotes|整理文件|Clean a file|ファイル整理|파일 정리
+cleanNotesInfo|读取 → 去重 → 另存为|Read → deduplicate → save as|読込 → 重複削除 → 別名保存|읽기 → 중복 제거 → 저장
+previous|上一页|Previous|前へ|이전
+following|下一页|Next|次へ|다음
+more|更多|More|その他|더보기
+busy|任务尚未结束|Still working|処理中|작업 중
+reviewBack|返回修改|Edit|編集|수정
+dictate|语音|Dictate|音声入力|말하기

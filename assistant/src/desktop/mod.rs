@@ -8,6 +8,7 @@ mod mcp_client;
 mod pi;
 mod sources;
 mod speech;
+mod transport;
 
 use host::{Host, Job, TITLE};
 use serde_json::{Value, json};
