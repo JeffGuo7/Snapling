@@ -7,11 +7,19 @@ fn main() {
     }
     let dir = env::current_exe().unwrap().parent().unwrap().to_owned();
     let folder = dir.file_name().unwrap().to_str().unwrap();
-    let args = env::args().skip(1).collect::<Vec<_>>();
-    assert_eq!(args.len(), 2);
+    let mut args = env::args().skip(1).collect::<Vec<_>>();
+    assert_eq!(args.remove(2), "--return-tool");
+    assert!(args.len() == 2 || args.len() == 4);
     assert_eq!(args[0], "--lang");
     assert!(folder.starts_with("snapling_qa_") && folder.ends_with(&args[1]));
     assert_eq!(dir.parent().unwrap().file_name().unwrap(), "ui-smoke");
+    if args.len() == 4 {
+        assert_eq!(&args[2..], ["--draft-stdin", "--submit-draft"]);
+        let body = std::io::read_to_string(std::io::stdin()).unwrap();
+        assert_eq!(body, "(128+32)*0.85");
+        std::fs::write(dir.join("draft-received"), body).unwrap();
+        return;
+    }
     OpenOptions::new()
         .create_new(true)
         .write(true)

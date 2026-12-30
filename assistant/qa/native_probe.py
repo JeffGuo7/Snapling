@@ -17,7 +17,32 @@ def run():
         # The Windows client can launch and complete the local workflow
         # without finding a scripting runtime in the environment.
         env["PATH"] = ""
+    hub = exe.with_name("snapling-hub" + exe.suffix)
+    # Get a tool ID only. Nothing opens a capture overlay on this runner.
+    reply = subprocess.run(
+        [str(hub), "--return-tool", "--draft-stdin", "--submit-draft"],
+        cwd=exe.parent,
+        env=env,
+        timeout=20,
+        stdout=subprocess.PIPE,
+        check=True,
+        input="帮我打开截图".encode(),
+    )
+    assert reply.stdout == b"capture", reply.stdout
     for lang in ("zh-CN", "en-US", "ja-JP", "ko-KR"):
+        checked = subprocess.run(
+            [str(hub), "--lang", lang, "--draft-stdin", "--submit-draft"],
+            cwd=exe.parent,
+            env={**env, "SNAPLING_QA_HUB": "1"},
+            timeout=25,
+            check=False,
+            input=b"(128+32)*0.85",
+        )
+        if checked.returncode != 73:
+            raise RuntimeError(f"{lang}: agent probe failed, exit {checked.returncode}")
+        print(
+            f"{lang}: launcher draft, result reuse and tool dispatch passed", flush=True
+        )
         result = subprocess.run(
             [str(exe), "--demo", "--lang", lang],
             cwd=exe.parent,

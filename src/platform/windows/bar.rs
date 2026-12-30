@@ -42,7 +42,11 @@ fn search_entries(
         return;
     }
     let command = match q.to_ascii_lowercase().as_str() {
-        _ if crate::assistant::enabled() && !store::packaged() && crate::assistant::shortcut(q) => {
+        _ if crate::assistant::enabled()
+            && !store::packaged()
+            && (crate::assistant::shortcut(q)
+                || (crate::assistant::task(q) && search.current() == Action::TranslateText)) =>
+        {
             Some(Action::Assistant)
         }
         "关于"
@@ -179,6 +183,8 @@ unsafe extern "system" fn edit_proc(
             &cue
         } else if EDIT_TRANSLATION.load(Ordering::Relaxed) {
             t("输入或粘贴文字，回车翻译")
+        } else if crate::assistant::enabled() && !store::packaged() {
+            t("搜索工具，或描述任务")
         } else {
             t("搜索工具，或输入文字翻译")
         });
@@ -756,7 +762,7 @@ impl Bar {
                     }
                     Action::Assistant => (
                         t("轻划助手"),
-                        t("用文字或语音处理表格"),
+                        t("用文字或语音调用工具"),
                         tools::Icon::Plugin(109),
                     ),
                     Action::About => (
@@ -1185,7 +1191,40 @@ impl Bar {
         self.previous
     }
 }
+pub(super) const HANDOFF: u32 = WM_APP + 57;
+static TOOL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+fn handoff(id: String) {
+    if let Ok(mut slot) = TOOL.lock()
+        && slot.is_none()
+    {
+        *slot = Some(id);
+        // SAFETY: no pointers cross the message boundary, including for a stale HWND.
+        if unsafe { PostMessageW(HOST.load(Ordering::Acquire) as HWND, HANDOFF, 0, 0) } == 0 {
+            *slot = None;
+        }
+    }
+}
 impl App {
+    pub(super) unsafe fn handoff(&mut self) {
+        let Some(id) = TOOL.lock().ok().and_then(|mut slot| slot.take()) else {
+            return;
+        };
+        if self.shot.is_some() || self.bar.visible || self.pending.is_some() || input::in_settings()
+        {
+            return;
+        }
+        if id == "capture" {
+            self.capture();
+            return;
+        }
+        invalidate_catalog();
+        self.bar.refresh_plugins();
+        if let Some(i) = self.bar.catalog.find(&id)
+            && self.bar.catalog.entries[i].host_window()
+        {
+            self.run_plugin(i);
+        }
+    }
     pub unsafe fn open_bar(&mut self) {
         self.hide();
         self.bar.open(None);
@@ -1319,7 +1358,7 @@ impl App {
                 }
             }
             Action::Assistant if !store::packaged() => {
-                match crate::assistant::open(&self.bar.query) {
+                match crate::assistant::open_with(&self.bar.query, Some(handoff)) {
                     Ok(()) => self.dismiss_bar(),
                     Err(e) => notice(e),
                 }

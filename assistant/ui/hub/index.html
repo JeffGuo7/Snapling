@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-snapling'; img-src data:; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; connect-src 'none'">
+<title>Snapling</title>
+<style>/*STYLE*/</style>
+</head>
+<body spellcheck="false">
+<header><!--BRAND--><strong id="brand"></strong><span class="grow"></span><span id="status"></span><button id="refresh"></button></header>
+<section id="box">
+  <textarea id="draft" rows="2" maxlength="4096" autofocus></textarea>
+  <div class="row">
+    <button id="mic"></button><button id="mode"></button><span id="level" hidden></span><span class="grow"></span>
+    <span id="key"></span><button id="go"></button>
+  </div>
+</section>
+<div role="status" aria-live="polite" id="message"></div>
+<main>
+  <section id="library">
+    <div class="row head"><b id="actions"></b><span class="grow"></span><button id="sample"></button></div>
+    <div id="tools"></div>
+  </section>
+  <section id="panel" hidden>
+    <div class="row head"><b id="caption"></b><span class="grow"></span><button id="back"></button><button id="next"></button><button id="copy"></button></div>
+    <div id="detail"></div>
+    <pre id="result" tabindex="0" dir="auto"></pre>
+    <details id="metadata"><summary></summary><pre></pre></details>
+  </section>
+</main>
+<script nonce="snapling">/*SCRIPT*/</script>
+</body>
+</html>

@@ -64,7 +64,7 @@ process.stdin.on('data', chunk => {
     shutil.copyfile(artifact, exe)
     if PROBE:
         assert hashlib.sha256(PROBE_EXE.read_bytes()).hexdigest() == os.environ['SNAPLING_ASSISTANT_SHA256']
-        shutil.copyfile(PROBE_EXE, folder / 'snapling-assistant.exe')
+        shutil.copyfile(PROBE_EXE, folder / 'snapling-hub.exe')
     settings_dir = folder / 'LocalState' if STORE else folder
     settings_dir.mkdir(exist_ok=True)
     (settings_dir / 'preferences.json').write_text(json.dumps({'language': language}))
@@ -221,7 +221,10 @@ process.stdin.on('data', chunk => {
             marker = folder / 'assistant-started'
             wait(lambda: not g.IsWindowVisible(bar) and marker.is_file()
                  and marker.read_text('utf8') == language)
-            print(language, 'assistant search, pinned launcher and UI locale passed', flush=True)
+            home()
+            enter('/ (128+32)*0.85')
+            wait(lambda: not g.IsWindowVisible(bar) and (folder / 'draft-received').is_file())
+            print(language, 'assistant search, draft handoff, pinned launcher and UI locale passed', flush=True)
             home()
         pref = settings_dir / 'preferences.json'
         initial = pref.read_bytes()

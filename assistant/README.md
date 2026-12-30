@@ -1,4 +1,6 @@
-# 轻划助手 · 表格工作流开发预览
+# 轻划 · 表格助手插件
+
+[通用助手与中键入口](HUB.md)负责选择工具。本页说明独立表格窗口的用法。
 
 把“告诉电脑想做什么”和“自己改一个细节”放在同一张表里。打字交代任务，语音补上缺失值，鼠标修改数量，最后拿走能在 Excel 里继续编辑的副本。
 
@@ -86,5 +88,5 @@ cargo test --locked --release --test scale -- --include-ignored --nocapture --te
 - Windows 需要 MSVC、Windows SDK 和 WebView2 Runtime。macOS 使用 WKWebView，独立二进制嵌入 [用途声明](mac/Info.plist)。Linux 开发依赖包含 GTK 3、WebKitGTK 4.1、ALSA 和 pkg-config。参见[原生验证工作流](../.github/workflows/assistant-check.yml)。
 - `cargo run --locked -- --lang en-US path/to/file.xlsx` 打开英文界面。`--draft-stdin` 从标准输入预填不超过 2048 字节的 UTF-8 指令，不自动执行。`--mcp` 启动仅通过标准输入输出通信的无窗口服务。`--no-default-features` 可只构建引擎和该服务。
 - 独立语音组件在 `speech` 目录运行 `cargo build --release --locked`。本地验证时，在助手旁的 `speech/` 下放 `snapling-listen`、所选模型子目录及许可与署名。`paraformer/` 或 `sensevoice/` 均需要 `model.int8.onnx` 和 `tokens.txt`。本机 Windows x64 测试还可使用预处理的 `paraformer/model.cpu.int8.onnx`。开发版也能从 `speech/target/release/` 发现组件。固定大小和 SHA-256 见[语音协议](speech/src/protocol.rs)。权重不进 Git，当前不公开分发。麦克风由助手进程按次打开，识别进程只接受管道传入的采样率和单声道 PCM，识别后退出。
-- 优化构建使用编译期 `SNAPLING_LISTEN_SHA256` 固定识别进程。主程序编译时可用 `SNAPLING_ASSISTANT_SHA256` 固定相邻的助手二进制。无固定值的正常主程序不展示助手入口。启用后，主菜单精确键入“助手”或按 Ctrl+Shift+Enter 将当前输入交给助手，`snapling --assistant` 可以直接启动。普通划词和 Ctrl+Enter 不改动。固定摘要用于校验文件一致性，正式分发仍需单独处理身份签名与升级。
+- 优化构建使用编译期 `SNAPLING_LISTEN_SHA256` 固定识别进程。主程序编译时可用 `SNAPLING_ASSISTANT_SHA256` 固定相邻的 `snapling-hub` 二进制。无固定值的正常主程序不展示助手入口。启用后，主菜单精确键入“助手”或按 Ctrl+Shift+Enter 将当前输入交给助手，`snapling --assistant` 可以直接启动。普通划词和 Ctrl+Enter 不改动。固定摘要用于校验文件一致性，正式分发仍需单独处理身份签名与升级。
 - Windows 空闲最小化约 45 秒后，符合条件的窗口释放 WebView，保留 Rust 草稿、选择、输入和滚动位置。正在编辑、录音、弹窗或处理任务的窗口会推迟释放。关闭后无助手常驻服务。

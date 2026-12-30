@@ -4,6 +4,12 @@ version = "0.1.0"
 license = "MIT"
 edition = "2024"
 publish = false
+default-run = "snapling-assistant"
+
+[[bin]]
+name = "snapling-hub"
+path = "src/hub/main.rs"
+required-features = ["desktop"]
 
 [features]
 default = ["desktop"]

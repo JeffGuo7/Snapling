@@ -141,7 +141,7 @@ impl Host {
             .map(|&a| home::id(&self.catalog, a))
             .filter(|id| !id.is_empty())
             .collect();
-        json!({"ids":ids,"assistant":page=="home" && crate::assistant::enabled() && crate::assistant::shortcut(q)})
+        json!({"ids":ids,"assistant":page=="home" && crate::assistant::enabled() && (crate::assistant::shortcut(q) || (ids.is_empty() && crate::assistant::task(q)))})
     }
     fn dispatch(&mut self, v: &Value) -> Result<Value> {
         let action = prop(v, "action");
@@ -150,7 +150,7 @@ impl Host {
         match action {
             "search" => return Ok(self.search(text, prop(v, "page"))),
             "assistant" => {
-                crate::assistant::open(text)?;
+                crate::assistant::open_with(text, Some(return_tool))?;
                 return Ok(json!({}));
             }
             "layout" => {
@@ -295,13 +295,28 @@ impl Host {
     }
 }
 const MAX_FRAME: u64 = 100_000_000;
+fn return_tool(id: String) {
+    let _ = launch_window("--home", Some(&id));
+}
 pub(super) fn launch(option: &str) -> Result<()> {
+    launch_window(option, None)
+}
+fn launch_window(option: &str, tool: Option<&str>) -> Result<()> {
     let selection = if option == "--selection" {
         native::selection().unwrap_or_default()
     } else {
         String::new()
     };
     let mut host = Host::new()?;
+    if let Some(id) = tool
+        && id != "capture"
+        && !host
+            .catalog
+            .find(id)
+            .is_some_and(|i| host.catalog.entries[i].host_window())
+    {
+        return Err(INVALID.into());
+    }
     let fallback = || match option {
         "--plugins" => plugins::menu(),
         "--capture" => prompt(true),
@@ -359,6 +374,7 @@ pub(super) fn launch(option: &str) -> Result<()> {
     reply["icons"] = icons();
     reply["option"] = json!(option);
     reply["selection"] = json!(selection);
+    reply["handoff"] = json!(tool);
     reply["seq"] = seq;
     while writeln!(out, "{reply}").is_ok() {
         let mut line = String::new();

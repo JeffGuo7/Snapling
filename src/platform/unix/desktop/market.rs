@@ -155,7 +155,7 @@ impl Host {
                 "安装"
             };
             let instruction = match &p.kind {
-                Kind::Component => t("独立程序将在本机运行，声音包在插件内另行下载。"),
+                Kind::Component => snapling::plugins::component::notice(p),
                 Kind::Model(s) => s.as_str(),
                 Kind::Window(LocalTool::Clips) => {
                     t("仅保存主动暂存的文字，不监听剪贴板，关闭工具即清空。")

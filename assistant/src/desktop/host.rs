@@ -45,6 +45,12 @@ pub const TITLE: [&str; 4] = [
     "Snapling アシスタント",
     "Snapling 도우미",
 ];
+pub const PLUGIN_TITLE: [&str; 4] = [
+    "轻划 · 表格助手",
+    "Snapling · Sheets",
+    "Snapling · 表計算",
+    "Snapling · 표 도우미",
+];
 pub const DISCARD: [&str; 4] = [
     "有未保存的表格改动。要放弃草稿吗？",
     "Discard unsaved spreadsheet changes?",
@@ -244,7 +250,7 @@ impl Host {
         let instruction = text(&payload, "instruction")?;
         let mut result = match selected {
             Planner::Pi(selected) => {
-                let raw = selected.plan(&body, stop)?;
+                let raw = selected.complete(planner::contract(&body), &body, stop)?;
                 planner::respond(&mut self.session, revision, instruction, &raw, stop)?
             }
             Planner::Mcp(endpoint) => {

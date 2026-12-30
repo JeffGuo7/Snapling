@@ -225,7 +225,7 @@ pub fn menu() -> Result<()> {
         let id = plugin.id.clone();
         if matches!(plugin.kind, Kind::Component)
             && native::choose(
-                t("独立程序将在本机运行，声音包在插件内另行下载。"),
+                snapling::plugins::component::notice(&plugin),
                 &[t("取消"), t("安装")],
             )? != Some(1)
         {

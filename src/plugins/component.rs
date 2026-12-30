@@ -10,6 +10,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+pub const SHEETS: &str = "studio.sheets";
 pub const INVALID: &str = "独立组件缺失或签名无效，请重新安装插件。";
 pub const LIMIT: usize = 96 * 1024 * 1024;
 const RUN: &str = if cfg!(windows) { "run.exe" } else { "run" };
@@ -21,7 +22,7 @@ pub struct Spec {
 impl Spec {
     pub fn for_plugin(plugin: &Plugin) -> Option<Self> {
         if !matches!(plugin.kind, Kind::Component)
-            || plugin.id != "studio.voiceover"
+            || !matches!(plugin.id.as_str(), "studio.voiceover" | SHEETS)
             || super::library::version(&plugin.version).is_none()
         {
             return None;
@@ -194,23 +195,61 @@ pub fn adjacent(plugin: &Plugin, file: &Path, config: &Path) -> Result<()> {
     }
     Ok(())
 }
-fn spawn(plugin: &Plugin, config: &Path) -> Result<std::process::Child> {
+pub fn notice(plugin: &Plugin) -> &'static str {
+    crate::locale::t(if plugin.id == SHEETS {
+        "表格在独立窗口处理。仅在确认后发送模型请求。"
+    } else {
+        "独立程序将在本机运行，声音包在插件内另行下载。"
+    })
+}
+
+fn spawn(plugin: &Plugin, config: &Path, draft: &str) -> Result<std::process::Child> {
     let spec = Spec::for_plugin(plugin).ok_or(INVALID)?;
     let exe = spec.checked(config)?;
-    let data = config.with_file_name("component-data").join(&plugin.id);
-    fs::create_dir_all(&data).map_err(|_| INVALID)?;
-    Command::new(&exe)
-        .arg(crate::locale::ui().tag())
-        .arg(data)
+    let mut cmd = Command::new(&exe);
+    if plugin.id == SHEETS {
+        if draft.len() > 2048 {
+            return Err(INVALID);
+        }
+        cmd.args(["--lang", crate::locale::ui().tag(), "--sheet-plugin"]);
+        if !draft.is_empty() {
+            cmd.arg("--draft-stdin");
+        }
+    } else {
+        if !draft.is_empty() {
+            return Err(INVALID);
+        }
+        let data = config.with_file_name("component-data").join(&plugin.id);
+        fs::create_dir_all(&data).map_err(|_| INVALID)?;
+        cmd.arg(crate::locale::ui().tag()).arg(data);
+    }
+    let mut child = cmd
         .current_dir(exe.parent().ok_or(INVALID)?)
-        .stdin(Stdio::null())
+        .stdin(if draft.is_empty() {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        })
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| INVALID)
+        .map_err(|_| INVALID)?;
+    if child
+        .stdin
+        .take()
+        .is_some_and(|mut pipe| pipe.write_all(draft.as_bytes()).is_err())
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(INVALID);
+    }
+    Ok(child)
 }
 pub fn launch(plugin: &Plugin, config: &Path) -> Result<()> {
-    let mut child = spawn(plugin, config)?;
+    launch_draft(plugin, config, "")
+}
+pub fn launch_draft(plugin: &Plugin, config: &Path, draft: &str) -> Result<()> {
+    let mut child = spawn(plugin, config, draft)?;
     std::thread::spawn(move || {
         let _ = child.wait();
     });
@@ -220,6 +259,25 @@ pub fn launch(plugin: &Plugin, config: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn separate_sheet_identity_is_reserved() {
+        let src = include_str!("../../assistant/plugin/studio.sheets.snapling");
+        let plugin = Plugin::parse(src.as_bytes()).unwrap();
+        assert!(
+            Spec::for_plugin(&plugin)
+                .unwrap()
+                .asset()
+                .starts_with("studio.sheets-0.1.0-")
+        );
+        assert!(Plugin::parse(src.replace(SHEETS, "third.party").as_bytes()).is_err());
+        assert!(
+            Plugin::parse(
+                src.replace("\"capability\": \"sheets\"", "\"prompt\": \"send\"")
+                    .as_bytes()
+            )
+            .is_err()
+        );
+    }
     #[test]
     fn binds_component_platform_version_and_payload() {
         let key = ed25519_dalek::SigningKey::from_bytes(&[31; 32]);
@@ -271,7 +329,7 @@ mod tests {
         catalog
             .change(&config, Change::Install(Box::new(p.clone())))
             .unwrap();
-        let mut child = spawn(&p, &config).unwrap();
+        let mut child = spawn(&p, &config, "").unwrap();
         let marker = base.join("component-data").join(&p.id).join("studio.lock");
         let mut started = false;
         for _ in 0..100 {
@@ -290,7 +348,7 @@ mod tests {
         child.wait().unwrap();
         assert!(started && running);
         fs::write(spec.checked(&config).unwrap(), b"corrupt").unwrap();
-        assert!(spawn(&p, &config).is_err());
+        assert!(spawn(&p, &config, "").is_err());
         let i = catalog.find(&p.id).unwrap();
         catalog.change(&config, Change::Remove(i)).unwrap();
         assert!(!spec.dir(&config).exists());

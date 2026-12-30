@@ -194,12 +194,21 @@ impl Plugin {
         crate::locale::t(match self.kind {
             Kind::Model(_) => "在线模型 · 每次确认",
             Kind::LanTransfer => "局域网传文件 · 手动开启共享",
+            Kind::Component if self.id == component::SHEETS => "独立表格插件 · 本机运行",
             Kind::Component => "独立配音组件 · 本机运行",
             Kind::Inventory => "库存核对 · 仅本机",
             Kind::Window(k) => k.title(),
             Kind::Local(_) => "本地文本处理",
             _ => "系统插件",
         })
+    }
+    /// Tools with their own host surface. An agent can request the window,
+    /// never pass it arguments, select files or activate its controls.
+    pub fn host_window(&self) -> bool {
+        matches!(
+            self.kind,
+            Kind::Window(_) | Kind::Inventory | Kind::LanTransfer | Kind::Extract | Kind::Picker
+        )
     }
     pub fn transform(&self, text: &str) -> Result<String> {
         match &self.kind {
@@ -343,6 +352,9 @@ impl Plugin {
                 {
                     Kind::Component
                 }
+                (Some("sheets"), None) if id == component::SHEETS && raw["icon"] == "inventory" => {
+                    Kind::Component
+                }
                 (Some("inventory-check"), None) => Kind::Inventory,
                 (Some("pdf-tools"), None) => Kind::Window(LocalTool::Pdf),
                 (Some("batch-images"), None) => Kind::Window(LocalTool::Images),
@@ -356,7 +368,7 @@ impl Plugin {
             },
             _ => return Err("请在 steps、prompt 和 capability 中选择一种插件模式。".into()),
         };
-        if (id == "studio.voiceover" || raw["icon"] == "voiceover")
+        if (id == component::SHEETS || id == "studio.voiceover" || raw["icon"] == "voiceover")
             && !matches!(kind, Kind::Component)
         {
             return Err("不支持此宿主能力，或包含了本地测试。".into());

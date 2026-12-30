@@ -2,7 +2,7 @@
 //! the launcher. A normal build ignores even an executable with this name.
 use snapling::companion::verify;
 use std::{
-    io::{self, Write},
+    io::{self, Read, Write},
     process::{Command, Stdio},
 };
 
@@ -16,23 +16,52 @@ pub(crate) fn enabled() -> bool {
 pub(crate) fn shortcut(input: &str) -> bool {
     matches!(
         input.trim().to_ascii_lowercase().as_str(),
-        "助手"
-            | "轻划助手"
-            | "表格助手"
-            | "assistant"
-            | "sheet assistant"
-            | "アシスタント"
-            | "表計算アシスタント"
-            | "도우미"
-            | "표 도우미"
+        "助手" | "轻划助手" | "assistant" | "アシスタント" | "도우미"
     )
 }
 
-fn spawn(draft: &str, digest: &str) -> io::Result<()> {
-    let path = std::env::current_exe()?.with_file_name(format!(
-        "snapling-assistant{}",
-        std::env::consts::EXE_SUFFIX
-    ));
+/// Prefer explicit tools and preserve literal translation for ordinary text.
+/// A leading slash is unambiguous even when a tool isn't installed.
+pub(crate) fn task(input: &str) -> bool {
+    let q = input.trim().to_ascii_lowercase();
+    q.starts_with("/ ")
+        || [
+            "帮我",
+            "请帮我",
+            "请把",
+            "请将",
+            "打开",
+            "open ",
+            "整理一下",
+            "整理表格",
+            "整理这张表",
+            "把表格",
+            "计算 ",
+            "换算 ",
+            "calculate ",
+            "convert ",
+            "计算一下",
+            "算一下",
+            "用轻划",
+            "please ",
+            "help me ",
+            "do this ",
+            "お願い",
+            "してください",
+            "해 줘",
+            "해주세요",
+        ]
+        .iter()
+        .any(|s| {
+            q.starts_with(s)
+                || (matches!(*s, "してください" | "해 줘" | "해주세요") && q.ends_with(s))
+        })
+}
+
+type ReturnTool = fn(String);
+fn spawn(draft: &str, digest: &str, on_tool: Option<ReturnTool>) -> io::Result<()> {
+    let path = std::env::current_exe()?
+        .with_file_name(format!("snapling-hub{}", std::env::consts::EXE_SUFFIX));
     let _guard = verify(&path, digest)?;
     let mut cmd = Command::new(&path);
     cmd.current_dir(path.parent().ok_or(io::ErrorKind::NotFound)?)
@@ -40,28 +69,60 @@ fn spawn(draft: &str, digest: &str) -> io::Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .stdin(Stdio::null());
+    if on_tool.is_some() {
+        cmd.arg("--return-tool").stdout(Stdio::piped());
+    }
     if !draft.is_empty() {
-        cmd.arg("--draft-stdin").stdin(Stdio::piped());
+        cmd.args(["--draft-stdin", "--submit-draft"])
+            .stdin(Stdio::piped());
     }
     let mut child = cmd.spawn()?;
     let sent = child
         .stdin
         .take()
         .map_or(Ok(()), |mut pipe| pipe.write_all(draft.as_bytes()));
-    // Reap on Unix without waiting on the UI thread.
-    #[cfg(unix)]
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
+    // A single bounded ID, never a path, command line or script. Resolve
+    // against the current catalog on the receiving side, after the view hides.
+    if let (Some(stdout), Some(deliver)) = (child.stdout.take(), on_tool) {
+        std::thread::spawn(move || {
+            let mut id = String::new();
+            let ok = stdout.take(65).read_to_string(&mut id).is_ok();
+            if child.wait().is_ok_and(|s| s.success())
+                && ok
+                && (3..=64).contains(&id.len())
+                && id.bytes().all(|b| {
+                    b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-')
+                })
+            {
+                deliver(id)
+            }
+        });
+    } else {
+        #[cfg(unix)]
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+    }
     sent
 }
 
 pub(crate) fn open(input: &str) -> Result<(), &'static str> {
-    let draft = if shortcut(input) { "" } else { input.trim() };
+    open_with(input, None)
+}
+pub(crate) fn open_with(input: &str, on_tool: Option<ReturnTool>) -> Result<(), &'static str> {
+    let draft = if shortcut(input) {
+        ""
+    } else {
+        input
+            .trim()
+            .strip_prefix("/ ")
+            .unwrap_or(input.trim())
+            .trim()
+    };
     if draft.len() > 2048 || draft.encode_utf16().count() > 1400 {
         return Err("这条指令太长，请拆成几步。");
     }
-    spawn(draft, DIGEST.ok_or(UNAVAILABLE)?).map_err(|_| UNAVAILABLE)
+    spawn(draft, DIGEST.ok_or(UNAVAILABLE)?, on_tool).map_err(|_| UNAVAILABLE)
 }
 
 #[cfg(test)]
@@ -71,16 +132,29 @@ mod tests {
     use std::{fs, path::Path};
     #[test]
     fn commands_are_exact_and_never_swallow_longer_drafts() {
-        for query in [
-            "助手",
-            " 表格助手 ",
-            "ASSISTANT",
-            "アシスタント",
-            "표 도우미",
-        ] {
+        for query in ["助手", " 轻划助手 ", "ASSISTANT", "アシスタント", "도우미"] {
             assert!(shortcut(query));
         }
         assert!(!shortcut("请助手算下金额"));
+        assert!(!shortcut("表格助手"));
+        for q in [
+            "帮我算一下 8*12",
+            "/ 清洗",
+            "Please calculate 8",
+            "整理してください",
+            "정리해 줘",
+        ] {
+            assert!(task(q));
+        }
+        for q in [
+            "22",
+            "https://example.com",
+            "/home/test",
+            "Hello world",
+            "表格助手",
+        ] {
+            assert!(!task(q));
+        }
         assert_eq!(open(&"中".repeat(700)), Err("这条指令太长，请拆成几步。"));
     }
     #[test]

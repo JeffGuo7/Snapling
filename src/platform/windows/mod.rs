@@ -1054,6 +1054,7 @@ unsafe fn run() {
             QUIT if lan::defer_exit() => continue,
             QUIT => break,
             bar::OPEN => app.open_bar(),
+            bar::HANDOFF if h == host => app.handoff(),
             bar::STORE_DONE if h == launch => app.store_done(),
             bar::REFRESH => app.refresh_catalog(),
             bar::BLUR if app.bar.visible && (w == 1 || GetForegroundWindow() != launch) => {

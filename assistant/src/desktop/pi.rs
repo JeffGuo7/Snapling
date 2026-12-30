@@ -1,7 +1,7 @@
 //! Snapling reuses its existing Pi transport and credential store only on a
 //! one-shot user's approval. No provider-selected path, script or command.
 use snapling::provider::{self, Choice};
-use snapling_assistant::{Result, planner};
+use snapling_assistant::Result;
 use std::path::PathBuf;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -26,28 +26,19 @@ impl Selected {
         } else {
             base
         };
-        #[cfg(windows)]
-        let folder = base.clone();
-        #[cfg(target_os = "linux")]
-        let folder = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| {
-                std::env::var_os("HOME")
-                    .map(PathBuf::from)
-                    .map(|p| p.join(".config"))
-            })?
-            .join("snapling");
-        #[cfg(target_os = "macos")]
-        let folder =
-            PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support/Snapling");
+        let folder = config()?;
         let choice = Choice::read(&folder.join("provider.json"))?;
         if !provider::models(&base, &choice.provider).contains(&choice.model) {
             return None;
         }
         Some(Self { base, choice })
     }
-    pub fn plan(&self, text: &str, cancel: impl Fn() -> bool) -> Result<String> {
+    pub fn complete(
+        &self,
+        instruction: &str,
+        text: &str,
+        cancel: impl Fn() -> bool,
+    ) -> Result<String> {
         if cancel() {
             return Err("cancelled");
         }
@@ -55,15 +46,8 @@ impl Selected {
             return Err("stale");
         }
         let key = key(&self.choice.provider).ok_or("modelKey")?;
-        provider::plugin(
-            &self.base,
-            &self.choice,
-            key,
-            planner::contract(text),
-            text,
-            &cancel,
-        )
-        .map_err(|_| if cancel() { "cancelled" } else { "modelFailed" })
+        provider::plugin(&self.base, &self.choice, key, instruction, text, &cancel)
+            .map_err(|_| if cancel() { "cancelled" } else { "modelFailed" })
     }
 }
 
@@ -116,4 +100,23 @@ fn key(id: &str) -> Option<String> {
             .trim_end()
             .to_owned(),
     )
+}
+
+pub(super) fn config() -> Option<PathBuf> {
+    #[cfg(windows)]
+    let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Programs/Snapling");
+    #[cfg(target_os = "linux")]
+    let folder = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .map(|p| p.join(".config"))
+        })?
+        .join("snapling");
+    #[cfg(target_os = "macos")]
+    let folder =
+        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support/Snapling");
+    Some(folder)
 }

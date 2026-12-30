@@ -45,7 +45,14 @@ def synth(file="task-2.wav"):
 
 
 @contextmanager
-def native(args=(), exe=EXE, pcm=None, *, reconnect=False):
+def native(
+    args=(),
+    exe=EXE,
+    pcm=None,
+    *,
+    reconnect=False,
+    ready="!!window.receive && !pending && state.voice !== undefined",
+):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -90,7 +97,7 @@ def native(args=(), exe=EXE, pcm=None, *, reconnect=False):
                 try:
                     until(
                         page,
-                        "!!window.receive && !pending && state.voice !== undefined",
+                        ready,
                     )
                 except Exception:
                     print(

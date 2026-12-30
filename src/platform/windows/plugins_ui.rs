@@ -118,7 +118,7 @@ fn permissions(p: &Plugin) -> &'static str {
             t("仅查看所选文件夹及子目录内的文件名和修改时间，不读取文件内容。")
         }
         Kind::Window(_) => t("仅处理你提供的本机内容，不上传，不覆盖原件。"),
-        Kind::Component => t("独立程序将在本机运行，声音包在插件内另行下载。"),
+        Kind::Component => snapling::plugins::component::notice(p),
         Kind::Inventory => t("仅读取你选择或粘贴的表格，在本机核对。不会上传或修改原表。"),
         Kind::LanTransfer => {
             t("手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。")

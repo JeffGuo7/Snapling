@@ -65,7 +65,7 @@ function grid() { return section === "home" && !state.list && !query.value.trim(
 function layout() {
     document.documentElement.lang = state.lang;
     document.documentElement.style.setProperty("--reading",state.font+"px");
-    query.placeholder = tr(section === "home" ? "搜索工具，或输入文字翻译" : "搜索插件");
+    query.placeholder = tr(section === "home" ? (state.assistant ? "搜索工具，或描述任务" : "搜索工具，或输入文字翻译") : "搜索插件");
     query.setAttribute("aria-label", query.placeholder);
     query.hidden = !!tool || section === "prefs";
     $("title").hidden = !query.hidden;
@@ -233,7 +233,7 @@ async function search(preserve=false) {
     const all = section === "store" ? state.store : items();
     const index=new Map(all.map(p=>[p.id,p]));
     rows = result.ids.map(id=>index.get(id)).filter(Boolean);
-    if(result.assistant)rows.push({assistant:true,icon:109,name:tr("轻划助手"),summary:tr("用文字或语音处理表格")});
+    if(result.assistant)rows.push({assistant:true,icon:109,name:tr("轻划助手"),summary:tr("用文字或语音调用工具")});
     if (section === "home" && text.trim()) rows.push({...items().find(p=>p.id==="translate"),summary:text,instant:true});
     if(current && index.has(current))selected=Math.max(0,rows.findIndex(p=>p.id===current));
     selected = Math.max(0,Math.min(selected,rows.length-1));
@@ -314,7 +314,7 @@ function activate(p) {
         if (p.status!=="需升级轻划") change("install",p.id);
         return;
     }
-    if(p.assistant)return run("assistant");
+    if(p.assistant)return run("assistant",{text:query.value});
     if (p.id==="tools" || p.id==="library") return navigate(p.mode);
     if(p.mode==="component")return run("component",{id:p.id});
     tool=p;epoch++;searchToken++;
@@ -703,7 +703,9 @@ document.addEventListener("keydown",async e=>{
 window.onresize=()=>{if(state && !tool && section==="home" && grid() && columns!==gridColumns())renderRows()};
 send("ready").then(r=>{
     state=r.state;icons=r.icons;$("brand").src=icons.brand;
-    if(r.selection?.trim()){
+    if(r.handoff && items().some(p=>p.id===r.handoff)){
+        activate(items().find(p=>p.id===r.handoff));
+    }else if(r.selection?.trim()){
         activate({...state.items[0],instant:true,initial:r.selection});
     }else if(["--snip","--capture"].includes(r.option)){
         tool=state.items[1];epoch++;searchToken++;layout();

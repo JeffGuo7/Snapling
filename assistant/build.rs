@@ -15,8 +15,8 @@ fn main() {
             "__info_plist",
             plist.to_str().unwrap(),
         ] {
-            println!("cargo:rustc-link-arg-bin=snapling-assistant=-Xlinker");
-            println!("cargo:rustc-link-arg-bin=snapling-assistant={part}");
+            println!("cargo:rustc-link-arg-bins=-Xlinker");
+            println!("cargo:rustc-link-arg-bins={part}");
         }
     }
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
@@ -42,11 +42,11 @@ fn main() {
             .success()
     );
     println!(
-        "cargo:rustc-link-arg-bin=snapling-assistant={}",
+        "cargo:rustc-link-arg-bins={}",
         out.join("app.res").display()
     );
-    println!("cargo:rustc-link-arg-bin=snapling-assistant=/MANIFEST:EMBED");
+    println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
     println!(
-        r#"cargo:rustc-link-arg-bin=snapling-assistant=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"#
+        r#"cargo:rustc-link-arg-bins=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"#
     );
 }

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "studio.sheets",
+  "version": "0.1.0",
+  "name": "表格助手",
+  "description": "整理 Excel 和 CSV，另存副本",
+  "icon": "inventory",
+  "aliases": ["表格", "电子表格", "xlsx", "csv", "excel", "sheets"],
+  "capability": "sheets",
+  "locales": {
+    "en-US": {"name":"Sheet assistant","description":"Clean Excel and CSV data, review changes and save a copy"},
+    "ja-JP": {"name":"表計算アシスタント","description":"Excel と CSV の変更を確認してコピーを保存"},
+    "ko-KR": {"name":"표 도우미","description":"Excel과 CSV 변경 사항을 확인하고 사본 저장"}
+  }
+}

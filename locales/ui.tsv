@@ -796,3 +796,7 @@ PDF 工具箱	PDF toolkit	PDF ツール	PDF 도구
 用文字或语音处理表格	Work on spreadsheets by text or voice	文字や音声で表を編集	글이나 음성으로 표 편집
 无法验证轻划助手，请检查组件是否完整。	Cannot verify Snapling Assistant. Check the companion files.	Snapling アシスタントのファイルを確認してください。	Snapling 도우미 파일을 확인해 주세요.
 这条指令太长，请拆成几步。	This request is too long. Split it into shorter steps.	短い手順に分けて入力してください。	요청이 너무 깁니다. 여러 단계로 나눠 주세요.
+独立表格插件 · 本机运行	Standalone sheets · On device	表計算プラグイン・ローカル実行	독립 표 플러그인 · 로컬 실행
+表格在独立窗口处理。仅在确认后发送模型请求。	Sheets open separately. Model requests require confirmation.	表を別のウィンドウで処理します。モデルへの送信には確認が必要です。	별도 창에서 표를 처리합니다. 모델 요청은 확인 후에만 전송합니다.
+用文字或语音调用工具	Run tools by text or voice	文字や音声でツールを実行	텍스트 또는 음성으로 도구 실행
+搜索工具，或描述任务	Find a tool or describe a task	ツールを検索、または依頼を入力	도구 검색 또는 작업 입력
