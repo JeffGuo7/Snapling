@@ -385,7 +385,7 @@ def privacy(browser, base, code, tag):
     expect(page).to_have_url(base + code + "/privacy/")
     expect(page.locator("html")).to_have_attribute("lang", tag)
     expect(page.locator('a[aria-current="page"]')).to_have_count(1)
-    expect(page.locator("section")).to_have_count(8)
+    expect(page.locator("section")).to_have_count(9)
     expect(page.locator("a.email")).to_have_text("guojeff7@gmail.com")
     assert page.locator("img").evaluate("img => img.complete && img.naturalWidth > 0")
     for width in (320, 390, 1024, 1440):

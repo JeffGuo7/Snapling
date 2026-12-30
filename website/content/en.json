@@ -55,7 +55,7 @@
   "network": "LAN",
   "start": "Get started",
   "release": "What’s new in {version}?",
-  "releaseDetail": "Find Voiceover in the plugin store. Paste your script, preview each line and adjust pronunciation, then export WAV audio and SRT subtitles. Download voice packs separately and work offline.",
+  "releaseDetail": "Choose Assistant in the launcher or press Ctrl + Shift + Enter to type a task. Try “calculate 128 × 0.85” or open Sheet assistant to review an Excel or CSV file and save a copy. Middle-click translation and capture shortcuts still work.",
   "notes": "Release notes",
   "legacy": "Plugins for 0.8",
   "signature": "This installer is unsigned. Compare the SHA-256 of your download with the value below.",

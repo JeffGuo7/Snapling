@@ -143,7 +143,7 @@ if __name__ == "__main__":
         assert policy.canonical == [f"{ORIGIN}{code}/privacy/"]
         assert all(f"../../{key}/privacy/" in policy.urls for key in codes)
         html = file.read_text(encoding="utf8")
-        assert "<script" not in html and html.count("<section>") == 8
+        assert "<script" not in html and html.count("<section>") == 9 and "MCP" in html
         assert "GitHub" in html
         landing = (SITE / code / "index.html").read_text(encoding="utf8")
         assert "#id=studio.voiceover" in landing and "CC BY-NC" in landing and "WAV" in landing

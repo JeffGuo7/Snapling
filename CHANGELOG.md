@@ -1,4 +1,16 @@
 # 轻划更新记录 · Snapling changelog
+## [0.16.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.16.0) · 桌面助手
+
+- 原有中键菜单、划词翻译、截图和截图翻译保留。选「助手」或按 Ctrl + Shift + Enter 交给助手，普通文字仍可用 Ctrl + Enter 翻译。
+- Windows 助手使用原生控件，表格、语音和模型任务按需启动。表格助手支持 Excel 和 CSV 的预览、撤销和另存。中文听写支持本机导入，安装包不含模型权重。
+- 支持导入受限的单文件 SKILL.md，以及手动连接本机 MCP 工具。助手在调用模型、MCP、文件或窗口操作前显示确认。窗口排列和切换仅在 Windows 可用。
+- Windows x64、Mac Apple Silicon / Intel、Linux x64 共用中英日韩界面。详见[使用说明](assistant/HUB.md)。
+
+**English** · Open Assistant from the launcher. Review spreadsheets, import offline Mandarin dictation packs and connect local MCP tools or Skills. Existing translation and capture shortcuts remain available.
+
+**日本語** · メニューからアシスタントを起動できます。表計算の確認、中国語音声入力パックの取り込み、ローカル MCP とスキルに対応。翻訳と画面切り取りの操作は従来通りです。
+
+**한국어** · 메뉴에서 도우미를 열어 스프레드시트를 검토하고 오프라인 중국어 받아쓰기 팩을 가져오거나 로컬 MCP와 스킬을 사용할 수 있습니다. 기존 번역 및 화면 캡처 단축키는 그대로입니다.
 
 ## [0.15.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.15.0) · 独立插件与离线配音
 

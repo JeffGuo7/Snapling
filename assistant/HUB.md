@@ -1,4 +1,4 @@
-# 轻划任务入口与插件开发预览
+# 轻划助手 · 任务入口与插件
 
 ## 先试一次
 
@@ -52,7 +52,7 @@ description: 清理重复行并另存副本
 | 位置 | 职责 |
 | --- | --- |
 | [原生入口](../src/assistant.rs) | 空闲时保留原生菜单，用户触发后校验并启动助手。指令走有长度限制的标准输入。 |
-| [工具发现](src/hub/registry.rs) | 从轻划的 `Catalog` 读取可调用工具。执行前重新核对清单。独立预览仅在编译时固定摘要且存在对应文件时额外展示本地表格插件。 |
+| [工具发现](src/hub/registry.rs) | 从轻划的 `Catalog` 读取可调用工具。执行前重新核对清单。未安装目录版表格组件时，显示安装包随附的表格插件。 |
 | [任务调度](src/hub/agent.rs) | 先解析本地动作。必要时经一次性授权调用 Pi。模型只能提出由 1 至 4 个已列出的工具 ID 和首步输入组成的计划。每步传递纯文本，打开窗口只能作为最后一步。 |
 | [任务窗口](src/hub/main.rs) | Windows 使用[原生控件](src/hub/native.rs)，其他平台使用系统 WebView。任务在串行工作线程中处理，语音按需启停。 |
 | [组件入口](../src/plugins/component.rs) | 根据宿主允许的 ID、版本、平台和架构验证组件签名，清单不能指定可执行路径。 |
@@ -93,4 +93,16 @@ python qa/native_panel.py
 
 每次构建在 `target/hub-*` 创建独立目录。加 `--listen` 和已核验的自建识别进程路径可绑定普通话识别组件。语音权重与许可按[语音说明](speech/NOTICE.md)另行放置。开发预览不会复制 Pi 运行时或个人配置。Windows 使用已安装轻划的 Pi 和凭证。其他平台依赖应用资源目录。Windows 已有正式版运行时，在预览目录使用 `snapling.exe --menu-preview`。临时菜单不注册中键、托盘或启动项，关闭后自动退出。正式版继续响应中键。预览使用已安装的插件和偏好设置，操作插件或更改模型配置也会影响正式版。
 
-正式分发需要先构建并验证助手，用 `SNAPLING_ASSISTANT_SHA256` 将助手固定到主程序，随主程序放入 `snapling-hub`。正式助手不设 `SNAPLING_PREVIEW_SHEETS_SHA256`。将表格可执行程序（当前 Cargo 构建名为 `snapling-assistant`）按组件规范独立签名，和匹配的清单、平台版本一并提交插件目录。普通目录不能只放清单。开发预览不生成分发签名，也不会更新正式版安装目录。
+正式安装包由 [companions.py](../installer/companions.py) 从听写程序开始依次构建。构建时分别通过 `SNAPLING_LISTEN_SHA256`、`SNAPLING_SHEETS_SHA256`、`SNAPLING_ASSISTANT_SHA256` 固定下一层组件的 SHA-256。Mac 先对内部程序做本地签名再取摘要。构建脚本对安装目录再次核对摘要并测试从助手请求截图。摘要用于一致性检查，外部目录组件仍需验证发布签名。
+
+## 导入普通话听写包
+
+安装包自带离线识别程序，不含权重。点击「语音」打开文件夹选择器。先在[模型来源页](https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09/tree/63ddc3cd0f2810b68289a7b3876e62ef5d53d6df)核对来源和使用条款，取得自己有权使用的 `model.int8.onnx` 和 `tokens.txt`，放在同一文件夹。选中该目录后，程序按[版本和校验值](speech/src/protocol.rs)验证两个文件并复制到用户目录。导入不会自动开始录音。再点一次「语音」即可听写。识别在本机完成，发送给模型前请检查转写结果。
+
+| 平台 | 语音包目录 |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%/Snapling/speech` |
+| macOS | `~/Library/Application Support/Snapling/speech` |
+| Linux | `$XDG_DATA_HOME/snapling/speech`，默认 `~/.local/share/snapling/speech` |
+
+移除时先结束听写并关闭助手，再移除相应的 `paraformer` 或 `sensevoice` 子目录。不会删除导入时选择的原始文件。首次使用时允许系统麦克风权限。界面可选中英日韩四语，听写目前面向普通话。

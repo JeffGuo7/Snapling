@@ -1,40 +1,40 @@
 {
-  "version": "0.15.0",
-  "bytes": 27259392,
-  "sha256": "a3caba5156ba10984318e08a0ca19428a28c7945fc45c92e79a30ba9e0026fdc",
+  "version": "0.16.0",
+  "bytes": 35589632,
+  "sha256": "5cfc042734483f0a15033d9b51c0ab0183df9bd7731899a2d4641e63f6535dba",
   "platforms": {
     "macos-aarch64": {
-      "version": "0.15.0",
+      "version": "0.16.0",
       "files": {
         "dmg": {
-          "name": "Snapling-0.15.0-arm64.dmg",
-          "bytes": 47295976,
-          "sha256": "25572448b5a0a7b087c73b49392ccdbe4eeb4570bf92d53da15ef5d58806fb91"
+          "name": "Snapling-0.16.0-arm64.dmg",
+          "bytes": 60094399,
+          "sha256": "48f685464d79a976d25491b244457b7f97af30d8186e50a70ff00bc470cc5688"
         }
       }
     },
     "macos-x86_64": {
-      "version": "0.15.0",
+      "version": "0.16.0",
       "files": {
         "dmg": {
-          "name": "Snapling-0.15.0-amd64.dmg",
-          "bytes": 50040891,
-          "sha256": "e3cd50012d1ef2229464d366d70e1b8c619b68f5c51ed1d2820bf92bc32406ad"
+          "name": "Snapling-0.16.0-amd64.dmg",
+          "bytes": 64924673,
+          "sha256": "875d853077d2466a09852efd81148bce77ea1b2daf0b2757bc61d16b6204973b"
         }
       }
     },
     "linux-x86_64": {
-      "version": "0.15.0",
+      "version": "0.16.0",
       "files": {
         "deb": {
-          "name": "Snapling-0.15.0-amd64.deb",
-          "bytes": 35153556,
-          "sha256": "63f48fa00619b65f94ad9b98a0153651a5d57dca0ec2c59ebd15612172e77e1b"
+          "name": "Snapling-0.16.0-amd64.deb",
+          "bytes": 49002626,
+          "sha256": "c2fb07c092371101be6b7dac0c126f2c2caad344ff3cc20b627bac9b02ab85ca"
         },
         "AppImage": {
-          "name": "Snapling-0.15.0-amd64.AppImage",
-          "bytes": 44263928,
-          "sha256": "a87b83fe13e361589b55e34ce67124b949bd076fb1c7546f7d68b22b9c98a5b8"
+          "name": "Snapling-0.16.0-amd64.AppImage",
+          "bytes": 61524472,
+          "sha256": "8e4ec6844716badd8cfcf190a66874a51426af647e4293dfb5e204b7a6f6444d"
         }
       }
     }

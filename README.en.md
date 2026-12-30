@@ -21,13 +21,17 @@
 
 Snapling is a small Rust desktop app. Start with translation and screen capture, then pin your favorite tools. Capture, local OCR and local text tools work without a key. For translation, connect your own provider through the bundled Pi client. Windows users do not need to install Pi, Node.js or Python separately.
 
-> **[Snapling 0.15.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.15.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.16.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.16.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-Setup-x64.exe.sha256)
 >
-> **Desktop previews** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.15.0/Snapling-0.15.0-amd64.AppImage)
+> **Desktop previews** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.AppImage)
 >
 > macOS may block these unnotarized builds. Ubuntu 24.04 is recommended. The AppImage also needs system dependencies. [Requirements and permissions](docs/跨平台架构.md)
 >
 > Use **About Snapling → Check for updates**. On 0.9.2 or earlier, install this EXE once. Future releases can be installed with **Update and restart**. The installer is unsigned. Still on 0.8? Use the [legacy plugins](https://plugins.snapling.net/?lang=en-US#v=0.8).
+
+**0.16.0 · Snapling Assistant**　Choose Assistant in the launcher or press Ctrl + Shift + Enter to type a task. Try “calculate 128 × 0.85” or open Sheet assistant to review an Excel or CSV file and save a copy. Middle-click translation and capture shortcuts still work.
+
+For offline Mandarin dictation, click Dictate and select a folder with model.int8.onnx and tokens.txt. Check the source and terms before use. [Voice pack files](https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09/tree/63ddc3cd0f2810b68289a7b3876e62ef5d53d6df)
 
 **New in 0.15.0** · Search for `tts` in the plugin store and install [Voiceover](https://plugins.snapling.net/?lang=en-US#id=studio.voiceover). Choose a voice pack, paste your script, review each line and adjust pronunciation. Export a WAV file and matching SRT subtitles.
 
@@ -71,7 +75,7 @@ Horizontal text on a plain background works best. Small or rotated text and comp
 
 ## Add plugins
 
-**Windows 0.15.0**　Middle-click to open the grid. Drag tiles to rearrange them or switch to the list at the top right. Type to search. Middle-click a selection to translate it directly. In **Plugin Store**, press F1 for details or Enter to install, update or open a plugin. Review the version, author and permissions before confirming. Pin it with Ctrl + D. Search runs locally. The store fetches the catalog and requested plugins from plugins.snapling.net. Press F5 to refresh or browse the cached catalog offline.
+**Windows 0.16.0**　Middle-click to open the grid. Drag tiles to rearrange them or switch to the list at the top right. Type to search. Middle-click a selection to translate it directly. In **Plugin Store**, press F1 for details or Enter to install, update or open a plugin. Review the version, author and permissions before confirming. Pin it with Ctrl + D. Search runs locally. The store fetches the catalog and requested plugins from plugins.snapling.net. Press F5 to refresh or browse the cached catalog offline.
 
 Calculator, unit converter, quick note, text extraction and color picker are built in. [Browse the catalog](https://plugins.snapling.net/?lang=en-US) for JSON tools, character count, proofreading and LAN transfer. Double-click a `.snapling` file or open Plugins to drop, paste or select files with Ctrl + I. Review the actions and permissions before confirming.
 
