@@ -18,7 +18,15 @@ finish|说完了|Finish|完了|완료
 listening|正在听，请说普通话…|Listening in Mandarin…|中国語を聞き取り中…|중국어 듣는 중…
 heard|已转写，可修改后执行|Review before running|確認して実行してください|확인한 후 실행하세요
 decoding|正在识别…|Transcribing…|認識中…|인식 중…
-microphone|无法识别，请检查麦克风权限或重试|Check microphone access and retry|マイクの権限を確認して再試行|마이크 권한 확인 후 다시 시도
+microphone|麦克风录音失败，请重试|Microphone failed. Try again.|録音できません。再試行してください|녹음하지 못했습니다. 다시 시도하세요
+micDenied|请在系统设置中允许麦克风访问|Allow microphone access in system settings.|システム設定でマイクを許可してください|시스템 설정에서 마이크 접근을 허용하세요
+micBusy|麦克风正被占用，请关闭其他录音应用后重试|Microphone busy. Close other recording apps and retry.|マイクを使用中のアプリを閉じて再試行してください|마이크를 사용하는 앱을 닫고 다시 시도하세요
+micUnavailable|麦克风不可用，请检查系统默认输入设备|Check the default microphone in system settings.|既定の入力機器を確認してください|기본 입력 장치를 확인하세요
+micFormat|不支持当前录音格式，请更改系统输入格式|Change the microphone format in system settings.|システム設定でマイクの形式を変更してください|시스템 설정에서 마이크 형식을 변경하세요
+micStalled|未收到音频数据，请重新连接麦克风|No audio data. Reconnect your microphone.|音声データが届きません。マイクを再接続してください|오디오 데이터가 없습니다. 마이크를 다시 연결하세요
+silence|没有听清，请再试一次。|No clear speech. Try again.|聞き取れませんでした。もう一度お試しください。|잘 들리지 않았습니다. 다시 시도하세요.
+speechInput|语音无法识别，可重试或打字。|Could not transcribe. Try again or type.|文字起こしできません。再試行するか入力してください。|음성을 인식하지 못했습니다. 다시 시도하거나 입력하세요.
+speechTimeout|语音识别超时，请缩短录音。|Try a shorter recording.|録音時間を短くしてください。|더 짧게 녹음해 보세요.
 back|返回|Back|戻る|뒤로
 result|处理结果|Result|結果|결과
 next|接着处理|Use result|結果を使う|결과 사용

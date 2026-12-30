@@ -323,7 +323,12 @@ pluginDuplicate|扩展已存在或达到窗口上限。|This extension is loaded
 pluginTrap|计算越界或超时，已停止插件。|The plugin hit its limits and was stopped.|実行制限に達したためプラグインを停止しました。|계산 한도를 초과해 플러그인을 중지했어요.
 pluginUsed|当前表格或历史记录仍需要这个扩展。|The table or undo history still needs this extension.|この拡張は表または履歴で使用中です。|표 또는 실행 취소 기록에서 이 확장을 사용 중입니다.
 speechModel|未找到完整的本地语音组件，可继续打字。|Local speech files are unavailable. You can still type.|音声コンポーネントがありません。文字入力は使用できます。|로컬 음성 구성 요소가 없습니다. 텍스트 입력은 가능합니다.
-microphone|无法打开麦克风，请检查设备和麦克风权限。|Check microphone access and the input device.|入力機器とマイクの権限を確認してください。|입력 장치와 마이크 권한을 확인하세요.
+microphone|麦克风录音失败，请重试|Microphone failed. Try again.|録音できません。再試行してください|녹음하지 못했습니다. 다시 시도하세요
+micDenied|请在系统设置中允许麦克风访问|Allow microphone access in system settings.|システム設定でマイクを許可してください|시스템 설정에서 마이크 접근을 허용하세요
+micBusy|麦克风正被占用，请关闭其他录音应用后重试|Microphone busy. Close other recording apps and retry.|マイクを使用中のアプリを閉じて再試行してください|마이크를 사용하는 앱을 닫고 다시 시도하세요
+micUnavailable|麦克风不可用，请检查系统默认输入设备|Check the default microphone in system settings.|既定の入力機器を確認してください|기본 입력 장치를 확인하세요
+micFormat|不支持当前录音格式，请更改系统输入格式|Change the microphone format in system settings.|システム設定でマイクの形式を変更してください|시스템 설정에서 마이크 형식을 변경하세요
+micStalled|未收到音频数据，请重新连接麦克风|No audio data. Reconnect your microphone.|音声データが届きません。マイクを再接続してください|오디오 데이터가 없습니다. 마이크를 다시 연결하세요
 silence|没有听清，请再试一次。|No clear speech. Try again.|聞き取れませんでした。もう一度お試しください。|잘 들리지 않았습니다. 다시 시도하세요.
 speechInput|语音无法识别，可重试或打字。|Could not transcribe. Try again or type.|文字起こしできません。再試行するか入力してください。|음성을 인식하지 못했습니다. 다시 시도하거나 입력하세요.
 speechTimeout|语音识别超时，请缩短录音。|Try a shorter recording.|録音時間を短くしてください。|더 짧게 녹음해 보세요.

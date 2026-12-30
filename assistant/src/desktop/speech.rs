@@ -3,7 +3,7 @@
 #[path = "../../speech/src/protocol.rs"]
 pub(crate) mod protocol;
 use cpal::{
-    Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
+    Device, ErrorKind, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
 use protocol::Pack;
@@ -15,8 +15,8 @@ use std::{
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, AtomicU8, Ordering},
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicU8, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -289,11 +289,35 @@ impl Buffer {
         }
     }
 }
+fn microphone_error(kind: ErrorKind) -> &'static str {
+    match kind {
+        ErrorKind::PermissionDenied => "micDenied",
+        ErrorKind::DeviceBusy => "micBusy",
+        ErrorKind::DeviceNotAvailable
+        | ErrorKind::HostUnavailable
+        | ErrorKind::StreamInvalidated => "micUnavailable",
+        ErrorKind::UnsupportedConfig => "micFormat",
+        _ => MIC,
+    }
+}
+
+// CPAL reports recoverable notifications through the same callback as failures.
+// In particular, WASAPI microphone arrays can signal a discontinuity at startup
+// and keep delivering frames. Only ignore these events on an existing stream.
+fn report_stream_event(failure: &OnceLock<&'static str>, kind: ErrorKind) {
+    if !matches!(
+        kind,
+        ErrorKind::Xrun | ErrorKind::RealtimeDenied | ErrorKind::DeviceChanged
+    ) {
+        let _ = failure.set(microphone_error(kind));
+    }
+}
+
 fn stream<T: Sample + SizedSample + Copy>(
     device: &Device,
     config: &StreamConfig,
     buf: Arc<Mutex<Buffer>>,
-    failed: Arc<AtomicBool>,
+    failure: Arc<OnceLock<&'static str>>,
 ) -> Result<Stream>
 where
     f32: FromSample<T>,
@@ -308,10 +332,10 @@ where
                     audio.append(data, channels, max);
                 }
             },
-            move |_| failed.store(true, Ordering::Release),
+            move |e| report_stream_event(&failure, e.kind()),
             None,
         )
-        .map_err(|_| MIC)
+        .map_err(|e| microphone_error(e.kind()))
 }
 
 fn encode(rate: u32, data: &[i16]) -> Vec<u8> {
@@ -360,22 +384,26 @@ fn capture(
         }
         return Ok(pcm);
     }
-    let device = cpal::default_host().default_input_device().ok_or(MIC)?;
-    let supported = device.default_input_config().map_err(|_| MIC)?;
+    let device = cpal::default_host()
+        .default_input_device()
+        .ok_or("micUnavailable")?;
+    let supported = device
+        .default_input_config()
+        .map_err(|e| microphone_error(e.kind()))?;
     let format = supported.sample_format();
     let config: StreamConfig = supported.into();
     let rate = config.sample_rate;
     if !(8000..=192000).contains(&rate) || config.channels == 0 || config.channels > 64 {
-        return Err(MIC);
+        return Err("micFormat");
     }
     let buffer = Arc::new(Mutex::new(Buffer {
         pcm: Vec::with_capacity(rate as usize * TIME_LIMIT as usize),
         peak: 0.,
     }));
-    let failed = Arc::new(AtomicBool::new(false));
+    let failure = Arc::new(OnceLock::new());
     macro_rules! open {
         ($t:ty) => {
-            stream::<$t>(&device, &config, buffer.clone(), failed.clone())?
+            stream::<$t>(&device, &config, buffer.clone(), failure.clone())?
         };
     }
     let rec = match format {
@@ -391,17 +419,30 @@ fn capture(
         SampleFormat::U24 => open!(cpal::U24),
         SampleFormat::U32 => open!(u32),
         SampleFormat::U64 => open!(u64),
-        _ => return Err(MIC),
+        _ => return Err("micFormat"),
     };
     if signal.load(Ordering::Acquire) != RECORDING {
         return Err("cancelled");
     }
-    rec.play().map_err(|_| MIC)?;
+    rec.play().map_err(|e| microphone_error(e.kind()))?;
     let start = Instant::now();
+    let mut last_frame = start;
+    let mut frames = 0;
     notify(json!({"type":"recording"}));
     while signal.load(Ordering::Acquire) == RECORDING && start.elapsed().as_secs() < TIME_LIMIT {
-        if failed.load(Ordering::Acquire) {
-            return Err(MIC);
+        if let Some(&key) = failure.get() {
+            return Err(key);
+        }
+        // A quiet input still supplies frames. A stalled device does not.
+        let (count, peak) = {
+            let mut audio = buffer.lock().map_err(|_| MIC)?;
+            (audio.pcm.len(), std::mem::take(&mut audio.peak))
+        };
+        if count != frames {
+            frames = count;
+            last_frame = Instant::now();
+        } else if last_frame.elapsed() >= Duration::from_secs(3) {
+            return Err("micStalled");
         }
         worker.partial(
             start.elapsed(),
@@ -411,7 +452,6 @@ fn capture(
             },
             notify,
         )?;
-        let peak = std::mem::take(&mut buffer.lock().map_err(|_| MIC)?.peak);
         notify(json!({"type":"level","value":peak,"seconds":start.elapsed().as_secs()}));
         // Keep the meter inexpensive. Finish/Esc wake this worker immediately
         // instead of waiting for the next meter update. Atomic state stays
@@ -421,6 +461,9 @@ fn capture(
     drop(rec);
     if signal.load(Ordering::Acquire) == CANCEL {
         return Err("cancelled");
+    }
+    if let Some(&key) = failure.get() {
+        return Err(key);
     }
     let data = buffer.lock().map_err(|_| MIC)?;
     Ok(encode(rate, &data.pcm))
@@ -435,7 +478,7 @@ fn microphone_permission(signal: &Control) -> Result<()> {
     match unsafe { AVCaptureDevice::authorizationStatusForMediaType(audio) } {
         Status::Authorized => return Ok(()),
         Status::NotDetermined => {}
-        _ => return Err(MIC),
+        _ => return Err("micDenied"),
     }
     let (send, receive) = std::sync::mpsc::sync_channel(1);
     let reply = block2::RcBlock::new(move |allowed: objc2::runtime::Bool| {
@@ -448,7 +491,8 @@ fn microphone_permission(signal: &Control) -> Result<()> {
     while signal.load(Ordering::Acquire) == RECORDING && start.elapsed().as_secs() < 60 {
         match receive.recv_timeout(Duration::from_millis(100)) {
             Ok(true) => return Ok(()),
-            Ok(false) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Err(MIC),
+            Ok(false) => return Err("micDenied"),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Err(MIC),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
@@ -480,6 +524,37 @@ pub fn listen(signal: &Control, model: &str, mut notify: impl FnMut(Value)) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn startup_discontinuity_is_not_a_fatal_microphone_error() {
+        let failure = OnceLock::new();
+        for event in [
+            ErrorKind::Xrun,
+            ErrorKind::Xrun,
+            ErrorKind::RealtimeDenied,
+            ErrorKind::DeviceChanged,
+        ] {
+            report_stream_event(&failure, event);
+            assert!(failure.get().is_none());
+        }
+        report_stream_event(&failure, ErrorKind::PermissionDenied);
+        report_stream_event(&failure, ErrorKind::Xrun);
+        report_stream_event(&failure, ErrorKind::BackendError);
+        assert_eq!(failure.get(), Some(&"micDenied"));
+    }
+    #[test]
+    fn real_capture_failures_remain_fatal_and_actionable() {
+        for (kind, key) in [
+            (ErrorKind::DeviceBusy, "micBusy"),
+            (ErrorKind::StreamInvalidated, "micUnavailable"),
+            (ErrorKind::DeviceNotAvailable, "micUnavailable"),
+            (ErrorKind::UnsupportedConfig, "micFormat"),
+            (ErrorKind::BackendError, MIC),
+        ] {
+            let failure = OnceLock::new();
+            report_stream_event(&failure, kind);
+            assert_eq!(failure.get(), Some(&key));
+        }
+    }
     #[test]
     fn stereo_downmix_skips_partial_frames_and_stops_at_the_recording_limit() {
         let mut b = Buffer::default();
