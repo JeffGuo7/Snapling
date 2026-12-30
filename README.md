@@ -21,15 +21,15 @@
 
 轻划是一个用 Rust 编写的桌面工具。翻译和截图随时可用，常用插件可以自己固定到首页。截图、提取文字和本机文本工具无需密钥。翻译通过内置 Pi 使用你选择的在线服务。Windows 和 macOS 无需单独安装 Pi、Node.js 或 Python。
 
-> **[轻划 0.16.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.16.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-Setup-x64.exe.sha256)
+> **[轻划 0.17.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-Setup-x64.exe.sha256)
 >
-> **桌面预览版** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.AppImage)
+> **桌面预览版** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.AppImage)
 >
 > Mac 版未经 Apple 公证，系统可能限制启动。Linux 推荐 Ubuntu 24.04，AppImage 也需安装系统依赖。 [系统要求与权限](docs/跨平台架构.md)
 >
 > 打开「关于轻划」即可检查更新。0.9.2 及更早版本请先下载本版 EXE 覆盖安装，以后看到新版本可点「更新并重启」。安装包尚未签名。仍在用 0.8 的用户可下载[旧版兼容插件](https://plugins.snapling.net/?lang=zh-CN#v=0.8)。
 
-**0.16.0 · 轻划助手**　菜单里点「助手」或按 Ctrl + Shift + Enter，输入任务。试试「帮我算一下 128 × 0.85」，也可以选择表格助手检查 Excel 或 CSV，确认后另存副本。中键划词翻译和截图快捷键照常可用。
+**0.17.0 · 中键直接执行任务**　空白处按中键，打字或点麦克风说普通话，检查后回车。试试「帮我算一下 128 × 0.85」。轻划自动选择工具，需要联网调用模型时先确认。划词后按中键照常翻译，截图后按 T 原位翻译。 表格助手可预览 Excel 和 CSV 修改并另存副本。Ctrl + M 开始或停止听写，Esc 取消。
 
 首次点「语音」时，选择含 model.int8.onnx 和 tokens.txt 的普通话语音包文件夹。请先核对来源和使用许可。 [下载语音包文件](https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09/tree/63ddc3cd0f2810b68289a7b3876e62ef5d53d6df)
 
@@ -64,7 +64,7 @@ Kokoro 支持中文、英文配音。ZipVoice 支持普通话声音克隆，模�
 | 想做什么 | 默认操作 |
 | --- | --- |
 | 翻译键盘选中的文字 | Ctrl + Alt + T |
-| 输入整句翻译 | Alt + Q 输入文字，Enter 翻译，再按一次复制。Ctrl + Enter 强制翻译和工具同名的文字 |
+| 输入整句翻译 | Alt + Q 输入文字，Ctrl + Enter 翻译，再按 Enter 复制 |
 | 看长文 | 滚轮滚动，Ctrl + 滚轮调字号。点数字恢复 18，字号可选 14–26 |
 | 复制或保存截图 | Ctrl + Alt + S 框选，Enter 复制，S 保存 PNG，Esc 取消 |
 | 只识别文字 | 搜 `extract`，框选后按 Enter，本机完成 |
@@ -77,7 +77,7 @@ Kokoro 支持中文、英文配音。ZipVoice 支持普通话声音克隆，模�
 
 ## 按需添加工具
 
-**Windows 0.16.0**　中键打开宫格，拖动图标可排序，右上角可切换列表。输入文字自动搜索，划词后按中键仍直接翻译。进入「插件商店」即可搜索、安装和更新，按 F1 查看详情，按回车执行按钮操作。核对版本、作者和权限后确认，装好即可打开，Ctrl + D 可固定到首页。商店从 plugins.snapling.net 获取目录和所选插件，搜索在本机完成。F5 刷新，断网时可浏览上次缓存的目录。
+**Windows 0.17.0**　中键打开宫格，拖动图标可排序，右上角可切换列表。输入文字自动搜索，划词后按中键仍直接翻译。进入「插件商店」即可搜索、安装和更新，按 F1 查看详情，按回车执行按钮操作。核对版本、作者和权限后确认，装好即可打开，Ctrl + D 可固定到首页。商店从 plugins.snapling.net 获取目录和所选插件，搜索在本机完成。F5 刷新，断网时可浏览上次缓存的目录。
 
 计算器、单位换算、速记、提取文字和屏幕取色已内置。[打开四语插件库](https://plugins.snapling.net/?lang=zh-CN)可以找到 JSON 美化、字符统计、校对、局域网传文件等工具。下载 `.snapling` 后双击，或在插件页拖入、粘贴文件、按 Ctrl + I 多选。核对用途和数据去向后确认。
 
@@ -100,7 +100,7 @@ Kokoro 支持中文、英文配音。ZipVoice 支持普通话声音克隆，模�
 
 ## 开发与许可
 
-[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.16.0 变更](CHANGELOG.md)
+[构建与测试](CONTRIBUTING.md) · [跨平台能力表](docs/跨平台架构.md) · [国际化](docs/国际化.md) · [0.17.0 变更](CHANGELOG.md)
 
 Windows x64 提供正式安装包。macOS 和 Linux 的[预览版](docs/跨平台架构.md)支持宫格、内置插件商店和截图原位翻译。Wayland 需通过系统设置绑定快捷键。
 

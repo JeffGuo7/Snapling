@@ -19,15 +19,15 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ko/#film">▶ 22초 사용 영상</a></strong> · <a href="https://snapling.net/media/ko.mp4">1080p MP4 다운로드</a></p>
 
-> **[Snapling 0.16.0 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.16.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.17.0 정식 버전](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-Setup-x64.exe.sha256)
 >
-> **데스크톱 미리 보기** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.16.0/Snapling-0.16.0-amd64.AppImage)
+> **데스크톱 미리 보기** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.AppImage)
 >
 > Mac 버전은 Apple 공증을 받지 않아 실행이 제한될 수 있습니다. Linux는 Ubuntu 24.04를 권장하며 AppImage에도 시스템 의존성이 필요합니다. [시스템 요구 사항 및 권한](docs/跨平台架构.md)
 >
 > Snapling 정보에서 업데이트를 확인할 수 있습니다. 0.9.2 이하 버전에서는 이번 EXE를 한 번 설치하세요. 다음 버전부터는 업데이트 후 재시작을 누르면 됩니다. 설치 파일은 서명되지 않았습니다. 0.8 사용자는 [호환 플러그인](https://plugins.snapling.net/?lang=ko-KR#v=0.8)을 이용하세요.
 
-**0.16.0 · Snapling 도우미**　메뉴에서 도우미를 선택하거나 Ctrl + Shift + Enter를 눌러 작업을 입력하세요. 128 × 0.85를 계산하거나 Excel 또는 CSV 파일의 변경 사항을 확인하고 사본을 저장할 수 있습니다. 가운데 버튼 번역과 화면 캡처도 그대로 사용할 수 있습니다.
+**0.17.0 · 메뉴에서 바로 실행**　텍스트를 선택하지 않고 가운데 버튼을 누른 뒤, 직접 입력하거나 중국어로 말하고 Enter를 누르세요. ‘계산 128 × 0.85’를 입력해 보세요. 도구가 자동으로 선택되며 모델에 전송하기 전에 확인을 요청합니다. 가운데 버튼 번역과 화면 캡처도 그대로 사용할 수 있습니다. 표 도우미에서 Excel 또는 CSV의 변경 사항을 확인한 뒤 사본을 저장하세요. Ctrl + M으로 받아쓰기를 시작하거나 중지하고 Esc로 취소하세요.
 
 오프라인 중국어(표준어) 받아쓰기는 말하기를 누르고 model.int8.onnx와 tokens.txt가 들어 있는 폴더를 선택하세요. 사용 전에 출처와 이용 조건을 확인하세요. [음성 팩 파일](https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09/tree/63ddc3cd0f2810b68289a7b3876e62ef5d53d6df)
 
@@ -48,7 +48,7 @@ Kokoro는 중국어 표준어와 영어를 지원합니다. 중국어 표준어 
 | 작업 | 사용 방법 |
 | --- | --- |
 | 선택한 글 번역 | 선택한 위치 근처에서 마우스 가운데 버튼을 누르거나 Ctrl + Alt + T |
-| 입력한 글 번역 | Alt + Q에 입력하고 Enter로 번역, 다시 Enter로 복사. 도구 이름과 같은 문구는 Ctrl + Enter |
+| 입력한 글 번역 | Alt + Q에서 입력하고 Ctrl + Enter로 번역한 뒤 Enter로 복사 |
 | 긴 번역 읽기 | 휠로 스크롤합니다. Ctrl + 휠로 글자 크기를 14~26으로 조절하고, 숫자를 클릭하면 기본 크기인 18로 돌아갑니다 |
 | 화면 캡처 | Ctrl + Alt + S로 영역을 고르고 Enter로 복사, S로 PNG 저장, Esc로 취소 |
 | 이미지 번역 | 영역 선택 후 T를 눌러 원본과 비교하고 번역 이미지를 복사하거나 저장합니다 |
@@ -58,7 +58,7 @@ Kokoro는 중국어 표준어와 영어를 지원합니다. 중국어 표준어 
 
 ## 플러그인
 
-**Windows 0.16.0**　가운데 버튼으로 격자 메뉴를 열고 아이콘을 끌어 순서를 바꿀 수 있습니다. 오른쪽 위에서 목록 보기로 전환하세요. 입력하면 검색되고, 텍스트를 선택한 뒤 가운데 버튼을 누르면 바로 번역됩니다. 플러그인 스토어에서 F1로 상세 정보를 보고 Enter로 설치, 업데이트 또는 실행하세요. 버전, 제작자, 권한을 확인한 뒤 승인하세요. Ctrl + D로 홈에 고정할 수 있습니다. 검색은 기기에서 처리하며 목록과 선택한 플러그인은 plugins.snapling.net에서 받습니다. F5로 새로 고치거나 오프라인에서 저장된 목록을 볼 수 있습니다.
+**Windows 0.17.0**　가운데 버튼으로 격자 메뉴를 열고 아이콘을 끌어 순서를 바꿀 수 있습니다. 오른쪽 위에서 목록 보기로 전환하세요. 입력하면 검색되고, 텍스트를 선택한 뒤 가운데 버튼을 누르면 바로 번역됩니다. 플러그인 스토어에서 F1로 상세 정보를 보고 Enter로 설치, 업데이트 또는 실행하세요. 버전, 제작자, 권한을 확인한 뒤 승인하세요. Ctrl + D로 홈에 고정할 수 있습니다. 검색은 기기에서 처리하며 목록과 선택한 플러그인은 plugins.snapling.net에서 받습니다. F5로 새로 고치거나 오프라인에서 저장된 목록을 볼 수 있습니다.
 
 [목록](https://plugins.snapling.net/?lang=ko-KR)에서 `.snapling` 파일을 받아 두 번 클릭하고 내용을 확인하세요. 플러그인 화면에서 Ctrl + I로 여러 파일 선택, Tab으로 분류 전환, Page Up / Down으로 페이지 이동, F1로 상세 정보 확인, Ctrl + D로 홈 고정이 가능합니다.
 

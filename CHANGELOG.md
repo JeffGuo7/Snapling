@@ -1,4 +1,17 @@
 # 轻划更新记录 · Snapling changelog
+## [0.17.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.0) · 中键直接执行任务
+
+- 空白处按中键，输入任务，回车自动选择工具。计算和文本处理结果直接显示在面板里。独立插件仍可打开自己的窗口。
+- 点击麦克风或按 Ctrl / ⌘ + M 开始和停止普通话听写，转写内容可编辑。听写在本机完成，语音模型另行导入。
+- 确认后才会发送模型请求或执行需要授权的操作。回车不会代替确认。选中文字按中键仍直接翻译，输入框内用 Ctrl / ⌘ + Enter 翻译，截图后按 T 翻译。
+- [使用指南](assistant/HUB.md) · [平台说明](docs/跨平台架构.md)
+
+**English** · Run typed or dictated tasks directly in the launcher. Review requests before sending them to a model. Existing translation and capture shortcuts still work.
+
+**日本語** · メニューで依頼を入力し、ツールを自動選択。中国語の音声入力に対応し、モデルへの送信前に内容を確認できます。中クリック翻訳と画面切り取りも引き続き使えます。
+
+**한국어** · 메뉴에서 직접 입력하거나 중국어로 말하면 도구가 자동으로 선택됩니다. 모델로 전송하기 전에 내용을 확인하세요. 기존 번역 및 캡처 단축키는 그대로 유지됩니다.
+
 ## [0.16.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.16.0) · 桌面助手
 
 - 原有中键菜单、划词翻译、截图和截图翻译保留。选「助手」或按 Ctrl + Shift + Enter 交给助手，普通文字仍可用 Ctrl + Enter 翻译。
