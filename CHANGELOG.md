@@ -1,4 +1,16 @@
 # 轻划更新记录 · Snapling changelog
+## [0.17.1](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.1) · 修复麦克风启动时听写中断
+
+- 修复部分麦克风阵列刚打开就退出听写的问题。短暂丢帧后，中键面板和独立助手都会继续录音。
+- 设备被占用、权限被拒、设备不可用和语音没听清会显示不同提示。连续 3 秒未收到音频帧时会提示检查连接。
+- 现有普通话语音包可以继续使用。按 Ctrl / ⌘ + M 开始或结束听写，按 Esc 取消。[听写排查](assistant/HUB.md)
+
+**English** · Dictation now continues if the microphone briefly drops audio at startup. Press Ctrl / ⌘ + M to start or stop Mandarin dictation. The panel now distinguishes a busy microphone, denied access and unclear speech.
+
+**日本語** · マイクの起動時に音声が一瞬途切れても、入力を続けられます。Ctrl / ⌘ + M で中国語の音声入力を開始・停止できます。マイクの使用中、アクセス拒否、聞き取り失敗を区別して表示します。
+
+**한국어** · 마이크를 켤 때 소리가 잠시 끊겨도 음성 입력이 계속됩니다. Ctrl / ⌘ + M으로 중국어 받아쓰기를 시작하거나 중지하세요. 마이크 사용 중, 접근 권한 거부, 음성 인식 실패를 구분해 안내합니다.
+
 ## [0.17.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.0) · 中键直接执行任务
 
 - 空白处按中键，输入任务，回车自动选择工具。计算和文本处理结果直接显示在面板里。独立插件仍可打开自己的窗口。

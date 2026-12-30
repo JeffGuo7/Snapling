@@ -55,7 +55,7 @@
   "network": "LAN",
   "start": "Get started",
   "release": "What’s new in {version}?",
-  "releaseDetail": "Middle-click without a selection, type or dictate in Mandarin, then press Enter. Try “calculate 128 × 0.85”. Snapling picks a tool and asks before sending a request to a model. Middle-click translation and screen capture still work.",
+  "releaseDetail": "Dictation now continues if the microphone briefly drops audio at startup. Press Ctrl / ⌘ + M to start or stop Mandarin dictation. The panel now distinguishes a busy microphone, denied access and unclear speech.",
   "notes": "Release notes",
   "legacy": "Plugins for 0.8",
   "signature": "This installer is unsigned. Compare the SHA-256 of your download with the value below.",

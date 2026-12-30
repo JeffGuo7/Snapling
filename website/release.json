@@ -1,40 +1,40 @@
 {
-  "version": "0.17.0",
-  "bytes": 35620864,
-  "sha256": "806c2173167b6c0c785c01976c37cc7e823104a905ab49beed5f07d82cf1d2e4",
+  "version": "0.17.1",
+  "bytes": 35619840,
+  "sha256": "43a080a571bbaf557c2085c581c9a9bc82abbe7048e64634c094ce359c6a9433",
   "platforms": {
     "macos-aarch64": {
-      "version": "0.17.0",
+      "version": "0.17.1",
       "files": {
         "dmg": {
-          "name": "Snapling-0.17.0-arm64.dmg",
-          "bytes": 60158822,
-          "sha256": "c3aa8108e6fcc6756c6bbac7417e1cb7d7dde1754cb0fdc06a76930898756d89"
+          "name": "Snapling-0.17.1-arm64.dmg",
+          "bytes": 60125141,
+          "sha256": "84d517f532f56d5f6784c808990f854dcc1814d7d0e885d21277ad4613f7b510"
         }
       }
     },
     "macos-x86_64": {
-      "version": "0.17.0",
+      "version": "0.17.1",
       "files": {
         "dmg": {
-          "name": "Snapling-0.17.0-amd64.dmg",
-          "bytes": 65046901,
-          "sha256": "38d3371d93eec0c13688f7faca5dd32f818bf66b9ca1cfabf7ad8e6297dea2fb"
+          "name": "Snapling-0.17.1-amd64.dmg",
+          "bytes": 64993837,
+          "sha256": "09ff1db3dfcbe24cb53c7fcd095f651b1214de86b2922d749b6de4b3957cab42"
         }
       }
     },
     "linux-x86_64": {
-      "version": "0.17.0",
+      "version": "0.17.1",
       "files": {
         "deb": {
-          "name": "Snapling-0.17.0-amd64.deb",
-          "bytes": 49052836,
-          "sha256": "31242b5d7b12ad16559c2ff33bf31ac9e418db0ad849b0be9c99b26f7f9428b2"
+          "name": "Snapling-0.17.1-amd64.deb",
+          "bytes": 49055586,
+          "sha256": "8b981e166f6129a65209bbdf4eae59be951719e252d6dc6165af9564baae75f5"
         },
         "AppImage": {
-          "name": "Snapling-0.17.0-amd64.AppImage",
-          "bytes": 61573624,
-          "sha256": "14ae20e4c9307ee3f2409f40b7ac882ba17bbd1a485f56c963b6735546b32f04"
+          "name": "Snapling-0.17.1-amd64.AppImage",
+          "bytes": 61577720,
+          "sha256": "a4828da86ef083ed7d4743311e9b83f03548b4f9646f956ac0b213b13776764f"
         }
       }
     }

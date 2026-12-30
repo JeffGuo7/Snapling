@@ -19,15 +19,15 @@
 </p>
 <p align="center"><strong><a href="https://snapling.net/ja/#film">▶ 22 秒の使い方動画</a></strong> · <a href="https://snapling.net/media/ja.mp4">1080p MP4 を保存</a></p>
 
-> **[Snapling 0.17.0 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.0)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-Setup-x64.exe.sha256)
+> **[Snapling 0.17.1 正式版](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.1)** · Windows x64 · [SHA-256](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.1/Snapling-Setup-x64.exe.sha256)
 >
-> **デスクトッププレビュー版** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.0/Snapling-0.17.0-amd64.AppImage)
+> **デスクトッププレビュー版** · [Mac Apple Silicon](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.1/Snapling-0.17.1-arm64.dmg) · [Mac Intel](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.1/Snapling-0.17.1-amd64.dmg) · [Linux DEB](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.1/Snapling-0.17.1-amd64.deb) · [Linux AppImage](https://github.com/JeffGuo7/Snapling/releases/download/v0.17.1/Snapling-0.17.1-amd64.AppImage)
 >
 > Mac 版は Apple 未公証のため起動が制限される場合があります。Linux は Ubuntu 24.04 を推奨し、AppImage にもシステムの依存パッケージが必要です。 [動作環境と権限](docs/跨平台架构.md)
 >
 > 「Snapling について」から更新を確認できます。0.9.2 以前からは今回の EXE で上書きしてください。次回からは「更新して再起動」で更新できます。インストーラーは未署名です。0.8 をお使いの方は[互換プラグイン](https://plugins.snapling.net/?lang=ja-JP#v=0.8)をご利用ください。
 
-**0.17.0 · メニューから直接実行**　文字を選択せずに中クリックし、依頼を入力するか中国語で音声入力して Enter を押します。「計算 128 × 0.85」をお試しください。ツールを自動で選び、モデルへの送信前に確認します。中クリック翻訳と画面切り取りも引き続き使えます。 表計算アシスタントで Excel や CSV の変更を確認し、別名で保存できます。Ctrl + M で音声入力を開始・停止し、Esc で取り消します。
+**0.17.1 · 音声入力の安定性を改善**　マイクの起動時に音声が一瞬途切れても、入力を続けられます。Ctrl / ⌘ + M で中国語の音声入力を開始・停止できます。マイクの使用中、アクセス拒否、聞き取り失敗を区別して表示します。
 
 中国語（普通話）の音声入力には、音声入力を押して model.int8.onnx と tokens.txt のあるフォルダを選択してください。提供元と利用条件を事前にご確認ください。 [音声パックのファイル](https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09/tree/63ddc3cd0f2810b68289a7b3876e62ef5d53d6df)
 
@@ -58,7 +58,7 @@ Kokoro は中国語（普通話）と英語に対応しています。普通話�
 
 ## プラグイン
 
-**Windows 0.17.0**　中クリックでグリッドを開き、ドラッグで並べ替えます。右上でリスト表示に切り替えられます。入力すると検索、選択したテキストを中クリックすると直接翻訳します。「ストア」では F1 で詳細を表示し、Enter でインストールや更新、起動ができます。バージョン、作成者、権限を確認してください。Ctrl + D でホームに固定できます。検索は端末内で行い、一覧と選んだプラグインは plugins.snapling.net から取得します。F5 で再読み込みできます。オフライン時は保存済みの一覧を閲覧できます。
+**Windows 0.17.1**　中クリックでグリッドを開き、ドラッグで並べ替えます。右上でリスト表示に切り替えられます。入力すると検索、選択したテキストを中クリックすると直接翻訳します。「ストア」では F1 で詳細を表示し、Enter でインストールや更新、起動ができます。バージョン、作成者、権限を確認してください。Ctrl + D でホームに固定できます。検索は端末内で行い、一覧と選んだプラグインは plugins.snapling.net から取得します。F5 で再読み込みできます。オフライン時は保存済みの一覧を閲覧できます。
 
 [一覧](https://plugins.snapling.net/?lang=ja-JP)から `.snapling` をダウンロードし、ダブルクリックして内容を確認します。「拡張」では Ctrl + I で複数選択、Tab で絞り込み、Page Up / Down でページ切り替え、F1 で詳細表示、Ctrl + D でホームへの固定ができます。
 
