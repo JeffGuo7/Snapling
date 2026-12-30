@@ -50,6 +50,7 @@ fn page() -> String {
         .replace("<!--BRAND-->", include_str!("../../../assets/swift.svg"))
         .replace("/*LOCALES*/", include_str!("../../ui/locales.js"))
         .replace("/*ICONS*/", include_str!("../../ui/icons.js"))
+        .replace("/*ANSWERS*/", include_str!("../../ui/answers.js"))
         .replace("/*APP*/", include_str!("../../ui/app.js"))
 }
 fn icon() -> Option<Icon> {
@@ -71,11 +72,16 @@ fn emit(view: &WebView, v: Value) {
     }
 }
 
+struct ActiveSpeech {
+    signal: speech::Control,
+    capture: thread::Thread,
+}
+
 struct Dispatcher {
     send: mpsc::SyncSender<Job>,
     stop: Arc<AtomicBool>,
     busy: bool,
-    speech: Option<speech::Control>,
+    speech: Option<ActiveSpeech>,
 }
 impl Dispatcher {
     fn start(mut app: Host, proxy: EventLoopProxy<Ui>) -> Self {
@@ -116,24 +122,29 @@ impl Dispatcher {
             emit(view, json!({"type":"reply","error":"invalid"}))
         }
     }
-    fn listen(&mut self, proxy: EventLoopProxy<Ui>) {
+    fn listen(&mut self, proxy: EventLoopProxy<Ui>, model: String) {
         if self.busy || self.speech.is_some() {
             let _ = proxy.send_event(Ui::Event("busy"));
             return;
         }
         let signal = Arc::new(AtomicU8::new(speech::RECORDING));
-        self.speech = Some(signal.clone());
-        thread::spawn(move || {
-            let result = speech::listen(&signal, |v| {
+        let receiver = signal.clone();
+        let handle = thread::spawn(move || {
+            let result = speech::listen(&receiver, &model, |v| {
                 let _ = proxy.send_event(Ui::Out(v));
             });
             let _ = proxy.send_event(Ui::Heard(result));
+        });
+        self.speech = Some(ActiveSpeech {
+            signal,
+            capture: handle.thread().clone(),
         });
     }
     fn cancel(&self) {
         self.stop.store(true, Ordering::Release);
         if let Some(voice) = &self.speech {
-            voice.store(speech::CANCEL, Ordering::Release)
+            voice.signal.store(speech::CANCEL, Ordering::Release);
+            voice.capture.unpark();
         }
     }
 }
@@ -345,7 +356,13 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 }
             } else if (!dirty && !editing) || host::confirm(language, host::DISCARD[language]) {
                 dispatcher.cancel();
-                *flow = ControlFlow::Exit
+                *flow = ControlFlow::Exit;
+                // On Windows Tao finishes the event batch on WM_PAINT.
+                // A nested native discard dialog can consume that paint.
+                // Schedule another after the modal loop returns so exit
+                // never depends on the next mouse move or window resize.
+                #[cfg(windows)]
+                window.request_redraw();
             }
             return;
         }
@@ -489,15 +506,19 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                         window.set_always_on_top(pinned);
                         emit(view, json!({"type":"pin","on":pinned}))
                     }
-                    "listen" => dispatcher.listen(proxy.clone()),
+                    "listen" => dispatcher.listen(
+                        proxy.clone(),
+                        value["model"].as_str().unwrap_or("multi").to_owned(),
+                    ),
                     "finish" => {
-                        if let Some(signal) = &dispatcher.speech {
-                            let _ = signal.compare_exchange(
+                        if let Some(active) = &dispatcher.speech {
+                            let _ = active.signal.compare_exchange(
                                 speech::RECORDING,
                                 speech::FINISH,
                                 Ordering::AcqRel,
                                 Ordering::Relaxed,
                             );
+                            active.capture.unpark();
                         }
                     }
                     _ => dispatcher.post(view, Job::Input(value)),
@@ -534,7 +555,7 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 let cancelled = dispatcher
                     .speech
                     .take()
-                    .is_some_and(|s| s.load(Ordering::Acquire) == speech::CANCEL);
+                    .is_some_and(|s| s.signal.load(Ordering::Acquire) == speech::CANCEL);
                 let value = match result {
                     _ if cancelled => json!({"type":"voice","error":"cancelled"}),
                     Ok(text) => json!({"type":"voice","text":text}),

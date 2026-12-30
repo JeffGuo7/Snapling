@@ -33,7 +33,8 @@ let pending = null,
   online = false,
   pinned = false,
   voice = '',
-  dictation = null;
+  dictation = null,
+  voiceChoice = '';
 let afterEdit = null,
   compositing = false,
   currentCell = null,
@@ -60,7 +61,10 @@ function localize() {
   ])
     tip($(id), t(id) + '  ' + keyName + '+' + key);
   hide('excel', !state.excel);
-  tip($('mic'), t(state.voice ? 'mic' : 'speechModel') + '  Alt+M');
+  tip(
+    $('mic'),
+    state.voice ? t('mic') + '  Alt+M · ' + t('dictationModel', voiceName()) : t('speechModel'),
+  );
   tip($('pin'), t(pinned ? 'unpin' : 'pin'));
 }
 function fit() {
@@ -72,9 +76,11 @@ function fit() {
       ? 'questionHint'
       : !doc
         ? 'placeholder'
-        : !$('suggestions').offsetHeight
-          ? 'offlineText'
-          : 'readyText',
+        : state.insight
+          ? answerPlaceholder()
+          : !$('suggestions').offsetHeight
+            ? 'offlineText'
+            : 'readyText',
   );
   text(
     'hint',
@@ -103,7 +109,7 @@ function setDraft(s, focus = true) {
     cmd.setSelectionRange(s.length, s.length);
   }
 }
-function notify(value, err = false, action = null) {
+function notify(value, err = false, action = null, keep = false) {
   clearTimeout(toastTimer);
   const node = $('notice');
   node.classList.toggle('error', err);
@@ -119,7 +125,7 @@ function notify(value, err = false, action = null) {
     };
   }
   hide('notice', false);
-  toastTimer = setTimeout(() => hide('notice'), err || action ? 6500 : 3400);
+  if (!keep) toastTimer = setTimeout(() => hide('notice'), err || action ? 6500 : 3400);
 }
 $('dismiss').onclick = () => hide('notice');
 function busy(request) {
@@ -341,6 +347,8 @@ function setup() {
     ]);
   $('open').onclick = () => request('open');
   $('demo').onclick = () => request('demo');
+  $('analyzeDemo').onclick = () => request('demo', {}, { example: 'tryRanking' });
+  $('shipDemo').onclick = () => request('demo', {}, { example: 'tryShipping' });
   $('lookupDemo').onclick = () => request('lookupDemo');
   $('paste').onclick = paste;
   $('excel').onclick = () => request('excelWindows');
@@ -373,6 +381,7 @@ function setup() {
         languages[lang],
       ],
       ['extension', t('extensions'), extensions],
+      state.voice && ['mic', t('dictation'), () => dictationMenu($('more')), voiceName()],
       ['pin', t(pinned ? 'unpin' : 'pin'), () => post({ kind: 'pin' }), '', pinned],
       ['help', t('guide'), help, 'F1'],
     ]);
@@ -416,6 +425,7 @@ function setup() {
     fit();
   };
   cmd.oninput = () => {
+    if (!$('noticeAction').hidden) hide('notice');
     headHint = '';
     fit();
   };
@@ -508,8 +518,15 @@ function submit() {
     return;
   }
   const command = cmd.value.trim();
-  if (online) request('share', mcpPort ? { command, port: mcpPort } : { command });
-  else request('local', { command, focus: active?.isConnected ? active.dataset.address : undefined });
+  if (online && !mcpPort && state.insight?.type === 'clarify') {
+    const q = state.insight;
+    request('share', { command: t('askContext', q.original, q.prompt, command) });
+  } else if (online && mcpPort) request('share', { command, port: mcpPort });
+  else
+    request(online ? 'share' : 'local', {
+      command,
+      focus: active?.isConnected ? active.dataset.address : undefined,
+    });
 }
 function openShare(extra) {
   const q = extra.payload;
@@ -553,21 +570,19 @@ function symbol(op) {
     }[op] || 'edit'
   );
 }
+function expressionTitle(formula) {
+  // Keep operators inside a bracketed field name untouched.
+  return formula
+    .replace(/\[([^\]]+)\]|\s*([*/+-])\s*/gu, (_, name, op) =>
+      name ? colName(name) : ' ' + ({ '*': '×', '/': '÷', '-': '−' }[op] || op) + ' ',
+    )
+    .trim();
+}
 function stepTitle(s) {
   const c = colName(s.column);
-  if (s.op === 'calculate')
-    return c + ' = ' + s.expression.replaceAll('*', ' × ').replaceAll('[', '').replaceAll(']', '');
+  if (s.op === 'calculate') return c + ' = ' + expressionTitle(s.expression);
   if (s.op === 'shipping')
-    return (
-      c +
-      '  ' +
-      s.base +
-      '   ·   ' +
-      s.expression.replaceAll('[', '').replaceAll(']', '') +
-      ' ≥ ' +
-      s.threshold +
-      ' → 0'
-    );
+    return c + '  ' + s.base + '   ·   ' + expressionTitle(s.expression) + ' ≥ ' + s.threshold + ' → 0';
   if (s.op === 'extension') return s.id + '   ' + s.inputs.map(colName).join(', ') + ' → ' + c;
   if (s.op === 'lookup') return t('lookup') + '  ' + s.sheet + ' · ' + s.key + ' → ' + s.columns.join(', ');
   if (s.op === 'duplicates') return t('duplicates') + '   ' + colName(s.source) + ' → ' + c;
@@ -1272,6 +1287,7 @@ function focusCell(td) {
     .forEach((c) => (c.tabIndex = -1));
   td.tabIndex = 0;
   describeCell(td);
+  if (state.insight?.type === 'query') reflectSelection();
 }
 function moveFrom(td, dx, dy, wrap = false) {
   let r = td.parentElement.sectionRowIndex + dy,
@@ -1581,6 +1597,7 @@ function suggest() {
   hide(
     'suggestions',
     !!state.question ||
+      !!state.insight ||
       !doc ||
       view.locked ||
       view.rows.length === 0 ||
@@ -1632,7 +1649,8 @@ function showQuestion(question) {
   $('questionText').title = questionText;
   if (asking) cmd.setAttribute('aria-describedby', 'prompt');
   else cmd.removeAttribute('aria-describedby');
-  for (const id of ['model', 'actions', 'copy', 'saveMenu']) $(id).disabled = asking;
+  for (const id of ['model', 'actions', 'copy', 'saveMenu'])
+    $(id).disabled = asking || (state.insight?.type === 'proposal' && ['copy', 'saveMenu'].includes(id));
 }
 function render(ctx, extra) {
   localize();
@@ -1647,6 +1665,7 @@ function render(ctx, extra) {
       'pluginStep',
       'local',
       'confirmPlan',
+      'applyProposal',
       'confirmLookup',
       'replace',
     ].includes(ctx.kind)
@@ -1660,6 +1679,7 @@ function render(ctx, extra) {
     savedLabel = snapshot.savedLabel;
     mcpPort = snapshot.mcpPort;
     online = snapshot.online;
+    voiceChoice = snapshot.voiceChoice || '';
     ctx.after = snapshot.cell;
   } else if (extra?.demo || (ctx.kind === 'init' && doc && !doc.name)) lastType = 'sample';
   else if (extra?.loaded) lastType = 'pasted';
@@ -1668,6 +1688,9 @@ function render(ctx, extra) {
   tip($('fileMenu'), $('filename').textContent);
   hide('sheet', !doc);
   hide('home', !!doc);
+  const composeSlot = doc ? $('desk') : $('composeHome');
+  if ($('composer').parentElement !== composeSlot) composeSlot.append($('composer'));
+  hide('desk', !doc);
   hide('history', !doc);
   if (view) {
     $('undo').disabled = !view.undo;
@@ -1686,8 +1709,10 @@ function render(ctx, extra) {
   showQuestion(state.question);
   activity();
   suggest();
+  renderAnswer();
   if (active?.isConnected && !savedLabel) describeCell(active);
-  if (extra?.asked || extra?.clearCommand) setDraft('');
+  if (extra?.answered || extra?.asked || extra?.clearCommand) setDraft('');
+  else if (ctx.example && extra?.demo) setDraft(t(ctx.example));
   else if (extra?.restore != null) setDraft(extra.restore);
   else if (ctx.kind === 'init') setDraft(extra?.initial || (extra.demo ? doc.suggestions[0] || '' : ''));
   else if (extra?.applied && !ctx.fromCell) {
@@ -1725,6 +1750,8 @@ function render(ctx, extra) {
     notify(t('lookupDone', filled, skipped), false, next);
   }
   if (extra?.warning) notify(message(extra.warning), true);
+  if (ctx.kind === 'applyProposal' && extra?.applied)
+    notify(t('proposalSaved'), false, [t('undo'), () => request('undo')]);
   needsDismiss = !!(
     extra?.lookup ||
     extra?.examples ||
@@ -1749,6 +1776,32 @@ function reply(msg) {
   busy(null);
   if (msg.error) {
     afterEdit = null;
+    if (
+      ctx.kind === 'local' &&
+      !online &&
+      state.provider &&
+      !ctx.example &&
+      !msg.cell &&
+      ['unknown', 'column', 'context', 'steps', 'expression'].includes(msg.error) &&
+      cmd.value.trim()
+    ) {
+      // An explicit choice only opens the actual payload review. The user
+      // still approves a single request before any network access.
+      notify(
+        t('localLimit'),
+        false,
+        [
+          t('tryModel'),
+          () => {
+            setMode(true);
+            submit();
+          },
+        ],
+        true,
+      );
+      cmd.focus({ preventScroll: true });
+      return;
+    }
     if (msg.error !== 'cancelled') {
       const at = msg.cell ? msg.cell + '　' : '';
       const fix =
@@ -1803,11 +1856,43 @@ function reply(msg) {
   view = doc?.view || null;
   render(ctx, msg.extra || {});
   if (ctx.review) review();
-  if (ctx.returnToInput && msg.extra?.loaded && cmd.value.trim() && !online) submit();
+  if (ctx.example && msg.extra?.loaded && doc?.sample)
+    request('local', { command: t(ctx.example) }, { example: ctx.example });
+  else if (ctx.returnToInput && msg.extra?.loaded && cmd.value.trim()) submit();
   const follow = afterEdit;
   afterEdit = null;
   if (follow) follow();
 }
+function voiceModel() {
+  const available = state.voices || [];
+  if (available.includes(voiceChoice)) return voiceChoice;
+  return available.includes('light') ? 'light' : 'multi';
+}
+function voiceName() {
+  return voiceModel() === 'light' ? 'Paraformer' : 'SenseVoice';
+}
+function dictationMenu(el) {
+  if (!state.voice || pending || voice) return;
+  const pick = (id) => {
+    voiceChoice = id;
+    localize();
+    notify(t('dictationModel', voiceName()));
+    cmd.focus();
+  };
+  menu(el, [
+    ...state.voices.map((id) => [
+      'mic',
+      t(id === 'light' ? 'dictationLight' : 'dictationMulti'),
+      () => pick(id),
+      id === 'light' ? 'Paraformer Small' : 'SenseVoice Small',
+      id === voiceModel(),
+    ]),
+  ]);
+}
+$('mic').oncontextmenu = (e) => {
+  e.preventDefault();
+  dictationMenu($('mic'));
+};
 function startVoice() {
   if (!state.voice) {
     notify(t('speechModel'), true);
@@ -1823,7 +1908,8 @@ function startVoice() {
   text('audioHint', t('starting'));
   $('finishVoice').disabled = false;
   for (const i of bars) i.style.height = '4px';
-  post({ kind: 'listen' });
+  fit();
+  post({ kind: 'listen', model: voiceModel() });
 }
 function stopVoice() {
   if (voice === 'listening' || voice === 'starting') {
@@ -1838,6 +1924,16 @@ function cancelVoice() {
   voice = 'cancelling';
   post({ kind: 'cancel' });
 }
+// Only standalone spoken requests for column statistics can use a
+// sound-alike. An actual column name always wins. Never touch values,
+// addresses, names inside edits, or anything the user typed.
+function spokenSummary(input, columns) {
+  const match = /^(汇总(?:一下)?|统计(?:一下)?|求和|查看合计)(十付|实付|邮费)([。？！]?)$/u.exec(input);
+  if (!match || !columns || columns.some((c) => c.name === match[2])) return input;
+  const options = match[2] === '邮费' ? ['邮费', '运费'] : ['实付', '实付金额'];
+  const names = columns.filter((c) => options.includes(c.name));
+  return names.length === 1 ? match[1] + names[0].name + match[3] : input;
+}
 function transcript(msg) {
   const prev = dictation;
   dictation = null;
@@ -1845,6 +1941,8 @@ function transcript(msg) {
   cmd.readOnly = false;
   voice = '';
   hide('audio');
+  hide('partial');
+  text('partial', '');
   if (msg.error || cancelled) {
     if (msg.error && msg.error !== 'cancelled') notify(message(msg.error), true);
     cmd.focus();
@@ -1856,7 +1954,9 @@ function transcript(msg) {
     return;
   }
   const space = lang === 1 && prev.from && /\w$/.test(prev.value.slice(0, prev.from)) ? ' ' : '';
-  cmd.setRangeText(space + msg.text, prev.from, prev.to, 'end');
+  const heard =
+    prev.from === 0 && prev.to === prev.value.length ? spokenSummary(msg.text, view?.cols) : msg.text;
+  cmd.setRangeText(space + heard, prev.from, prev.to, 'end');
   headHint = t('voiceReview');
   cmd.focus();
   fit();
@@ -1903,6 +2003,7 @@ window.receive = (msg) => {
             left: $('scroll').scrollLeft,
             top: $('scroll').scrollTop,
             lastType,
+            voiceChoice,
             online,
             mcpPort,
             savedLabel,
@@ -1950,6 +2051,13 @@ window.receive = (msg) => {
       document.querySelector('.meter').append(bars.at(-1));
       text('audioHint', t('listening') + '  0:' + String(msg.seconds).padStart(2, '0'));
       break;
+    case 'partial':
+      if (voice === 'listening' && msg.text) {
+        text('partial', msg.text);
+        hide('partial', false);
+        $('partial').scrollLeft = $('partial').scrollWidth;
+      }
+      break;
     case 'voice':
       transcript(msg);
       break;
@@ -1979,8 +2087,14 @@ document.addEventListener('keydown', (e) => {
     else if (anchor) closeMenu();
     else if (!$('notice').hidden) hide('notice');
     else if (state.question) request('cancelQuestion');
+    else if (state.insight) request('closeAnswer');
     else cmd.focus();
     e.preventDefault();
+    return;
+  }
+  if (mod && k === 's' && state.insight?.type === 'proposal') {
+    e.preventDefault();
+    notify(t('proposalHint'));
     return;
   }
   if (mod && k === 's' && state.question) {

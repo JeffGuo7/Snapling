@@ -55,7 +55,7 @@ def run():
         page.keyboard.press("Alt+m")
         until(page, "voice==='listening'")
         page.keyboard.press("Alt+m")
-        until(page, "!voice&&cmd.value.includes('8元')")
+        until(page, "!voice&&/(八|8)元/.test(cmd.value)")
         page.press("#command", "Enter")
         wait(page)
         assert val(page, "F2") == "87.8"

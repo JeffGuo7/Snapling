@@ -54,6 +54,16 @@ def check():
         start = time.monotonic()
         close(p)
         confirm(p, True)
+        # Do not wake the window with mouse, focus or keyboard events.
+        # Native discard confirmation should finish the event batch itself.
+        deadline = time.monotonic() + 1.5
+        while (
+            p.poll() is None
+            and win32gui.IsWindowVisible(window)
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.02)
+        assert p.poll() is not None or not win32gui.IsWindowVisible(window)
         assert p.wait(timeout=12) == 0
         print(
             "PASS fast and delayed restores, question, draft, modal, editing, cancel close, exit in",

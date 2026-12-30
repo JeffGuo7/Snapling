@@ -35,6 +35,15 @@ WORDS = [
     "查看改动。",
 ]
 
+LOOKUP = [
+    "按货号从商品资料补全商品名和单价。",
+    "请帮我按货号补全商品名和单价。",
+    "从商品资料按货号补全商品名和单价。",
+    "按编号补全。",
+    "打开桌面上的发货清单，按货号补全商品名和单价。",
+    "按货号匹配补全商品名和单价。",
+]
+
 ENGLISH = [
     "Please check this table.",
     "Trim spaces, then fill blank shipping with eight.",
@@ -81,8 +90,14 @@ def recognize(path, exe=None):
     with wave.open(str(path), "rb") as w:
         raw = struct.pack("<I", w.getframerate()) + w.readframes(w.getnframes())
     env = {**os.environ, "PATH": ""}
+    model = "light" if (exe.parent / "paraformer" / "tokens.txt").is_file() else "multi"
     job = subprocess.run(
-        [str(exe)], input=raw, env=env, timeout=30, capture_output=True, check=True
+        [str(exe), "--model", model],
+        input=raw,
+        env=env,
+        timeout=30,
+        capture_output=True,
+        check=True,
     )
     return json.loads(job.stdout.decode())["text"]
 
@@ -96,7 +111,7 @@ def run():
     (QA / "synthesis" / "transcripts.json").write_text(
         json.dumps(results, ensure_ascii=False), encoding="utf-8"
     )
-    assert "运费" in results[1] and "100" in results[1]
+    assert "运费" in results[1] and any(n in results[1] for n in ("100", "一百"))
     # desktop.synth() reads this command when no specific file is passed.
     path = QA / "task-2.wav"
     if not path.exists():
@@ -110,14 +125,7 @@ if __name__ == "__main__":
         for file in voices(
             QA / "synthesis-lookup",
             "Huihui",
-            [
-                "按货号从商品资料补全商品名和单价。",
-                "请帮我按货号补全商品名和单价。",
-                "从商品资料按货号补全商品名和单价。",
-                "按编号补全。",
-                "打开桌面上的发货清单，按货号补全商品名和单价。",
-                "按货号匹配补全商品名和单价。",
-            ],
+            LOOKUP,
         ):
             print(recognize(file), flush=True)
     elif "--plugin" in sys.argv:

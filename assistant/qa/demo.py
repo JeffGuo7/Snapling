@@ -71,7 +71,8 @@ class Recording:
             self.page.keyboard.press("Alt+m")
         until(self.page, "!voice && !pending", 20)
         txt = self.page.input_value("#command")
-        assert expected in txt, txt
+        variants = {"8元": ("八元", "8元"), "100": ("一百", "100")}
+        assert any(x in txt for x in variants.get(expected, (expected,))), txt
         print("Recognized", txt)
         self.snap(1.35)
 

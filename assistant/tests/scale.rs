@@ -174,3 +174,40 @@ fn synthetic_dispatch() {
         "dispatch rows={ROWS} read_ms={read} preview_ms={preview} confirm_us={confirm} export_verify_ms={export} preview_bytes={bytes}"
     );
 }
+
+#[test]
+#[ignore = "opt-in measurement for high cardinality product rankings"]
+fn synthetic_ranking() {
+    const N: usize = 50_000;
+    let mut source = String::from("商品,单价,数量");
+    for i in 1..=N {
+        write!(&mut source, "\nP{i:05},0.01,{i}").unwrap();
+    }
+    let mut s = Session::default();
+    s.load(Book::text(&source).unwrap());
+    let start = Instant::now();
+    s.turn(
+        s.revision,
+        "不含运费一共卖了多少钱，哪个商品销售额最高？",
+        None,
+        &|| false,
+    )
+    .unwrap();
+    let query_ms = start.elapsed().as_millis();
+    let a = s.snapshot();
+    assert_eq!(a["insight"]["value"], "12500250");
+    assert_eq!(a["insight"]["groups"], N);
+    assert_eq!(a["insight"]["items"][0]["name"], "P50000");
+    assert_eq!(a["insight"]["items"][0]["value"], "500");
+    let bytes = a["insight"].to_string().len();
+    assert!(bytes < 4096);
+    let start = Instant::now();
+    s.turn(s.revision, "这款卖了几件", Some("A50001"), &|| false)
+        .unwrap();
+    let detail_ms = start.elapsed().as_millis();
+    let b = s.snapshot();
+    assert_eq!(b["insight"]["value"], "50000");
+    assert_eq!(b["insight"]["filtered"], N - 1);
+    assert!(!s.unsaved());
+    println!("groups={N} query_ms={query_ms} detail_ms={detail_ms} answer_bytes={bytes}");
+}

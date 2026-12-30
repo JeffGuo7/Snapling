@@ -25,23 +25,25 @@
   <main id="work">
     <section id="home">
       <div class="homeBody">
-        <div id="stamp" aria-hidden="true">
-          <div class="miniSheet">
-            <div class="miniTop"><i></i><i></i><i></i></div>
-            <div class="miniCells"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
-          </div>
-          <div class="mark"><!--BRAND--></div>
+        <div class="welcome">
+          <div class="mark" aria-hidden="true"><!--BRAND--></div>
+          <h1 data-t="drop"></h1>
         </div>
-        <h1 data-t="drop"></h1>
-        <p data-t="intro"></p>
+        <div id="composeHome"></div>
         <div class="homeActions">
-          <button class="primary" id="open"><span data-i="folder"></span><span data-t="open"></span></button>
-          <button class="border" id="excel" hidden><span data-i="sheet"></span><span data-t="excel"></span></button>
-          <button class="border" id="paste"><span data-i="paste"></span><span data-t="paste"></span></button>
+          <button id="open"><span data-i="folder"></span><span data-t="open"></span></button>
+          <button id="excel" hidden><span data-i="sheet"></span><span data-t="excel"></span></button>
+          <button id="paste"><span data-i="paste"></span><span data-t="paste"></span></button>
+          <span class="formats" data-t="formats"></span>
         </div>
         <div class="practice">
-          <button id="demo" class="link"><span data-i="play"></span><span data-t="demo"></span></button>
-          <button id="lookupDemo" class="link"><span data-i="lookup"></span><span data-t="lookupDemo"></span></button>
+          <div class="practiceTitle">
+            <strong data-t="practice"></strong>
+            <button id="demo" class="link"><span data-t="demo"></span><span data-i="right"></span></button>
+          </div>
+          <button id="analyzeDemo" class="trial"><span data-i="ranking"></span><span data-t="tryRanking"></span><span data-i="right"></span></button>
+          <button id="shipDemo" class="trial"><span data-i="package"></span><span data-t="tryShipping"></span><span data-i="right"></span></button>
+          <button id="lookupDemo" class="trial"><span data-i="lookup"></span><span data-t="tryLookup"></span><span data-i="right"></span></button>
         </div>
       </div>
     </section>
@@ -58,7 +60,8 @@
       </div>
     </section>
   </main>
-  <footer>
+  <footer id="desk">
+    <section id="answer" hidden aria-live="polite" aria-atomic="true"></section>
     <div id="activity" hidden>
       <button id="activityText"><span id="activityIcon"></span><span id="activityTitle"></span><span data-i="right"></span></button>
       <button class="link" id="activityAction" hidden></button>
@@ -75,9 +78,10 @@
         <button id="actions" aria-haspopup="true"><span data-i="sliders"></span><span data-t="actions"></span></button>
         <button id="model" aria-haspopup="true"><span id="modelIcon"></span><span id="modeName"></span><span data-i="down"></span></button>
         <span id="hint"></span>
-        <button id="mic" class="icon" data-i="mic" data-label="mic" aria-keyshortcuts="Alt+M"></button>
+        <button id="mic" class="icon" data-label="mic" aria-keyshortcuts="Alt+M"><span data-i="mic"></span><span data-t="speak"></span></button>
         <button id="send" class="icon primary" data-i="send" data-label="send"></button>
       </div>
+      <output id="partial" dir="auto" hidden></output>
       <div id="audio" hidden>
         <button id="cancelVoice" class="icon" data-label="cancel" data-i="x"></button>
         <div class="meter" aria-hidden="true"></div>
@@ -100,6 +104,7 @@
 'use strict';
 /*LOCALES*/
 /*ICONS*/
+/*ANSWERS*/
 /*APP*/
 </script>
 </body></html>

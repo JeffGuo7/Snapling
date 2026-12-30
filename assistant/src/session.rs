@@ -12,6 +12,7 @@ pub struct Session {
     pub revision: u64,
     pub location: Option<String>,
     target: Option<String>,
+    pub(crate) insight: Option<crate::insight::Insight>,
     pub(crate) question: Option<crate::clarification::Question>,
     pub(crate) lookup: Option<crate::grid::lookup::Preview>,
     pub page: usize,
@@ -55,6 +56,7 @@ impl Session {
         self.revision += 1;
         self.location = None;
         self.target = None;
+        self.insight = None;
         self.question = None;
         self.lookup = None;
     }
@@ -199,7 +201,7 @@ impl Session {
                 "sheets":b.sheets.iter().map(|s|json!({"name":s.name,"changed":s.draft.changes.len()})).collect::<Vec<_>>(),
                 "view":info,"suggestions":intent::suggestions(g,self.language,b.sample)})
         });
-        json!({"question":self.question.as_ref().map(|q|q.display()),"target":self.target,"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.contextual(self.language,self.book.as_ref())})
+        json!({"insight":self.insight.as_ref().map(|a|a.display()), "question":self.question.as_ref().map(|q|q.display()),"target":self.target,"revision":self.revision,"lang":self.language,"doc":doc,"plugins":self.registry.contextual(self.language,self.book.as_ref())})
     }
 }
 

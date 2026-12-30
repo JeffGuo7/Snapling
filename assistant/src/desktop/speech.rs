@@ -1,13 +1,17 @@
 //! Microphone is opened only for a single explicit gesture. This thread owns
 //! the stream; no audio callbacks, model or worker stay resident after a turn.
+#[path = "../../speech/src/protocol.rs"]
+mod protocol;
 use cpal::{
     Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
+use protocol::Pack;
 use serde_json::{Value, json};
 use snapling_assistant::Result;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError, sync_channel};
 use std::{
-    io::{Read, Write},
+    io::{BufRead, BufReader, Read, Write},
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
@@ -48,16 +52,80 @@ fn program() -> Option<PathBuf> {
     }
     None
 }
-pub fn installed() -> bool {
-    program().is_some_and(|p| {
-        p.with_file_name("sensevoice/model.int8.onnx").is_file()
-            && p.with_file_name("sensevoice/tokens.txt").is_file()
-    })
+pub fn installed() -> Vec<&'static str> {
+    let Some(exe) = program() else {
+        return vec![];
+    };
+    ["light", "multi"]
+        .into_iter()
+        .filter(|id| {
+            let Some(pack) = Pack::parse(id) else {
+                return false;
+            };
+            let root = exe.with_file_name(pack.dir());
+            pack.assets(&root).into_iter().all(|(file, size, _)| {
+                root.join(file)
+                    .symlink_metadata()
+                    .is_ok_and(|m| m.is_file() && m.len() == size)
+            })
+        })
+        .collect()
 }
 
-struct Worker(Child);
+struct Frame {
+    audio: Vec<u8>,
+    last: bool,
+}
+
+fn exchange(stdin: &mut impl Write, stdout: &mut impl BufRead, frame: Frame) -> Result<Value> {
+    if frame.audio.len() > protocol::MAX_BYTES as usize {
+        return Err("speechInput");
+    }
+    let len = frame.audio.len() as u32 | if frame.last { protocol::LAST } else { 0 };
+    stdin
+        .write_all(&len.to_le_bytes())
+        .and_then(|_| stdin.write_all(&frame.audio))
+        .and_then(|_| stdin.flush())
+        .map_err(|_| "speechModel")?;
+    let mut bytes = Vec::new();
+    stdout
+        .take(16385)
+        .read_until(b'\n', &mut bytes)
+        .map_err(|_| "speechModel")?;
+    if bytes.last() != Some(&b'\n') || bytes.len() > 16384 {
+        return Err("speechModel");
+    }
+    let v = serde_json::from_slice::<Value>(&bytes).map_err(|_| "speechModel")?;
+    if let Some(code) = v["error"].as_str() {
+        return Err(match code {
+            "silence" => "silence",
+            "speechInput" => "speechInput",
+            _ => "speechModel",
+        });
+    }
+    let field = if frame.last { "text" } else { "partial" };
+    if !v[field]
+        .as_str()
+        .is_some_and(|s| s.len() <= 8192 && !s.chars().any(char::is_control))
+    {
+        return Err("speechModel");
+    }
+    Ok(v)
+}
+
+// One recording, one process, one request in flight. Neither audio callbacks
+// nor the UI ever wait on inference or model I/O. No accumulating snapshot queue.
+struct Worker {
+    child: Child,
+    frames: SyncSender<Frame>,
+    replies: Receiver<Result<Value>>,
+    pending: bool,
+    previews: u32,
+    next: Duration,
+}
 impl Worker {
-    fn start() -> Result<Self> {
+    fn start(model: &str) -> Result<Self> {
+        Pack::parse(model).ok_or("speechModel")?;
         let exe = program().ok_or("speechModel")?;
         let _guard = LISTEN_HASH
             .map(|expected| snapling::companion::verify(&exe, expected))
@@ -65,6 +133,7 @@ impl Worker {
             .map_err(|_| "speechModel")?;
         let mut cmd = Command::new(&exe);
         cmd.current_dir(exe.parent().ok_or("speechModel")?)
+            .args(["--session", model])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -73,51 +142,116 @@ impl Worker {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x08000000);
         }
-        Ok(Self(cmd.spawn().map_err(|_| "speechModel")?))
+        let mut child = cmd.spawn().map_err(|_| "speechModel")?;
+        let mut stdin = child.stdin.take().ok_or("speechModel")?;
+        let mut stdout = BufReader::new(child.stdout.take().ok_or("speechModel")?);
+        let (frames, requests) = sync_channel::<Frame>(1);
+        let (response, replies) = sync_channel(1);
+        thread::spawn(move || {
+            while let Ok(frame) = requests.recv() {
+                let last = frame.last;
+                let reply = exchange(&mut stdin, &mut stdout, frame);
+                let done = last || reply.is_err();
+                if response.send(reply).is_err() || done {
+                    break;
+                }
+            }
+        });
+        Ok(Self {
+            child,
+            frames,
+            replies,
+            pending: false,
+            previews: 0,
+            next: Duration::from_millis(900),
+        })
     }
 
-    fn decode(&mut self, pcm: Vec<u8>, signal: &Control) -> Result<String> {
-        let mut stdin = self.0.stdin.take().ok_or("speechModel")?;
-        let stdout = self.0.stdout.take().ok_or("speechModel")?;
-        let pipe = thread::spawn(move || {
-            let _ = stdin.write_all(&pcm);
-            drop(stdin);
-            let mut bytes = Vec::new();
-            stdout
-                .take(16385)
-                .read_to_end(&mut bytes)
+    fn partial(
+        &mut self,
+        elapsed: Duration,
+        snapshot: impl FnOnce() -> Result<Vec<u8>>,
+        notify: &mut impl FnMut(Value),
+    ) -> Result<()> {
+        if self.pending {
+            match self.replies.try_recv() {
+                Ok(v) => {
+                    self.pending = false;
+                    let v = v?;
+                    if let Some(text) = v["partial"].as_str().filter(|s| !s.is_empty()) {
+                        notify(json!({"type":"partial","text":text}));
+                    }
+                }
+                Err(TryRecvError::Empty) => return Ok(()),
+                Err(TryRecvError::Disconnected) => return Err("speechModel"),
+            }
+        }
+        if elapsed >= self.next && self.previews < protocol::MAX_PREVIEWS {
+            self.frames
+                .try_send(Frame {
+                    audio: snapshot()?,
+                    last: false,
+                })
                 .map_err(|_| "speechModel")?;
-            serde_json::from_slice::<Value>(&bytes).map_err(|_| "speechModel")
-        });
-        let end = Instant::now() + Duration::from_secs(30);
-        while !pipe.is_finished() {
+            self.previews += 1;
+            // Limit the total work on long recordings. Full-quality decode on release.
+            self.next = elapsed
+                + Duration::from_millis(match self.previews {
+                    1..=3 => 950,
+                    4..=7 => 1600,
+                    _ => 2600,
+                });
+            self.pending = true;
+        }
+        Ok(())
+    }
+
+    fn receive(&mut self, signal: &Control, end: Instant) -> Result<Value> {
+        loop {
             if signal.load(Ordering::Acquire) == CANCEL {
                 return Err("cancelled");
             }
             if Instant::now() > end {
                 return Err("speechTimeout");
             }
-            thread::sleep(Duration::from_millis(15));
+            match self.replies.recv_timeout(Duration::from_millis(15)) {
+                Ok(v) => return v,
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => return Err("speechModel"),
+            }
         }
-        let v = pipe.join().map_err(|_| "speechModel")??;
+    }
+
+    fn decode(&mut self, pcm: Vec<u8>, signal: &Control) -> Result<String> {
+        let end = Instant::now() + Duration::from_secs(30);
+        if self.pending {
+            self.receive(signal, end)?;
+        }
         if signal.load(Ordering::Acquire) == CANCEL {
             return Err("cancelled");
         }
-        if let Some(text) = v["text"].as_str().filter(|s| s.len() <= 8192) {
-            return Ok(text.into());
+        self.frames
+            .try_send(Frame {
+                audio: pcm,
+                last: true,
+            })
+            .map_err(|_| "speechModel")?;
+        let v = self.receive(signal, end)?;
+        if signal.load(Ordering::Acquire) == CANCEL {
+            return Err("cancelled");
         }
-        Err(match v["error"].as_str() {
-            Some("silence") => "silence",
-            Some("speechInput") => "speechInput",
-            _ => "speechModel",
-        })
+        v["text"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .ok_or("silence")
     }
 }
 impl Drop for Worker {
     fn drop(&mut self) {
-        if !matches!(self.0.try_wait(), Ok(Some(_))) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
+        if !matches!(self.child.try_wait(), Ok(Some(_))) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
         }
     }
 }
@@ -172,7 +306,20 @@ where
         .map_err(|_| MIC)
 }
 
-fn capture(signal: &Control, notify: &mut impl FnMut(Value)) -> Result<Vec<u8>> {
+fn encode(rate: u32, data: &[i16]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(4 + data.len() * 2);
+    bytes.extend_from_slice(&rate.to_le_bytes());
+    for v in data {
+        bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    bytes
+}
+
+fn capture(
+    signal: &Control,
+    worker: &mut Worker,
+    notify: &mut impl FnMut(Value),
+) -> Result<Vec<u8>> {
     // In debug test runs only, feed a synthetic *waveform* through the real
     // inference path. No transcript or recognized action is injected.
     #[cfg(debug_assertions)]
@@ -187,7 +334,7 @@ fn capture(signal: &Control, notify: &mut impl FnMut(Value)) -> Result<Vec<u8>> 
         notify(json!({"type":"recording"}));
         while signal.load(Ordering::Acquire) == RECORDING && start.elapsed().as_secs() < TIME_LIMIT
         {
-            thread::sleep(Duration::from_millis(50));
+            thread::park_timeout(Duration::from_millis(50));
             let end = (4 + (start.elapsed().as_millis() * u128::from(rate) / 1000) as usize * 2)
                 .min(pcm.len());
             let peak = pcm[position..end]
@@ -198,6 +345,7 @@ fn capture(signal: &Control, notify: &mut impl FnMut(Value)) -> Result<Vec<u8>> 
                 .max()
                 .unwrap_or(0);
             position = end;
+            worker.partial(start.elapsed(), || Ok(pcm[..end].to_vec()), notify)?;
             notify(
                 json!({"type":"level","value":f32::from(peak)/32768.,"seconds":start.elapsed().as_secs()}),
             );
@@ -247,21 +395,27 @@ fn capture(signal: &Control, notify: &mut impl FnMut(Value)) -> Result<Vec<u8>> 
         if failed.load(Ordering::Acquire) {
             return Err(MIC);
         }
+        worker.partial(
+            start.elapsed(),
+            || {
+                let samples = buffer.lock().map_err(|_| MIC)?.pcm.clone();
+                Ok(encode(rate, &samples))
+            },
+            notify,
+        )?;
         let peak = std::mem::take(&mut buffer.lock().map_err(|_| MIC)?.peak);
         notify(json!({"type":"level","value":peak,"seconds":start.elapsed().as_secs()}));
-        thread::sleep(Duration::from_millis(65));
+        // Keep the meter inexpensive. Finish/Esc wake this worker immediately
+        // instead of waiting for the next meter update. Atomic state stays
+        // authoritative even on a spurious wake-up.
+        thread::park_timeout(Duration::from_millis(65));
     }
     drop(rec);
     if signal.load(Ordering::Acquire) == CANCEL {
         return Err("cancelled");
     }
-    let mut bytes = rate.to_le_bytes().to_vec();
-    let mut data = buffer.lock().map_err(|_| MIC)?;
-    bytes.reserve(data.pcm.len() * 2);
-    for value in data.pcm.drain(..) {
-        bytes.extend_from_slice(&value.to_le_bytes())
-    }
-    Ok(bytes)
+    let data = buffer.lock().map_err(|_| MIC)?;
+    Ok(encode(rate, &data.pcm))
 }
 #[cfg(target_os = "macos")]
 fn microphone_permission(signal: &Control) -> Result<()> {
@@ -292,13 +446,13 @@ fn microphone_permission(signal: &Control) -> Result<()> {
     }
     Err("cancelled")
 }
-pub fn listen(signal: &Control, mut notify: impl FnMut(Value)) -> Result<String> {
+pub fn listen(signal: &Control, model: &str, mut notify: impl FnMut(Value)) -> Result<String> {
     if signal.load(Ordering::Acquire) != RECORDING {
         return Err("cancelled");
     }
     #[cfg(target_os = "macos")]
     if !(cfg!(debug_assertions) && std::env::var_os("SNAPLING_TEST_PCM").is_some()) {
-        if !installed() {
+        if !installed().contains(&model) {
             return Err("speechModel");
         }
         microphone_permission(signal)?;
@@ -306,8 +460,8 @@ pub fn listen(signal: &Control, mut notify: impl FnMut(Value)) -> Result<String>
             return Err("cancelled");
         }
     }
-    let mut worker = Worker::start()?;
-    let pcm = capture(signal, &mut notify)?;
+    let mut worker = Worker::start(model)?;
+    let pcm = capture(signal, &mut worker, &mut notify)?;
     if signal.load(Ordering::Acquire) == CANCEL {
         return Err("cancelled");
     }
@@ -356,5 +510,32 @@ mod tests {
         for triplet in b.pcm.as_chunks::<3>().0 {
             assert!(triplet[0] < -32000 && triplet[1] == 0 && triplet[2] > 32000);
         }
+    }
+
+    #[test]
+    fn previews_and_final_results_cannot_be_confused() {
+        let send = |last: bool, mut output: &[u8]| {
+            let mut sent = Vec::new();
+            let answer = exchange(
+                &mut sent,
+                &mut output,
+                Frame {
+                    audio: encode(16000, &[-1, 1]),
+                    last,
+                },
+            );
+            assert_eq!(
+                &sent[0..4],
+                &(if last { 8 | protocol::LAST } else { 8 }).to_le_bytes()
+            );
+            assert_eq!(&sent[4..], &[128, 62, 0, 0, 255, 255, 1, 0]);
+            answer
+        };
+        let draft = b"{\"partial\":\"3\"}\n";
+        assert_eq!(send(false, draft).unwrap()["partial"], "3");
+        assert_eq!(send(true, draft), Err("speechModel"));
+        assert_eq!(send(true, b"{\"error\":\"silence\"}\n"), Err("silence"));
+        assert_eq!(send(true, b"{\"text\":\"6\"}"), Err("speechModel"));
+        assert_eq!(send(false, &[1u8; 20000]), Err("speechModel"));
     }
 }

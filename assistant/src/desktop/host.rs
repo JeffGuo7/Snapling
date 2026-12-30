@@ -160,6 +160,9 @@ impl Host {
         Ok(json!({"loaded":true}))
     }
     fn copy(&mut self, linked: bool, stop: &impl Fn() -> bool) -> Result<Value> {
+        if self.session.proposal_pending() {
+            return Err("proposalHint");
+        }
         let l = self.session.language;
         let b = self.session.document()?;
         let stem = b
@@ -237,15 +240,19 @@ impl Host {
         if version != revision {
             return Err("stale");
         }
-        let raw = match selected {
-            Planner::Pi(selected) => selected.plan(&body, stop)?,
-            Planner::Mcp(endpoint) => endpoint.plan(&body, stop)?,
-        };
-        let plan = planner::decode(&raw, &self.session)?;
         let payload = serde_json::from_str::<Value>(&body).map_err(|_| "invalid")?;
-        let mut result =
-            self.session
-                .try_intent(revision, text(&payload, "instruction")?, plan, stop)?;
+        let instruction = text(&payload, "instruction")?;
+        let mut result = match selected {
+            Planner::Pi(selected) => {
+                let raw = selected.plan(&body, stop)?;
+                planner::respond(&mut self.session, revision, instruction, &raw, stop)?
+            }
+            Planner::Mcp(endpoint) => {
+                let raw = endpoint.plan(&body, stop)?;
+                let plan = planner::decode(&raw, &self.session)?;
+                self.session.try_intent(revision, instruction, plan, stop)?
+            }
+        };
         result["online"] = json!(true);
         Ok(result)
     }
@@ -317,6 +324,9 @@ impl Host {
                     return self.session.turn(rev, command, None, stop);
                 }
             }
+        }
+        if kind == "replace" && self.session.proposal_pending() {
+            return Err("proposalHint");
         }
         match kind {
             "dismiss" => return Ok(json!({"dismissed":true})),
@@ -435,6 +445,16 @@ impl Host {
             "undo" | "redo" => self.session.history(kind == "undo")?,
             "answer" => return self.session.answer(rev, text(input, "command")?, stop),
             "cancelQuestion" => return self.session.cancel_question(rev),
+            "applyProposal" => return self.session.apply_proposal(rev, stop),
+            "closeAnswer" => return self.session.dismiss_insight(rev),
+            "auditAction" => {
+                return self.session.repair(
+                    rev,
+                    input["tidy"].as_bool().ok_or("invalid")?,
+                    input["fill"].as_str(),
+                    stop,
+                );
+            }
             "local" => {
                 return self.session.turn(
                     rev,
@@ -496,6 +516,14 @@ impl Host {
             }
             "removePlugin" => self.session.remove(text(input, "id")?)?,
             "share" => {
+                let instruction = text(input, "command")?;
+                if input.get("port").is_none()
+                    && let Some(response) =
+                        self.session
+                            .question_or_task(instruction, input["focus"].as_str(), stop)
+                {
+                    return response;
+                }
                 let body = planner::payload(&self.session, text(input, "command")?)?;
                 let (route, name) = if let Some(port) = input.get("port") {
                     let ep = Endpoint::from_port(port.as_u64().ok_or("mcpPort")?)?;
@@ -556,7 +584,9 @@ impl Host {
                 let mut state = self.session.snapshot();
                 state["excel"] = json!(cfg!(windows));
                 state["provider"] = json!(self.connection.as_ref().map(|p| p.name()));
-                state["voice"] = json!(super::speech::installed());
+                let voices = super::speech::installed();
+                state["voice"] = json!(!voices.is_empty());
+                state["voices"] = json!(voices);
                 json!({"type":"reply","state":state,"extra":extra})
             }
             Err(code) => json!({"type":"reply","error":code,"cell":self.session.location}),

@@ -189,7 +189,9 @@ def voice_tests():
             c.name() == "snapling-listen.exe" for c in psutil.Process(p.pid).children()
         )
         click(page, "#finishVoice")
-        assert page.evaluate("cmd.value.includes('运费')&&cmd.value.includes('100')")
+        assert page.evaluate(
+            "cmd.value.includes('运费')&&/(100|一百)元/.test(cmd.value)"
+        )
         assert float(val(page, "F2")) == 87.8  # dictation does not auto-send
         page.press("#command", "Enter")
         wait(page)

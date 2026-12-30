@@ -270,7 +270,7 @@ fn route(session: &Session, input: &str, focus: Option<&str>) -> Result<Turn> {
     Ok(Turn::Apply(plan))
 }
 
-fn report(g: &Grid, one: Option<usize>, stop: &impl Fn() -> bool) -> Result<Value> {
+pub(crate) fn report(g: &Grid, one: Option<usize>, stop: &impl Fn() -> bool) -> Result<Value> {
     let d = &g.draft;
     let mut results = vec![];
     let visible = g
@@ -353,6 +353,9 @@ impl Session {
         }
         if let Some(result) = self.lookup_command(revision, text, stop) {
             return result;
+        }
+        if let Some(answer) = self.question_or_task(text, focus, stop) {
+            return answer;
         }
         let turn = route(self, text, focus)?;
         match turn {

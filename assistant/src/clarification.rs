@@ -20,6 +20,7 @@ pub(crate) struct Question {
     at: String,
     blanks: usize,
     plan: Plan,
+    preview: bool,
 }
 impl Question {
     pub(crate) fn display(&self) -> Value {
@@ -27,7 +28,7 @@ impl Question {
     }
 }
 
-fn reply_value(s: &str) -> Result<String> {
+pub(crate) fn reply_value(s: &str) -> Result<String> {
     if !visible(s, 128) {
         return Err("replyNumber");
     }
@@ -79,6 +80,7 @@ impl Session {
         &self,
         request: &str,
         plan: Plan,
+        preview: bool,
         stop: &impl Fn() -> bool,
     ) -> Result<Question> {
         let err = "missingValue";
@@ -132,6 +134,7 @@ impl Session {
             at,
             blanks: count,
             plan,
+            preview,
         })
     }
 
@@ -142,16 +145,41 @@ impl Session {
         plan: Plan,
         stop: &impl Fn() -> bool,
     ) -> Result<Value> {
+        self.prepare(revision, request, plan, false, stop)
+    }
+    pub fn propose(
+        &mut self,
+        revision: u64,
+        request: &str,
+        plan: Plan,
+        stop: &impl Fn() -> bool,
+    ) -> Result<Value> {
+        self.prepare(revision, request, plan, true, stop)
+    }
+    fn prepare(
+        &mut self,
+        revision: u64,
+        request: &str,
+        plan: Plan,
+        preview: bool,
+        stop: &impl Fn() -> bool,
+    ) -> Result<Value> {
         if !visible(request, 2048) {
             return Err("invalid");
         }
         if let [step @ Step::Lookup { .. }] = plan.steps.as_slice() {
             return self.preview_lookup(revision, step, stop);
         }
-        match self.perform(revision, &plan, stop) {
+        let applied = if preview {
+            self.preview_plan(revision, &plan, stop)
+        } else {
+            self.perform(revision, &plan, stop)
+        };
+        match applied {
+            Ok(()) if preview => Ok(json!({"answered":true})),
             Ok(()) => Ok(json!({"applied":true})),
             Err("missingValue") => {
-                let question = self.question_for(request, plan, stop)?;
+                let question = self.question_for(request, plan, preview, stop)?;
                 if stop() {
                     return Err("cancelled");
                 }
@@ -196,7 +224,7 @@ impl Session {
                 value,
             },
         );
-        self.try_intent(revision, &request, plan, stop)
+        self.prepare(revision, &request, plan, q.preview, stop)
     }
 
     pub fn cancel_question(&mut self, revision: u64) -> Result<Value> {

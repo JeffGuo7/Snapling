@@ -2,6 +2,70 @@
 const tags = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR'];
 const languages = ['简体中文', 'English', '日本語', '한국어'];
 const labels = String.raw`
+drop|想让我帮你做什么？|What can I help with?|何をお手伝いしましょうか？|어떤 일을 도와드릴까요?
+placeholder|说说你想怎么处理表格，或把文件拖到这里|Describe a spreadsheet task or drop a file here|表でやりたいことを入力するか、ファイルをドロップ|표에서 할 일을 말하거나 파일을 여기로 끌어오세요
+formats|可拖入 XLSX、CSV、TSV|Drop XLSX, CSV or TSV|XLSX・CSV・TSV 対応|XLSX, CSV, TSV 지원
+practice|用示例试试|Try a sample task|サンプルで試す|예제로 체험하기
+speak|说话|Speak|話す|말하기
+tryRanking|不含运费，一共卖了多少钱？哪款商品销售额最高？|Which products lead total sales?|送料抜きの売上合計と一番売れた商品は？|총 매출과 상품별 매출 순위는?
+tryShipping|发货前帮我检查订单，拿不准的先问我|Check these orders before shipping|発送前に注文を確認して|발송 준비 전에 주문을 확인해 줘
+tryLookup|按货号从另一张表补全品名和单价|Fill names and prices from another sheet|別シートから商品名と単価を補う|다른 시트에서 상품명과 단가 채우기
+intro|手动选择文件或拖入 XLSX、CSV、TSV。修改先保存在草稿中。|Pick or drop an XLSX, CSV or TSV file. Changes start as a draft.|XLSX、CSV、TSV を選択またはドロップ。編集はまず下書きに反映されます。|XLSX, CSV, TSV 파일을 선택하거나 끌어오세요. 수정은 초안에만 반영돼요.
+tryModel|请模型理解|Ask AI|AI に聞く|AI에 요청
+localLimit|这句话我还没听懂。可让模型看看指令和表头，发送前会请你确认。|I couldn't match that locally. You can share the task and headers with AI after review.|端末で解釈できませんでした。指示と見出しを確認してから AI に送れます。|기기에서 이해하지 못했어요. 보낼 내용과 열 이름을 확인한 뒤 AI에 질문할 수 있어요.
+aiOne|让 {0} 帮忙|Ask {0}|{0} に相談|{0}에 질문
+aiHint|发送前核对内容|Review before sending|送信前に確認|전송 전 확인
+proposalTitle|准备修改 {0} 格|Preview · {0} cells|変更予定 · {0} セル|수정 예정 · {0}개 셀
+proposalHint|确认前不会改动草稿|Your draft stays unchanged until you apply|適用するまで下書きは変わりません|적용 전까지 초안은 그대로예요
+inspectPlan|核对步骤|View steps|手順を確認|단계 확인
+applyDraft|应用到草稿|Apply to draft|下書きに適用|초안에 적용
+discardPlan|放弃方案|Discard|破棄|취소
+proposalExplain|下方各列展示一处改动示例。确认后可撤销，原文件保持不变。|One example per column. You can undo after applying. Your file stays untouched.|各列の変更例です。適用後に元に戻せます。元ファイルは変更されません。|열마다 변경 예시 하나를 보여드려요. 적용 후 실행 취소할 수 있으며 원본은 바뀌지 않아요.
+proposalSaved|已应用到草稿，可撤销|Applied to draft. Undo is available.|下書きに適用しました。元に戻せます。|초안에 적용했어요. 실행 취소할 수 있어요.
+needContext|还需要你确认|One more detail|確認したいこと|확인이 필요해요
+pointUnits|试试问「这款卖了几件？」|Ask about the selected product|選択した商品について質問|선택한 상품에 관해 질문하세요
+pointSales|试试问「这款卖了多少钱？」|Ask about the selected product|選択した商品について質問|선택한 상품에 관해 질문하세요
+pickProduct|点一下排行里的具体商品，再问这款卖了几件。|Select a product in the ranking first.|ランキングで商品を選択してください。|순위에서 상품을 먼저 선택하세요.
+otherFilter|当前结果有筛选条件。请先取消筛选，或把条件和商品一起说明。|Clear the filter first or specify both constraints.|まず絞り込みを解除するか、両方の条件を指定してください。|먼저 필터를 지우거나 두 조건을 모두 입력하세요.
+answerHint|继续追问，或说说下一步|Ask a follow-up or describe the next step|続けて質問するか、次の作業を入力|이어 질문하거나 다음 단계를 알려 주세요
+answerFill|补充你的要求，发送前仍可核对|Add a detail. Review before sending.|補足を入力。送信前に確認できます|추가로 알려 주세요. 보내기 전에 확인할 수 있어요
+askContext|上次要求　{0}\n需要确认　{1}\n我的补充　{2}|Previous request　{0}\nClarification　{1}\nMy reply　{2}|前の依頼　{0}\n確認　{1}\n回答　{2}|이전 요청　{0}\n확인　{1}\n답변　{2}
+queryEdit|这是查询，模型却建议修改表格。已拦下，可以换个说法再问。|This question returned an edit. It was blocked. Try rephrasing.|質問への変更提案をブロックしました。言い換えてください。|질문에 대한 편집 제안을 차단했어요. 다른 표현으로 질문하세요.
+querySum|合计|Total|合計|합계
+queryCount|符合条件的行|Matching rows|該当行|일치하는 행
+queryBy|按{0}统计|By {0}|{0}別|{0}별
+queryScope|计入 {0} 行|{0} rows included|{0} 行を集計|{0}개 행 집계
+queryExcluded|另有 {0} 行无法计入|{0} rows skipped|{0} 行は集計対象外|집계할 수 없는 행 {0}개
+queryReason|空白、非数字、公式或受保护的内容不会作为 0 计算。点击查看首个位置。|Blank or nonnumeric values, formulas and protected cells aren’t counted as zero. Jump to the first one.|空欄、数値以外、数式、保護されたセルは 0 として扱いません。先頭の位置を表示します。|빈칸, 숫자가 아닌 값, 수식, 보호된 셀은 0으로 계산하지 않아요. 첫 위치를 엽니다.
+queryNoDate|表里没有日期列，只能统计当前表，无法确认是哪一天。|No date column. This covers the sheet, not a verified period.|日付列がないため、期間を特定できません。現在の表の集計です。|날짜 열이 없어 날짜를 확인할 수 없어요. 현재 표를 집계했어요.
+queryTie|还有数值相同的分组|More groups tie at the cutoff|ほかに同じ値のグループがあります|같은 값인 그룹이 더 있어요
+queryGroups|{0} 组|{0} groups|{0} グループ|{0}개 그룹
+units|存在不同货币单位，请先按币种拆分。|Mixed currencies. Split the data by currency first.|複数の通貨があります。通貨ごとに分けてください。|통화가 섞여 있어요. 먼저 통화별로 분리하세요.
+exactDate|请明确日期列和具体日期，以免错算整张表。|Specify the date column and an exact date to avoid counting the entire sheet.|日付列と具体的な日付を指定してください。|날짜 열과 정확한 날짜를 알려주세요.
+noValues|没有可以统计的行。请核对筛选条件、数字和公式。|No usable rows. Check filters, numbers and formulas.|集計対象がありません。条件、数値、数式を確認してください。|집계 가능한 행이 없어요. 조건, 숫자, 수식을 확인하세요.
+metricUnits|按销量看|By units|販売数で|판매량순
+metricSales|按销售额看|By revenue|売上で|매출순
+lookLow|看最低|Lowest first|低い順|낮은 순
+lookHigh|看最高|Highest first|高い順|높은 순
+showMoreRanks|看前 {0} 名|Top {0}|上位 {0}|상위 {0}개
+queryLow|从低到高|Lowest first|低い順|낮은 순
+queryHigh|从高到低|Highest first|高い順|높은 순
+copyAnswer|复制结果|Copy result|結果をコピー|결과 복사
+answerCopied|结果已复制|Result copied|結果をコピーしました|결과를 복사했어요
+readAnswer|选中文字后复制|Select the text to copy|文字を選択してコピー|텍스트를 선택해 복사하세요
+clearFilter|取消筛选|Clear filter|フィルター解除|필터 해제
+filterBlank|为空|is blank|空欄|빈칸
+filterPresent|有值|is filled|入力済み|값 있음
+dispatchTitle|发货前检查|Before shipping|発送前の確認|발송 전 확인
+dispatchNote|表里没有地址列，无法核对收货地址。|No address column. Delivery addresses could not be checked.|住所列がないため、配送先を確認できません。|주소 열이 없어 배송지를 확인할 수 없어요.
+dispatchAsk|{0} 行缺{1}，要补多少？|{0} rows lack {1}. What should I use?|{1}が未入力の行が {0} 件あります。いくらにしますか？|{0}개 행에 {1} 값이 없어요. 얼마로 채울까요?
+dispatchHelp|只补空白，已有金额和 0 都保留|Fill blanks only. Keep all amounts, including zeros.|空欄だけを補い、0 を含む入力済みの金額は維持します|빈칸만 채워요. 0을 포함한 기존 금액은 유지돼요
+dispatchPrompt|可以直接说「运费按六块，顺便清理空格」|Enter an amount or choose an action|金額を入力するか、操作を選択|금액을 입력하거나 작업을 선택하세요
+previewFill|填写金额|Set amount|金額を入力|금액 입력
+trimNames|清理商品名空格|Trim product names|商品名の空白を削除|상품명 공백 제거
+repairPreview|预览改动|Preview changes|変更をプレビュー|변경 미리보기
+allFindings|查看明细|Details|詳細|세부 정보
+reviewReady|未发现空白或首尾空格|No blanks or outer spaces found|空欄や前後の空白は見つかりませんでした|빈칸이나 앞뒤 공백이 없어요
 lookupDone|已补 {0} 格，跳过 {1} 格。|Filled {0} · Skipped {1}|{0} セルを補完、{1} セルをスキップ|{0}개 입력 · {1}개 건너뜀
 lookupDemo|试用跨表补全|Try sheet matching|シート照合を試す|시트 대조 체험
 lookup|匹配补全|Match and fill|照合して補完|대조해 채우기
@@ -30,8 +94,6 @@ lookupLocked|该格不可编辑|Read-only cell|編集不可|읽기 전용 셀
 lookupFull|指定列没有可补的空白。|No empty cells in those columns.|指定した列に空欄はありません。|지정한 열에 빈칸이 없어요.
 lookupUnavailable|需要同一文件里的两张表，匹配列和待补列须同名且可用。请检查表头与空白。|Choose two sheets in this file with matching headers for the key and the fields to fill. Check for empty cells.|同じファイル内の 2 シートで照合列と補完列の見出しを揃え、空欄を確認してください。|같은 파일의 두 시트에 기준 열과 채울 열의 이름이 같아야 해요. 머리글과 빈칸을 확인하세요.
 new|新任务|New task|新しいタスク|새 작업
-drop|想处理哪张表？|Which spreadsheet are we working on?|どの表を編集しますか？|어떤 표를 편집할까요?
-intro|拖入 XLSX、CSV 或 TSV。改动先放在草稿里。|Drop an XLSX, CSV or TSV file. Changes stay in a draft.|XLSX、CSV、TSV をドロップ。変更はまず下書きに保存されます。|XLSX, CSV, TSV를 놓으세요. 변경 사항은 초안에만 적용돼요.
 desktop|桌面上的表格|Desktop spreadsheets|デスクトップの表|바탕 화면의 표
 deskKeep|已保留你的指令。选一份表格继续，也可以先改指令。|Your request is ready to edit. Choose a spreadsheet to continue.|指示を確認し、必要に応じて修正してから表を選んでください。|요청을 확인하고 필요한 경우 수정한 다음 표를 선택하세요.
 deskNone|没有匹配的文件。请选择下方的桌面表格，或手动打开其他文件。|No exact match. Pick a desktop file or open another file.|一致するファイルがありません。下の一覧から選ぶか、別のファイルを開いてください。|일치하는 파일이 없어요. 목록에서 선택하거나 다른 파일을 여세요.
@@ -53,7 +115,6 @@ local|本机处理|On device|この端末|기기에서 처리
 online|使用模型|Use AI|AI を使う|AI 사용
 onlineName|AI 规划|AI planner|AI プラン|AI 계획
 command|输入任务|Describe a task|操作を入力|작업 입력
-placeholder|打字或说话，试试「打开桌面上的订单，检查表格」|Type or say “Open desktop Orders, check table”|入力または音声で「デスクトップの注文を開いて、表を確認」|입력하거나 말해 보세요. “바탕 화면의 주문을 열고 표 검사”
 readyText|输入下一步，或点上方的建议|Type the next step or choose a suggestion|次の操作を入力するか、候補を選んでください|다음 작업을 입력하거나 위의 제안을 선택하세요
 offlineText|输入下一步，例如把 B2 改成 20|Try changing B2 to 20 with B2 = 20|次の操作を入力　例　B2 = 20|다음 작업을 입력하세요. 예시 B2 = 20
 draftHint|仅修改草稿|Draft only|下書きのみ|초안만 수정
@@ -93,6 +154,10 @@ computedCell|随来源列重算|Recalculated from source columns|元の列から
 applicable|载入成功，尚未改动原表|Loaded. Original unchanged.|読み込みました。元の表は変更されていません。|표를 불러왔어요. 원본은 그대로입니다.
 enter|回车预览|Enter to preview|Enter でプレビュー|Enter로 미리 보기
 send|预览操作|Preview task|操作をプレビュー|작업 미리 보기
+dictation|中文听写|Chinese dictation|中国語音声入力|중국어 받아쓰기
+dictationLight|中文 · 轻量|Chinese · Light|中国語 · 軽量|중국어 · 경량
+dictationMulti|中文 · 经典|Chinese · Classic|中国語 · 従来版|중국어 · 기본형
+dictationModel|离线识别 · {0}|On device · {0}|端末内で認識 · {0}|기기에서 인식 · {0}
 mic|按住说话，或单击开始与结束|Hold to talk or click to start and stop|長押しで話す、またはクリックで開始・終了|길게 눌러 말하거나 클릭해서 시작 및 완료
 starting|正在打开麦克风…|Starting microphone…|マイクを起動中…|마이크를 여는 중…
 listening|正在听|Listening|録音中|듣는 중

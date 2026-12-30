@@ -59,7 +59,7 @@ impl Selected {
             &self.base,
             &self.choice,
             key,
-            planner::CONTRACT,
+            planner::contract(text),
             text,
             &cancel,
         )
