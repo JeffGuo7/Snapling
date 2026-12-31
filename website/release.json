@@ -1,40 +1,40 @@
 {
-  "version": "0.17.1",
-  "bytes": 35619840,
-  "sha256": "43a080a571bbaf557c2085c581c9a9bc82abbe7048e64634c094ce359c6a9433",
+  "version": "0.18.0",
+  "bytes": 35632128,
+  "sha256": "e38f2dbc78570cfa4d2032ca9c52640d67b5b195e298e527229c2a3f0c672d9a",
   "platforms": {
     "macos-aarch64": {
-      "version": "0.17.1",
+      "version": "0.18.0",
       "files": {
         "dmg": {
-          "name": "Snapling-0.17.1-arm64.dmg",
-          "bytes": 60125141,
-          "sha256": "84d517f532f56d5f6784c808990f854dcc1814d7d0e885d21277ad4613f7b510"
+          "name": "Snapling-0.18.0-arm64.dmg",
+          "bytes": 60127700,
+          "sha256": "ff0bf2475af34a74ec6f77fd4538125e595664f3e16baab5656a2130b38896e9"
         }
       }
     },
     "macos-x86_64": {
-      "version": "0.17.1",
+      "version": "0.18.0",
       "files": {
         "dmg": {
-          "name": "Snapling-0.17.1-amd64.dmg",
-          "bytes": 64993837,
-          "sha256": "09ff1db3dfcbe24cb53c7fcd095f651b1214de86b2922d749b6de4b3957cab42"
+          "name": "Snapling-0.18.0-amd64.dmg",
+          "bytes": 65650779,
+          "sha256": "d483e075d0ab861b1c23c1bace44c808902d0e3241a0bad6d5b4ca3f4631d721"
         }
       }
     },
     "linux-x86_64": {
-      "version": "0.17.1",
+      "version": "0.18.0",
       "files": {
         "deb": {
-          "name": "Snapling-0.17.1-amd64.deb",
-          "bytes": 49055586,
-          "sha256": "8b981e166f6129a65209bbdf4eae59be951719e252d6dc6165af9564baae75f5"
+          "name": "Snapling-0.18.0-amd64.deb",
+          "bytes": 49014110,
+          "sha256": "4baec9b10c4ec4a4005a2929b9685f7adc30f4c18ed0d6f5c2722788222d5859"
         },
         "AppImage": {
-          "name": "Snapling-0.17.1-amd64.AppImage",
+          "name": "Snapling-0.18.0-amd64.AppImage",
           "bytes": 61577720,
-          "sha256": "a4828da86ef083ed7d4743311e9b83f03548b4f9646f956ac0b213b13776764f"
+          "sha256": "f20d4056f2e7637eb8fd8ea96d25fafd091e8259c814600707c22251c31c3f8d"
         }
       }
     }

@@ -1,4 +1,16 @@
 # 轻划更新记录 · Snapling changelog
+## [0.18.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.18.0) · 中键面板复用结果与普通话听写预览
+
+- 在中键面板输入「帮我算一下 128 × 0.85」，得到 108.8 后按 Ctrl / ⌘ + J，补上「 × 3」即可继续计算。回填不会自动执行，也不会改写剪贴板。
+- 按 Ctrl / ⌘ + M 启动普通话听写，查看音量、录音时间和临时文字。回车结束，检查后再回车提交。选中文字再听写可以只替换选区，Esc 可取消。
+- 减少录音缓冲区复制和搜索时的重复分配，修复连续按键、取消后迟到的识别结果及插件接手时的面板状态问题。原有普通话语音包可继续使用。[使用说明](assistant/HUB.md)
+
+**English** · Press Ctrl / ⌘ + J to bring a short, single-line result back into the launcher. Press Ctrl / ⌘ + M to dictate in Mandarin with a live preview. Press Enter to finish dictating, review the text, then press Enter again to submit.
+
+**日本語** · Ctrl / ⌘ + J で短い 1 行の結果を入力欄に戻せます。Ctrl / ⌘ + M で中国語（普通話）の音声入力を開始すると、認識中の文字が表示されます。Enter で録音を止め、内容を確認してからもう一度 Enter で実行します。
+
+**한국어** · Ctrl / ⌘ + J로 짧은 한 줄 결과를 입력란에 다시 넣을 수 있습니다. Ctrl / ⌘ + M을 누르고 중국어 표준어로 말하면 인식 중인 텍스트가 표시됩니다. Enter로 녹음을 마치고 내용을 확인한 후 Enter를 다시 눌러 실행하세요.
+
 ## [0.17.1](https://github.com/JeffGuo7/Snapling/releases/tag/v0.17.1) · 修复麦克风启动时听写中断
 
 - 修复部分麦克风阵列刚打开就退出听写的问题。短暂丢帧后，中键面板和独立助手都会继续录音。

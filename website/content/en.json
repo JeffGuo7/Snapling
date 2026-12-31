@@ -55,7 +55,7 @@
   "network": "LAN",
   "start": "Get started",
   "release": "What’s new in {version}?",
-  "releaseDetail": "Dictation now continues if the microphone briefly drops audio at startup. Press Ctrl / ⌘ + M to start or stop Mandarin dictation. The panel now distinguishes a busy microphone, denied access and unclear speech.",
+  "releaseDetail": "Press Ctrl / ⌘ + J to bring a short, single-line result back into the launcher. Press Ctrl / ⌘ + M to dictate in Mandarin with a live preview. Press Enter to finish dictating, review the text, then press Enter again to submit.",
   "notes": "Release notes",
   "legacy": "Plugins for 0.8",
   "signature": "This installer is unsigned. Compare the SHA-256 of your download with the value below.",
