@@ -17,7 +17,7 @@ use tools::Filter;
 thread_local! { static CUE:RefCell<String>=const{RefCell::new(String::new())}; }
 
 use windows_sys::Win32::UI::{
-    Controls::{EM_EMPTYUNDOBUFFER, EM_REPLACESEL, EM_SETLIMITTEXT, EM_SETSEL},
+    Controls::{EM_EMPTYUNDOBUFFER, EM_GETSEL, EM_REPLACESEL, EM_SETLIMITTEXT, EM_SETSEL},
     Input::Ime::*,
 };
 
@@ -80,6 +80,7 @@ fn search_entries(
         | "plugin store"
         | "store"
         | "플러그인 스토어"
+        | "스토어"
         | "插件市场"
         | "library"
         | "ストア"
@@ -231,6 +232,7 @@ pub struct Bar {
     pub edit: HWND,
     pub visible: bool,
     font: HFONT,
+    font_key: Option<(i32, &'static str)>,
 
     work: RECT,
     pub anchor: Option<POINT>,
@@ -313,14 +315,17 @@ impl Bar {
             ..Self::default()
         })
     }
-    pub unsafe fn read(&self) -> String {
+    unsafe fn raw_input(&self) -> String {
         let length = GetWindowTextLengthW(self.edit).clamp(0, 8194);
         if length == 0 {
             return String::new();
         }
         let mut text = vec![0; length as usize + 1];
         let len = GetWindowTextW(self.edit, text.as_mut_ptr(), text.len() as _);
-        let value = String::from_utf16_lossy(&text[..len as usize]);
+        String::from_utf16_lossy(&text[..len as usize])
+    }
+    pub unsafe fn read(&self) -> String {
+        let value = self.raw_input();
         if self.plugin.is_some() || value.trim().len() == value.len() {
             value
         } else {
@@ -385,6 +390,10 @@ impl Bar {
         self.open_with(anchor, None);
     }
     unsafe fn edit_font(&mut self) {
+        let key = (self.dpi, locale::ui().font());
+        if self.font_key == Some(key) {
+            return;
+        }
         let font = CreateFontW(
             -((17 * self.dpi + 48) / 96),
             0,
@@ -409,6 +418,7 @@ impl Bar {
             DeleteObject(self.font);
         }
         self.font = font;
+        self.font_key = Some(key);
     }
     unsafe fn open_with(&mut self, anchor: Option<POINT>, resume: Option<Resume>) {
         let monitor = match &resume {
@@ -640,6 +650,8 @@ impl Bar {
         };
         let row = z(50);
         let pad = z(18);
+        let voice_panel = self.voice_panel();
+        let strip = if voice_panel { z(36) } else { 0 };
         let content = if self.translating {
             if self.body.is_empty() {
                 0
@@ -658,10 +670,13 @@ impl Bar {
                 let full = self
                     .paragraph
                     .measure(&self.body, z(font), w - 2 * pad, style);
-                full.clamp(
-                    z(28),
-                    z(282).min((self.work.bottom - self.work.top - z(156)).max(z(28))),
-                ) + z(29)
+                let available = (self.work.bottom - self.work.top - z(156) - strip).max(z(28));
+                let body = if voice_panel {
+                    z(50).min(available)
+                } else {
+                    full.clamp(z(28), z(282).min(available))
+                };
+                body + z(29) + strip
             }
         } else {
             if grid {
@@ -716,13 +731,16 @@ impl Bar {
         if grid {
             self.draw_grid(&s, header, foot);
         }
+        if voice_panel {
+            self.draw_meter(&s);
+        }
         let controls = &mut self.controls;
         if self.translating {
             if content > 0 {
-                self.viewport = content - z(29);
+                self.viewport = content - z(29) - strip;
                 self.max_scroll = self.paragraph.paint(
                     &s,
-                    rect(pad, header + z(14), w - 2 * pad, self.viewport),
+                    rect(pad, header + z(14) + strip, w - 2 * pad, self.viewport),
                     &mut self.scroll,
                 );
             }
@@ -995,10 +1013,18 @@ impl Bar {
                     z(12),
                 );
             }
-            if self.valid && !task.tool.is_empty() && w >= z(410) {
+            if task.reusable && w >= z(404) {
+                controls.button(&s, btn(z(92), 84), Action::UseResult, t("接着用"), z(13));
+            }
+            if self.valid && !task.tool.is_empty() && w >= z(if task.reusable { 478 } else { 410 })
+            {
                 s.text(
                     &task.tool,
-                    btn(z(94), w * 96 / dpi - 328),
+                    if task.reusable {
+                        btn(z(180), w * 96 / dpi - 414)
+                    } else {
+                        btn(z(94), w * 96 / dpi - 328)
+                    },
                     z(12),
                     false,
                     MUTED,
@@ -1429,8 +1455,13 @@ impl App {
                 }
             }
             Action::Assistant => self.start_task(false),
+            Action::Dictate if self.bar.retry_voice() => {
+                self.bar.leave_task();
+                self.start_task(true)
+            }
             Action::Dictate if self.bar.inline.is_some() => self.advance_task(false),
             Action::Dictate => self.start_task(true),
+            Action::UseResult => self.use_result(),
             Action::ReviewDetails => self.review_details(),
             Action::Approve => self.advance_task(true),
             Action::Back if self.bar.inline.is_some() => {
@@ -1470,12 +1501,23 @@ impl App {
         }
     }
     pub unsafe fn sync_query(&mut self) {
-        let text = self.bar.read();
-        if text == self.bar.query {
-            return;
-        }
-        self.cancel_current();
         let task = self.bar.inline.is_some();
+        let text = if task {
+            // Inserting even a space invalidates a dictation's replacement
+            // offsets and any outstanding approval for the previous input.
+            let raw = self.bar.raw_input();
+            if raw == self.bar.return_query {
+                return;
+            }
+            raw.trim().to_owned()
+        } else {
+            let text = self.bar.read();
+            if text == self.bar.query {
+                return;
+            }
+            text
+        };
+        self.cancel_current();
         if task {
             self.bar.leave_task();
         }
@@ -1516,6 +1558,9 @@ impl App {
                     VK_OEM_PLUS | VK_ADD | VK_OEM_MINUS | VK_SUBTRACT | VK_0 | VK_NUMPAD0
                 ))
         {
+            return true;
+        }
+        if ctrl && key == VK_J && self.bar.inline.as_ref().is_some_and(|task| task.reusable) {
             return true;
         }
         if ctrl && key == VK_M && (self.bar.voice_available() || self.bar.inline.is_some()) {
@@ -1565,6 +1610,7 @@ impl App {
                 }
             }
             _ if repeated => (),
+            VK_J if ctrl => self.use_result(),
             VK_M if ctrl => self.bar_action(Action::Dictate),
             VK_F5 if self.bar.shopping() => self.bar.reload(),
             VK_RETURN | VK_F1 | VK_D | VK_DELETE | VK_S | VK_APPS if self.bar.shopping() => {
@@ -1632,6 +1678,7 @@ impl App {
             }
             VK_ESCAPE if self.bar.translating || self.bar.managing => self.bar_action(Action::Back),
             VK_ESCAPE => self.dismiss_bar(),
+            VK_RETURN if self.bar.voice_panel() => self.advance_task(false),
             VK_RETURN
                 if ctrl
                     && self.bar.inline.is_some()

@@ -26,8 +26,15 @@ fn main() {
             "\"\"" => {
                 assert_eq!(args[3], "--dictate");
                 println!("{{\"type\":\"recording\"}}");
+                println!("{{\"type\":\"meter\",\"seconds\":3,\"bars\":7}}");
+                println!("{{\"type\":\"partial\",\"text\":\"6*\"}}");
                 std::io::stdout().flush().unwrap();
                 if read() == "finish\n" {
+                    println!("{{\"type\":\"decoding\"}}");
+                    if dir.join("fail-mic").exists() {
+                        println!("{{\"error\":\"Test microphone busy\"}}");
+                        return;
+                    }
                     println!("{{\"heard\":\"6*7\"}}")
                 }
             }

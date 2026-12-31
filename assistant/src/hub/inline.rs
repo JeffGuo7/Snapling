@@ -10,6 +10,7 @@ use std::{
         mpsc,
     },
     thread,
+    time::{Duration, Instant},
 };
 
 fn emit(v: Value) -> io::Result<()> {
@@ -60,6 +61,47 @@ fn review(value: &Value) -> Value {
     json!({"review":lines.join("\n\n"),"details":details.join("\n"),"label":action,"ticket":value["ticket"],"dialog":kind=="device"})
 }
 
+// Only compact UI events cross the pipe. Keep the strongest peak in each
+// interval and avoid repaints when both the clock and level are unchanged.
+#[derive(Default)]
+struct Feedback {
+    last: Option<(Instant, u64, u8)>,
+    peak: f64,
+    preview: String,
+}
+
+impl Feedback {
+    fn next(&mut self, v: Value, now: Instant) -> Option<Value> {
+        match v["type"].as_str()? {
+            "recording" | "decoding" => Some(v),
+            "partial" => {
+                let text = v["text"].as_str()?.trim();
+                if text.is_empty() || text == self.preview {
+                    return None;
+                }
+                self.preview = text.to_owned();
+                Some(v)
+            }
+            "level" => {
+                let seconds = v["seconds"].as_u64()?.min(30);
+                self.peak = self.peak.max(v["value"].as_f64()?.clamp(0., 1.));
+                if self.last.is_some_and(|(last, _, _)| {
+                    now.duration_since(last) < Duration::from_millis(150)
+                }) {
+                    return None;
+                }
+                let bars = (std::mem::take(&mut self.peak).sqrt() * 12.).ceil() as u8;
+                let old = self.last.replace((now, seconds, bars));
+                if old.is_some_and(|(_, s, b)| (s, b) == (seconds, bars)) {
+                    return None;
+                }
+                Some(json!({"type":"meter","seconds":seconds,"bars":bars}))
+            }
+            _ => None,
+        }
+    }
+}
+
 pub(super) fn run(voice: bool) -> io::Result<()> {
     let mut input = io::BufReader::new(io::stdin());
     let mut line = String::new();
@@ -108,8 +150,11 @@ pub(super) fn run(voice: bool) -> io::Result<()> {
                 Err(e) => error(e),
             };
         };
+        let mut feedback = Feedback::default();
         return match speech::listen(&state, model, |v| {
-            if matches!(v["type"].as_str(), Some("recording" | "decoding")) && emit(v).is_err() {
+            if let Some(event) = feedback.next(v, Instant::now())
+                && emit(event).is_err()
+            {
                 state.store(speech::CANCEL, Ordering::Release)
             }
         }) {
@@ -142,6 +187,30 @@ pub(super) fn run(voice: bool) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn meter_is_bounded_and_interim_text_never_commits() {
+        let mut feedback = Feedback::default();
+        let start = Instant::now();
+        let mut level = |at, peak| {
+            feedback.next(
+                json!({"type":"level","value":peak,"seconds":at/1000}),
+                start + Duration::from_millis(at),
+            )
+        };
+        assert_eq!(level(0, 0.).unwrap()["bars"], 0);
+        assert!(level(65, 1.).is_none());
+        assert_eq!(level(195, 0.).unwrap()["bars"], 12);
+        assert!(level(390, 1.).is_none());
+        assert_eq!(level(1050, 1.).unwrap()["seconds"], 1);
+        let interim = json!({"type":"partial","text":"运费"});
+        assert_eq!(feedback.next(interim.clone(), start), Some(interim.clone()));
+        assert!(feedback.next(interim, start).is_none());
+        assert!(
+            feedback
+                .next(json!({"type":"heard","text":"x"}), start)
+                .is_none()
+        );
+    }
     #[test]
     fn review_shows_destination_task_and_entire_catalog_without_control_data() {
         let v = review(

@@ -2,6 +2,7 @@
 
 Run with Python 3.11+, pywin32 and Pillow. No real keyboard or clipboard
 input, no model request. Run npm --prefix kernel run build first.
+Set SNAPLING_QA_CYCLES=1000 with psutil installed for the launcher benchmark.
 """
 import ctypes as ct
 import ctypes.wintypes as wt
@@ -21,6 +22,7 @@ STORE = os.environ.get('SNAPLING_QA_STORE') == '1'
 OUT = ROOT / 'target' / ('store-smoke' if STORE else 'ui-smoke')
 LOCALES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
 PROBE = not STORE and os.environ.get('SNAPLING_QA_ASSISTANT_PROBE') == '1'
+CYCLES = int(os.environ.get("SNAPLING_QA_CYCLES", "0"))
 PROBE_EXE = ROOT / 'target' / 'studio-qa' / 'assistant-probe.exe'
 
 
@@ -214,6 +216,48 @@ process.stdin.on('data', chunk => {
             wait(lambda: not g.IsWindow(dialog))
 
         home()
+        if CYCLES:
+            import psutil
+            instance = psutil.Process(pid)
+            def resources(step):
+                handle = wt.HANDLE(int(proc))
+                print(step, "private MiB", round(instance.memory_info().private / 2**20, 2),
+                      "handles", instance.num_handles(), "threads", instance.num_threads(),
+                      "GDI", u.GetGuiResources(handle, 0), "USER", u.GetGuiResources(handle, 1),
+                      "children", len(instance.children()), flush=True)
+
+            def visible(expected):
+                deadline = time.monotonic() + 3
+                while bool(g.IsWindowVisible(bar)) != expected:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Launcher visibility", expected)
+                    time.sleep(.001)
+
+            post(edit, 0x100, 27)
+            visible(False)
+            samples = []
+            for i in range(CYCLES + 5):
+                if i == 5:
+                    resources("warm")
+                start = time.perf_counter()
+                g.PostMessage(host, 0x800b, 450, 260)
+                visible(True)
+                # Synchronous WM_GETTEXTLENGTH waits for the native edit thread.
+                assert u.SendMessageTimeoutW(edit, 14, 0, 0, 2, 2000, None)
+                elapsed = (time.perf_counter() - start) * 1000
+                if i >= 5:
+                    samples.append(elapsed)
+                g.PostMessage(edit, 0x100, 27, 0)
+                visible(False)
+                if len(samples) and len(samples) % 250 == 0:
+                    resources(len(samples))
+            samples.sort()
+            time.sleep(3)
+            resources("idle")
+            print(CYCLES, "menu opens ms median, p95, max",
+                  *[round(samples[i], 2) for i in ((CYCLES-1)//2, (CYCLES*95-1)//100, -1)])
+            assert not instance.children()
+            return
         if PROBE:
             aliases = dict(zip(LOCALES, ['助手', 'assistant', 'アシスタント', '도우미']))
             shot(bar, 'assistant')
@@ -234,18 +278,55 @@ process.stdin.on('data', chunk => {
             click_bar(66,21,True)
             wait(lambda: (folder / 'approved').is_file())
             shot(bar, 'inline-result')
-            post(edit, 0x100, 27)
+            def draft():
+                buf = ct.create_unicode_buffer(128)
+                u.SendMessageW(edit, 13, len(buf), buf)
+                return buf.value
+            w = g.GetClientRect(bar)[2] / (u.GetDpiForWindow(bar)/96)
+            click_bar(w-132,21,True)
+            wait(lambda: draft()=='136')
             assert u.SendMessageW(edit,12,0,'')
             time.sleep(.16)
             click_bar(131,30)
             time.sleep(.22)
             click_bar(66,21,True)
-            def heard():
-                buf=ct.create_unicode_buffer(64)
-                u.SendMessageW(edit,13,len(buf),buf)
-                return buf.value=='6*7'
-            wait(heard)
+            wait(lambda: draft()=='6*7')
             assert g.IsWindowVisible(bar)
+            # A partial must never edit the field. Cancel, retry and replace
+            # only the original selection, even if the caret subsequently moved.
+            assert u.SendMessageW(edit,12,0,'A-ab-B')
+            time.sleep(.16)
+            u.SendMessageW(edit,0xb1,2,4)
+            click_bar(96,30)
+            time.sleep(.22)
+            shot(bar,'inline-preview')
+            assert draft()=='A-ab-B'
+            post(edit,0x100,27)
+            assert draft()=='A-ab-B'
+            # Leading whitespace shifts the replacement range. An in-flight
+            # recording must be abandoned even though search trims its input.
+            click_bar(96,30)
+            assert u.SendMessageW(edit,12,0,' A-ab-B')
+            time.sleep(.2)
+            assert draft()==' A-ab-B'
+            assert u.SendMessageW(edit,12,0,'A-ab-B')
+            time.sleep(.16)
+            u.SendMessageW(edit,0xb1,2,4)
+            flag=folder/'fail-mic'
+            flag.touch()
+            click_bar(96,30)
+            time.sleep(.22)
+            click_bar(66,21,True)
+            time.sleep(.22)
+            shot(bar,'inline-retry')
+            flag.unlink()
+            click_bar(66,21,True)
+            time.sleep(.22)
+            u.SendMessageW(edit,0xb1,0,0)
+            post(edit,0x100,13)
+            wait(lambda: draft()=='A-6*7-B')
+            assert u.SendMessageW(edit,0xc7,0,0)
+            wait(lambda: draft()=='A-ab-B')
             enter('/ capture')
             overlay = wait(lambda: locate('Snapling.Light.1', '框选截图'))
             wait(lambda: g.IsWindowVisible(overlay))
@@ -718,6 +799,8 @@ if __name__ == '__main__':
         launch(sys.argv[1], sys.argv[2])
     else:
         test_app = sys.argv[1] if len(sys.argv) == 2 else build()
-        for tag in LOCALES:
+        if not 0 <= CYCLES <= 10000:
+            raise ValueError("SNAPLING_QA_CYCLES must be in 0..10000")
+        for tag in LOCALES[:1] if CYCLES else LOCALES:
             subprocess.run([sys.executable, '-X', 'utf8', __file__, test_app, tag],
-                           check=True, timeout=90)
+                           check=True, timeout=90+CYCLES//10)

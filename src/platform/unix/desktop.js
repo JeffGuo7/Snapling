@@ -104,8 +104,8 @@ let turn;
 function cancelTask(restore=true) {
     if(!turn)return;
     clearTimeout(turn.timer);
+    if(!turn.done)send("taskCancel");
     turn=null;
-    send("taskCancel");
     if(restore){layout();notify();query.focus();onQuery()}
 }
 function showTask(message,label,action){
@@ -118,18 +118,70 @@ function showTask(message,label,action){
     btn(bar,turn.done?"返回工具":"取消",()=>cancelTask());
     if(label)btn(bar,label,action,"primary");
 }
+// Keep controls mounted while audio feedback changes. Interim words are
+// display-only; the final transcript is the only event that edits the query.
+function showDictation(active){
+    showTask(tr("按 Enter 结束，Esc 取消"),"停止听写",finishVoice);
+    active.preview=main.querySelector(".result");
+    active.preview.classList.add("preview");
+    const strip=node("div",null,undefined,"dictation");
+    active.status=node("span",strip,tr("正在启动听写…"),"grow clip");
+    active.status.setAttribute("role","status");
+    const meter=node("div",strip,undefined,"meter");
+    meter.setAttribute("aria-hidden","true");
+    active.bars=Array.from({length:12},()=>node("i",meter));
+    active.clock=node("span",strip,"0:00 / 0:30","clock");
+    active.preview.before(strip);
+}
+function decoding(active){
+    active.voice=false;
+    actions.querySelector(".stopVoice")?.remove();
+    const stop=main.querySelector(".bar .primary");
+    if(stop===document.activeElement)query.focus();
+    stop?.remove();
+    active.status.textContent=tr("正在识别…");
+    if(!active.hasPreview)active.preview.textContent=tr("Esc 取消");
+    for(const bar of active.bars)bar.classList.remove("on");
+}
+function voiceUpdate(active,r){
+    if(!active.voice)return;
+    switch(r.type){
+        case "recording":
+            active.status.textContent=tr("正在听，请说普通话…");
+            break;
+        case "meter":
+            active.bars.forEach((bar,i)=>bar.classList.toggle("on",i<r.bars));
+            if(active.seconds!==r.seconds){
+                active.seconds=r.seconds;
+                active.clock.textContent="0:"+String(r.seconds).padStart(2,"0")+" / 0:30";
+                active.clock.classList.toggle("ending",r.seconds>=25);
+            }
+            break;
+        case "partial":
+            active.hasPreview=true;
+            active.preview.textContent=r.text;
+            active.preview.scrollTop=active.preview.scrollHeight;
+            break;
+        case "decoding":decoding(active);break;
+    }
+}
+function retryVoice(){
+    if(!turn?.retry)return;
+    cancelTask(false);
+    startTask(true);
+}
 async function nextTask(action,data={}) {
     const active=turn;
     if(!active)return;
+    active.timer=0;
     const r=await send(action,data);
     if(active!==turn)return;
     if(r.pending||r.type){
-        if(r.type==="recording"&&active.voice)showTask(tr("正在听，请说普通话…"),"停止听写",finishVoice);
-        if(r.type==="decoding"){
-            active.voice=false;
-            showTask(tr("正在识别…"));
-        }
-        active.timer=setTimeout(()=>nextTask("taskPoll"),60);
+        if(r.type)voiceUpdate(active,r);
+        // Drain ready replies promptly and back off for slow tools. Only one
+        // poll can be in flight; no timer remains during review or at rest.
+        active.delay=r.type || action!=="taskPoll" ? 16 : Math.min(active.voice?85:180,active.delay*2);
+        active.timer=setTimeout(()=>nextTask("taskPoll"),active.delay);
         return;
     }
     active.voice=false;
@@ -146,6 +198,7 @@ async function nextTask(action,data={}) {
         }
         return;
     }
+    active.done=true;
     if(r.heard?.trim()){
         const {from,to}=active;
         query.setRangeText(r.heard.replace(/[\r\n]+/g," "),from,to,"end");
@@ -154,36 +207,53 @@ async function nextTask(action,data={}) {
     }
     if(r.opened || r.handoff){
         const p=items().find(x=>x.id===r.handoff);
-        cancelTask(!p);
+        // An external component opens its own window and leaves this launcher
+        // alive. Restore the home controls before handing off.
+        cancelTask(!p || p.mode==="component");
         if(p)activate(p);
         return;
     }
-    active.done=true;
     if(typeof r.output==="string"){
         if(r.toolName)notify(r.toolName);
         showTask(r.output||tr("结果为空"),"复制结果",async()=>{
             if(await run("copy",{text:r.output}))notify(tr("已复制"));
         });
+        if(r.reusable){
+            active.reuse=()=>{
+                if(turn!==active)return;
+                query.setRangeText(r.output,0,query.value.length,"end");
+                cancelTask();
+            };
+            const button=btn(main.querySelector(".bar"),"接着用",active.reuse);
+            button.title+="  Ctrl / ⌘ + J";
+            button.setAttribute("aria-keyshortcuts","Control+j Meta+j");
+        }
+    }else if(active.dictation && r.error){
+        active.retry=true;
+        showTask(r.error,"重试听写",retryVoice);
     }else showTask(r.notice||r.error||tr("没有识别到语音"));
 }
 function finishVoice(){
     if(!turn?.voice)return;
-    turn.voice=false;
-    actions.querySelector(".stopVoice")?.remove();
-    showTask(tr("正在识别…"));
-    // The existing polling loop is the only consumer of the result.
+    decoding(turn);
     send("taskFinish");
+    if(turn.timer){
+        clearTimeout(turn.timer);
+        turn.delay=16;
+        turn.timer=setTimeout(()=>nextTask("taskPoll"),16);
+    }
 }
 function startTask(voice=false){
     if(turn||busy||composing||tool||section!=="home"||!state.assistant)return;
     clearTimeout(scheduledSearch);scheduledSearch=0;searchToken++;
-    turn={voice,from:query.selectionStart,to:query.selectionEnd};
+    turn={voice,dictation:voice,delay:16,from:query.selectionStart,to:query.selectionEnd};
     actions.replaceChildren();pager.replaceChildren();tabs.replaceChildren();
     if(voice)btn(actions,"■",finishVoice,"ghost stopVoice","停止听写");
     btn(actions,"×",()=>cancelTask(),"ghost","取消");
     query.focus();
     notify(tr("轻划助手"));
-    showTask(tr(voice?"正在启动听写…":"处理中…"),voice?"停止听写":null,finishVoice);
+    if(voice)showDictation(turn);
+    else showTask(tr("处理中…"));
     nextTask("task",{text:voice?"":query.value,voice});
 }
 function navigate(where, preserve = false) {
@@ -323,7 +393,12 @@ async function search(preserve=false) {
     const text = query.value;
     const current=preserve?rows[selected]?.id:null;
     const result = await send("search",{text,page:section==="store"?"store"+storeTab:section});
-    if (token !== searchToken || tool || section === "prefs") return;
+    if (token !== searchToken || turn || tool || section === "prefs") return;
+    if(!Array.isArray(result.ids)){
+        rows=[];main.replaceChildren();pager.replaceChildren();
+        notify(result.error||tr("未找到插件"),true);
+        return;
+    }
     const all = section === "store" ? state.store : items();
     const index=new Map(all.map(p=>[p.id,p]));
     rows = result.ids.map(id=>index.get(id)).filter(Boolean);
@@ -753,17 +828,35 @@ query.addEventListener("compositionstart",()=>{composing=true;clearTimeout(sched
 query.addEventListener("compositionend",()=>{composing=false;onQuery()});
 query.oninput=onQuery;
 document.addEventListener("keydown",async e=>{
-    if(e.isComposing || composing || busy)return;
+    if(e.isComposing || composing)return;
+    // Holding Enter to finish voice must not submit the transcript on repeat.
+    if(e.repeat && (e.key==="Enter" || e.key==="Escape")){
+        e.preventDefault();
+        return;
+    }
+    if(busy)return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="m"&&!tool&&section==="home"&&state.assistant){
         e.preventDefault();
-        if(!e.repeat)turn?finishVoice():startTask(true);
+        if(e.repeat)return;
+        if(turn?.retry)retryVoice();
+        else if(turn)finishVoice();
+        else startTask(true);
         return;
     }
     if(turn){
+        if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="j"&&turn.reuse){
+            e.preventDefault();
+            if(!e.repeat)turn.reuse();
+            return;
+        }
         if(e.key==="Escape"){e.preventDefault();cancelTask()}
         if(e.key==="Enter"&&e.target===query){
             e.preventDefault();
-            if(!e.repeat && (e.ctrlKey||e.metaKey) && !e.shiftKey && query.value.trim()){
+            if(turn.voice || (turn.dictation && !turn.done)){
+                finishVoice();
+                return;
+            }
+            if((e.ctrlKey||e.metaKey) && !e.shiftKey && query.value.trim()){
                 cancelTask(false);activate({...state.items[0],instant:true});
             }else if(!e.repeat)finishVoice();
         }

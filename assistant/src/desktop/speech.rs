@@ -264,19 +264,38 @@ impl Drop for Worker {
     }
 }
 
-#[derive(Default)]
 struct Buffer {
-    pcm: Vec<i16>,
+    // Keep the wire format in one allocation. A preview needs a single
+    // bounded copy; finishing transfers ownership without re-encoding.
+    bytes: Vec<u8>,
     peak: f32,
 }
 impl Buffer {
+    fn new(rate: u32) -> Self {
+        let mut bytes = Vec::with_capacity(4 + rate as usize * TIME_LIMIT as usize * 2);
+        bytes.extend_from_slice(&rate.to_le_bytes());
+        Self { bytes, peak: 0. }
+    }
+    fn frames(&self) -> usize {
+        (self.bytes.len() - 4) / 2
+    }
+    #[cfg(test)]
+    fn samples(&self) -> Vec<i16> {
+        self.bytes[4..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(i16::from_le_bytes)
+            .collect()
+    }
     /// The native callback only mixes complete frames and writes into the
     /// preallocated buffer. A stalled UI cannot extend this recording.
     fn append<T: Sample + Copy>(&mut self, data: &[T], channels: usize, max: usize)
     where
         f32: FromSample<T>,
     {
-        let remaining = max.saturating_sub(self.pcm.len());
+        let remaining = max.saturating_sub(self.frames());
         for frame in data.chunks_exact(channels).take(remaining) {
             let mono = frame.iter().map(|s| s.to_sample::<f32>()).sum::<f32>() / channels as f32;
             let mono = if mono.is_finite() {
@@ -285,7 +304,8 @@ impl Buffer {
                 0.0
             };
             self.peak = self.peak.max(mono.abs());
-            self.pcm.push((mono * 32767.0).round() as i16);
+            self.bytes
+                .extend_from_slice(&((mono * 32767.0).round() as i16).to_le_bytes());
         }
     }
 }
@@ -338,13 +358,13 @@ where
         .map_err(|e| microphone_error(e.kind()))
 }
 
-fn encode(rate: u32, data: &[i16]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(4 + data.len() * 2);
-    bytes.extend_from_slice(&rate.to_le_bytes());
-    for v in data {
-        bytes.extend_from_slice(&v.to_le_bytes());
-    }
-    bytes
+fn snapshot(buffer: &Mutex<Buffer>, count: usize) -> Result<Vec<u8>> {
+    // Allocate before locking. Incoming callbacks only append after this prefix.
+    let len = 4 + 2 * count;
+    let mut bytes = Vec::with_capacity(len);
+    let audio = buffer.lock().map_err(|_| MIC)?;
+    bytes.extend_from_slice(audio.bytes.get(..len).ok_or("speechInput")?);
+    Ok(bytes)
 }
 
 fn capture(
@@ -396,10 +416,7 @@ fn capture(
     if !(8000..=192000).contains(&rate) || config.channels == 0 || config.channels > 64 {
         return Err("micFormat");
     }
-    let buffer = Arc::new(Mutex::new(Buffer {
-        pcm: Vec::with_capacity(rate as usize * TIME_LIMIT as usize),
-        peak: 0.,
-    }));
+    let buffer = Arc::new(Mutex::new(Buffer::new(rate)));
     let failure = Arc::new(OnceLock::new());
     macro_rules! open {
         ($t:ty) => {
@@ -436,7 +453,7 @@ fn capture(
         // A quiet input still supplies frames. A stalled device does not.
         let (count, peak) = {
             let mut audio = buffer.lock().map_err(|_| MIC)?;
-            (audio.pcm.len(), std::mem::take(&mut audio.peak))
+            (audio.frames(), std::mem::take(&mut audio.peak))
         };
         if count != frames {
             frames = count;
@@ -444,14 +461,7 @@ fn capture(
         } else if last_frame.elapsed() >= Duration::from_secs(3) {
             return Err("micStalled");
         }
-        worker.partial(
-            start.elapsed(),
-            || {
-                let samples = buffer.lock().map_err(|_| MIC)?.pcm.clone();
-                Ok(encode(rate, &samples))
-            },
-            notify,
-        )?;
+        worker.partial(start.elapsed(), || snapshot(&buffer, count), notify)?;
         notify(json!({"type":"level","value":peak,"seconds":start.elapsed().as_secs()}));
         // Keep the meter inexpensive. Finish/Esc wake this worker immediately
         // instead of waiting for the next meter update. Atomic state stays
@@ -465,8 +475,8 @@ fn capture(
     if let Some(&key) = failure.get() {
         return Err(key);
     }
-    let data = buffer.lock().map_err(|_| MIC)?;
-    Ok(encode(rate, &data.pcm))
+    let mut data = buffer.lock().map_err(|_| MIC)?;
+    Ok(std::mem::take(&mut data.bytes))
 }
 #[cfg(target_os = "macos")]
 fn microphone_permission(signal: &Control) -> Result<()> {
@@ -557,18 +567,18 @@ mod tests {
     }
     #[test]
     fn stereo_downmix_skips_partial_frames_and_stops_at_the_recording_limit() {
-        let mut b = Buffer::default();
+        let mut b = Buffer::new(16000);
         b.append(&[0.25f32, 0.75, 0.5, -0.5, 0.8], 2, 4);
-        assert_eq!(b.pcm, [16384, 0]);
+        assert_eq!(b.samples(), [16384, 0]);
         assert_eq!(b.peak, 0.5);
         b.append(&[f64::NAN, 1.0, 2., 2., 1., 1.], 2, 4);
         b.append(&[1i16], 1, 4);
-        assert_eq!(b.pcm, [16384, 0, 0, 32767]);
+        assert_eq!(b.samples(), [16384, 0, 0, 32767]);
         assert_eq!(b.peak, 1.);
     }
     #[test]
     fn signed_and_unsigned_pcm_keep_silence_and_polarity() {
-        let mut b = Buffer::default();
+        let mut b = Buffer::new(16000);
         b.append(&[0u8, 128, 255], 1, 12);
         b.append(&[i16::MIN, 0, i16::MAX], 1, 12);
         b.append(
@@ -589,10 +599,27 @@ mod tests {
             1,
             12,
         );
-        assert_eq!(b.pcm.len(), 12);
-        for triplet in b.pcm.as_chunks::<3>().0 {
+        assert_eq!(b.samples().len(), 12);
+        for triplet in b.samples().as_chunks::<3>().0 {
             assert!(triplet[0] < -32000 && triplet[1] == 0 && triplet[2] > 32000);
         }
+    }
+
+    #[test]
+    fn array_preview_is_an_immutable_prefix_of_the_final_audio() {
+        let mut b = Buffer::new(48_000);
+        let start = b.bytes.as_ptr();
+        b.append(&[0.0f32, 1., 0., 1.], 4, 2);
+        let b = Mutex::new(b);
+        let preview = snapshot(&b, 1).unwrap();
+        b.lock().unwrap().append(&[-1i16; 8], 4, 2);
+        assert_eq!(snapshot(&b, 1).unwrap(), preview);
+        assert_eq!(preview, [0x80, 0xbb, 0, 0, 0, 64]);
+        assert_eq!(snapshot(&b, 3), Err("speechInput"));
+        let b = b.into_inner().unwrap();
+        assert_eq!(b.bytes.as_ptr(), start);
+        assert_eq!(b.frames(), 2);
+        assert_eq!(b.samples(), [16384, -1]);
     }
 
     #[test]
@@ -603,7 +630,7 @@ mod tests {
                 &mut sent,
                 &mut output,
                 Frame {
-                    audio: encode(16000, &[-1, 1]),
+                    audio: vec![0x80, 0x3e, 0, 0, 0xff, 0xff, 1, 0],
                     last,
                 },
             );

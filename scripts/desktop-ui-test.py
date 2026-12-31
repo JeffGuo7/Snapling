@@ -24,7 +24,7 @@ window.webkit = {messageHandlers:{snapling:{postMessage(data){
     calls.push(req);
     let result = {};
     if(action==="ready") result = {icons:{},state:{...window.fixture,
-        items:tools,list:false,order:[],store:[],font:18,version:"0.17.1"}};
+        items:tools,list:false,order:[],store:[],font:18,version:"0.18.0"}};
     if(action==="store") result={store:cached,refreshing:true};
     if(action==="storePoll"){
         catalog = [...cached].reverse();
@@ -38,11 +38,18 @@ window.webkit = {messageHandlers:{snapling:{postMessage(data){
             p.id.includes(req.text)).map(p=>p.id);
     }
     if(action==="task"||action==="taskContinue")result={pending:true};
-    if(action==="task")window.mode=req.voice?"mic":"review";
+    if(action==="task"){
+        window.mode=req.voice?"mic":"review";
+        window.micFrames=[{type:"recording"},{type:"meter",seconds:3,bars:7},
+            {type:"partial",text:"<b>临时预览</b>"}];
+    }
     if(action==="taskContinue")window.mode="result";
     if(action==="taskFinish"&&window.mode==="mic")window.mode="heard";
-    if(action==="taskPoll")result=({mic:{type:"recording"},heard:{heard:"6*7"},
-        review:{review:"Review example",label:"OK",ticket:1},result:{output:"42"}})[window.mode];
+    if(action==="taskPoll"){
+        if(window.mode==="mic")result=window.micFrames.shift()||{pending:true};
+        else result=({heard:{heard:"6*7"},error:{error:"Test microphone busy"},
+            review:{review:"Review example",label:"OK",ticket:1},result:{output:"42",reusable:true}})[window.mode];
+    }
     if(action==="job") result={items:[req.text || "/tmp/shot.png"],text:"https://example.invalid/",
         png:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="};
     queueMicrotask(()=>window.reply({...result,seq}));
@@ -129,13 +136,41 @@ def check(page, i, lang):
     assert not page.evaluate("calls.some(r=>r.action==='taskContinue')")
     page.locator("main button").last.click()
     wait_for_event(page,"document.querySelector('.result')?.textContent==='42'")
+    before = page.evaluate("calls.filter(r=>r.action==='task').length")
+    query.press("Control+j")
+    wait_for_event(page,"!turn&&query.value==='42'")
+    assert page.evaluate("calls.filter(r=>r.action==='task').length") == before
+    query.fill("keep this")
+    query.press("Control+m")
+    wait_for_event(page,"document.querySelector('.preview')?.textContent.includes('临时预览')")
+    assert query.input_value()=="keep this"
+    assert page.locator(".meter i.on").count()==7 and not page.locator(".preview b").count()
+    assert page.locator(".clock").inner_text()=="0:03 / 0:30"
+    assert page.evaluate("document.body.scrollWidth<=innerWidth")
     query.press("Escape")
+    assert query.input_value()=="keep this"
+    query.press("Control+m")
+    page.evaluate("window.mode='error'")
+    wait_for_event(page,"turn?.retry===true")
+    query.press("Control+m")
+    wait_for_event(page,"turn?.voice===true")
+    query.fill("typed while listening")
+    wait_for_event(page,"!turn && query.value==='typed while listening'")
+    query.fill("A-replace-B")
+    query.evaluate("el=>el.setSelectionRange(2,9)")
+    query.press("Control+m")
+    wait_for_event(page,"turn?.voice===true")
+    query.press("Enter")
+    wait_for_event(page,"!turn&&query.value==='A-6*7-B'")
     query.fill("replace")
     query.select_text()
     query.press("Control+m")
     wait_for_event(page,"turn?.voice===true")
     query.press("Control+m")
     wait_for_event(page,"!turn&&query.value==='6*7'")
+    wait_for_event(page, "rows[0]?.assistant===true && !scheduledSearch")
+    query.dispatch_event("keydown", {"key":"Enter","repeat":True})
+    assert not page.evaluate("calls.some(r=>r.action==='task'&&r.text==='6*7')")
     query.press("Enter")
     wait_for_event(page,"calls.some(r=>r.action==='task'&&r.text==='6*7')")
     query.press("Escape")

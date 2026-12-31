@@ -109,7 +109,7 @@ pub static TOOLS: &[Tool] = &[
 
 // Built-in names and keywords are already lowercase. Avoid allocating a
 // lowercase copy per alias on every keystroke, including for Chinese queries.
-fn folded(word: &str) -> Cow<'_, str> {
+pub(crate) fn folded(word: &str) -> Cow<'_, str> {
     if word.chars().any(char::is_uppercase) {
         Cow::Owned(word.to_lowercase())
     } else {
@@ -182,6 +182,7 @@ pub enum Action {
     Dictate,
     Approve,
     ReviewDetails,
+    UseResult,
     Submit,
     Settings,
     Wake,

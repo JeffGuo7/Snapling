@@ -263,8 +263,8 @@ impl Plugin {
             .min()
     }
     pub fn exact_match(&self, query: &str) -> bool {
-        self.rank(&query.trim().to_lowercase())
-            .is_some_and(|n| n <= 1)
+        let query = tools::folded(query.trim());
+        self.keys.iter().any(|key| key == query.as_ref())
     }
     pub fn open(file: &Path) -> Result<Self> {
         if !file
@@ -766,7 +766,7 @@ impl Catalog {
     /// Only the manager searches descriptions. A pasted sentence in the
     /// launcher should not accidentally run a plugin with that description.
     pub fn search_scoped(&self, search: &mut Search, text: &str, filter: Option<Filter>) {
-        let q = text.trim().to_lowercase();
+        let q = tools::folded(text.trim());
         search.update_with(
             if filter == Some(Filter::Imported) {
                 &[]
@@ -788,11 +788,11 @@ impl Catalog {
                 } else {
                     p.rank(&q).or_else(|| {
                         filter?;
-                        if p.id == q {
+                        if p.id == q.as_ref() {
                             Some(1)
-                        } else if p.id.contains(&q) {
+                        } else if p.id.contains(q.as_ref()) {
                             Some(4)
-                        } else if p.detail.contains(&q) {
+                        } else if p.detail.contains(q.as_ref()) {
                             Some(5)
                         } else {
                             None

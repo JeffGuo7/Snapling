@@ -83,12 +83,14 @@ struct Host {
     picture: Option<Vec<u8>>,
     jobs: jobs::Jobs,
     inline: Option<crate::assistant::Session>,
+    layout: (bool, Vec<String>),
 }
 impl Host {
     fn new() -> Result<Self> {
         let path = config()?.with_file_name("plugins.json");
         let catalog = Catalog::load(&path)?;
         Ok(Self {
+            layout: home::load(&path.with_file_name("menu.json")),
             path,
             catalog,
             rows: vec![],
@@ -117,7 +119,7 @@ impl Host {
             items.push(json!({"id":p.id,"name":p.display_name(),"summary":p.summary(),"mode":mode(&p.kind),"icon":icon(p.icon),"permission":p.permission(),"version":p.version,"pinned":p.pinned,"system":p.system()}));
         }
         let store = self.listings();
-        let (list, order) = home::load(&self.path.with_file_name("menu.json"));
+        let (list, order) = &self.layout;
         let dict: serde_json::Map<_, _> = include_str!("unix-labels.txt")
             .lines()
             .map(|s| (s.to_owned(), json!(t(s))))
@@ -134,8 +136,7 @@ impl Host {
         let mut search = Search::default();
         self.catalog.search(&mut search, q, page == "plugins");
         if page == "home" && q.trim().is_empty() {
-            let (_, order) = home::load(&self.path.with_file_name("menu.json"));
-            home::arrange(&order, &self.catalog, &mut search.results);
+            home::arrange(&self.layout.1, &self.catalog, &mut search.results);
         }
         let ids: Vec<_> = search
             .results
@@ -177,6 +178,9 @@ impl Host {
                 let Some(reply) = session.poll() else {
                     return Ok(json!({"pending":true}));
                 };
+                if !reply["ticket"].is_u64() && !reply["type"].is_string() {
+                    self.inline = None;
+                }
                 if let Some(id) = reply["handoff"].as_str()
                     && id != "capture"
                     && !self
@@ -185,9 +189,6 @@ impl Host {
                         .is_some_and(|i| self.catalog.entries[i].host_window())
                 {
                     return Err(INVALID.into());
-                }
-                if !reply["ticket"].is_u64() && !reply["type"].is_string() {
-                    self.inline = None;
                 }
                 return Ok(reply);
             }
@@ -218,13 +219,15 @@ impl Host {
             "layout" => {
                 let order: Vec<String> =
                     serde_json::from_value(v["order"].clone()).map_err(|_| INVALID)?;
-                let bytes = serde_json::to_vec(&(v["list"] == true, order)).unwrap();
+                let layout = (v["list"] == true, order);
+                let bytes = serde_json::to_vec(&layout).unwrap();
                 if bytes.len() > 8192 {
                     return Err(INVALID.into());
                 }
                 fs::create_dir_all(self.path.parent().unwrap())
                     .and_then(|_| home::save(&self.path.with_file_name("menu.json"), &bytes))
                     .map_err(|_| "无法保存菜单布局")?;
+                self.layout = layout;
             }
             "translate" => return Ok(json!({"text":translate(text.to_owned())?})),
             "capture" | "ocr" | "overlay" | "vision" | "saveImage" | "copyImage" => {
@@ -451,6 +454,8 @@ fn launch_window(option: &str, tool: Option<&str>) -> Result<()> {
             .unwrap_or_else(|e| json!({"error":t(&e),"cancel":e==CANCEL}));
         reply["seq"] = req["seq"].clone();
     }
+    // Release an active microphone/approval even if the UI takes time to exit.
+    host.inline = None;
     drop(out);
     let _ = child.wait();
     Ok(())
@@ -484,6 +489,7 @@ mod tests {
     #[test]
     fn local_actions_and_catalog_search_are_offline() {
         let mut host = Host {
+            layout: Default::default(),
             path: std::env::temp_dir()
                 .join(format!("snapling-menu-test-{}", std::process::id()))
                 .join("plugins.json"),

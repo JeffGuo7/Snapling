@@ -27,6 +27,14 @@ impl Drop for Session {
         self.cancelled.store(true, Ordering::Release);
     }
 }
+// Reuse is a single-line edit, never an implicit second command. Preserve
+// multiline results and large documents for explicit copy instead.
+fn reusable(text: &str) -> bool {
+    !text.trim().is_empty()
+        && text.len() <= 2048
+        && text.encode_utf16().count() <= 1400
+        && !text.chars().any(char::is_control)
+}
 fn failure() -> Value {
     json!({"error":t(UNAVAILABLE)})
 }
@@ -43,8 +51,20 @@ impl Session {
         thread::Builder::new()
             .name("launcher-task".into())
             .spawn(move || {
-                let push = |value| {
-                    tx.send(value).map_err(|_| io::ErrorKind::BrokenPipe)?;
+                let push = |value: Value| {
+                    // A blocked UI may drop a visual tick, never the transcript
+                    // or an approval. Do not stall the recorder on meter data.
+                    if value["type"] == "meter" {
+                        match tx.try_send(value) {
+                            Ok(()) => {}
+                            Err(mpsc::TrySendError::Full(_)) => return Ok(()),
+                            Err(mpsc::TrySendError::Disconnected(_)) => {
+                                return Err(io::ErrorKind::BrokenPipe.into());
+                            }
+                        }
+                    } else {
+                        tx.send(value).map_err(|_| io::ErrorKind::BrokenPipe)?;
+                    }
                     wake();
                     Ok::<_, io::Error>(())
                 };
@@ -128,7 +148,7 @@ impl Session {
         if self.done {
             return None;
         }
-        let value = match self.inbox.try_recv() {
+        let mut value = match self.inbox.try_recv() {
             Ok(v) => v,
             Err(TryRecvError::Empty) => return None,
             Err(TryRecvError::Disconnected) => failure(),
@@ -138,8 +158,17 @@ impl Session {
         {
             self.ticket = Some(id);
             self.voice = false;
-        } else if !matches!(value["type"].as_str(), Some("recording" | "decoding")) {
-            self.done = true;
+        } else {
+            match value["type"].as_str() {
+                Some("recording" | "meter" | "partial") => {}
+                Some("decoding") => self.voice = false,
+                _ => {
+                    self.done = true;
+                    if value["output"].as_str().is_some_and(reusable) {
+                        value["reusable"] = json!(true);
+                    }
+                }
+            }
         }
         Some(value)
     }
@@ -148,6 +177,44 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reuse_preserves_editor_limits() {
+        assert!(reusable("108.8"));
+        for s in [
+            "",
+            "   ",
+            "a\rb",
+            "a\nb",
+            "a\tb",
+            &"x".repeat(1401),
+            &"字".repeat(684),
+        ] {
+            assert!(!reusable(s));
+        }
+    }
+    #[test]
+    fn previews_are_not_terminal_and_auto_stop_disables_finish() {
+        let (tx, inbox) = mpsc::sync_channel(1);
+        let (requests, commands) = mpsc::sync_channel(1);
+        let mut s = Session {
+            requests,
+            inbox,
+            voice: true,
+            ticket: None,
+            done: false,
+            cancelled: Default::default(),
+        };
+        for kind in ["recording", "meter", "partial", "meter", "decoding"] {
+            tx.send(json!({"type":kind})).unwrap();
+            assert_eq!(s.poll().unwrap()["type"], kind);
+            assert!(!s.done && !s.approve());
+        }
+        assert!(!s.finish_voice());
+        assert!(commands.try_recv().is_err());
+        tx.send(json!({"heard":"ok"})).unwrap();
+        assert_eq!(s.poll().unwrap()["heard"], "ok");
+        assert!(s.done && s.poll().is_none());
+    }
     #[test]
     fn requires_a_fresh_review_for_every_approval() {
         let (tx, inbox) = mpsc::sync_channel(1);

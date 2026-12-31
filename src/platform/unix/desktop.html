@@ -21,6 +21,8 @@ small,.muted{color:var(--muted);font-size:12px}small{display:block;margin-block:
 .grow{flex:1;min-width:0}.bar{flex-wrap:wrap;margin-block:10px}.nav{gap:3px;padding:8px 16px 0;flex-wrap:wrap}
 .nav button,footer button,.row button{font-size:13px;padding:6px 10px}
 .mic{width:34px;height:34px;padding:0;color:var(--accent);background:var(--tint);position:relative;font-size:0;flex-shrink:0}
+.stopVoice{display:grid;place-items:center;background:var(--soft);width:34px;height:34px;padding:0;color:var(--error);font-size:0}
+.stopVoice:before{content:"";display:block;background:currentColor;border-radius:3px;width:12px;height:12px}
 .mic:before,.mic:after{content:"";position:absolute;left:50%;transform:translateX(-50%)}
 .mic:before{top:6px;width:7px;height:12px;border-radius:6px;background:currentColor;box-shadow:0 11px 0 -2px currentColor}
 .mic:after{top:12px;width:13px;height:8px;border:2px solid currentColor;border-top:none;border-radius:0 0 9px 9px}
@@ -32,6 +34,13 @@ small,.muted{color:var(--muted);font-size:12px}small{display:block;margin-block:
 .row .grow,.clip{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .row small{overflow:hidden;text-overflow:ellipsis}.row strong{font-weight:600}
 textarea{width:100%;resize:vertical;min-height:85px;font-size:16px}
+.dictation{display:flex;align-items:center;gap:12px;background:var(--tint);color:var(--accent);padding:8px 12px;border-radius:10px;font-size:13px;font-weight:550}
+.dictation .clock{font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock.ending{color:var(--error)}
+.meter{display:flex;gap:2px;align-items:center;height:16px}
+.meter i{width:4px;height:6px;border-radius:3px;background:currentColor;opacity:.25}
+.meter .on{height:14px;opacity:1}
+.result.preview{height:5em;background:transparent;padding-inline:4px;overflow-wrap:anywhere}
 .result{white-space:pre-wrap;word-break:break-word;line-height:1.65;max-height:45vh;overflow:auto;padding:12px;background:var(--soft);border-radius:10px;font-size:var(--reading)}
 h2{font-size:19px;margin:0}p{margin:6px 0 14px}canvas{max-width:100%;max-height:53vh;display:block;margin:10px auto;border-radius:5px}
 #notice{overflow:auto;max-height:75px;white-space:pre-wrap;word-break:break-word}
