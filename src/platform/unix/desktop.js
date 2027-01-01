@@ -452,7 +452,10 @@ function renderRows() {
             if (p.version) node("span",info,"  "+p.version,"muted");
             node("small",info,p.summary);
             if (section==="store") {
-                node("small", info,[p.scope==="AI"?"AI":tr(p.scope||"本机"),p.author].join(" · "),"scope");
+                const scope = p.scope === "AI" ? "AI"
+                    : p.scope === "局域网" ? tr("局域网")
+                    : p.scope === "组合操作" ? tr("组合操作") : tr("本机");
+                node("small", info,[scope,p.author].join(" · "),"scope");
                 btn(row,p.status,()=>activate(p),p.status==="打开"?"":"primary").disabled=p.status==="需升级轻划" || (refreshing && p.status!=="打开");
             } else if ("pinned" in p) {
                 btn(row,p.pinned?"★":"☆",()=>change("pin",p.id),"ghost",p.pinned?"取消固定":"固定到首页");

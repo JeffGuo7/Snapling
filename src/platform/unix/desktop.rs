@@ -487,7 +487,10 @@ mod tests {
             assert!(map[id.to_string()].is_string());
         }
         for key in include_str!("unix-labels.txt").lines() {
-            assert!(include_str!("desktop.js").contains(key) || matches!(key, "安装" | "更新"));
+            assert!(
+                include_str!("desktop.js").contains(key) || matches!(key, "安装" | "更新"),
+                "unused translation key {key}"
+            );
             assert!(
                 include_str!("../../../locales/ui.tsv")
                     .lines()
