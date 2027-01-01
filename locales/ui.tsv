@@ -425,7 +425,16 @@ URL 中的文字不是有效的 UTF-8。	URL text is not valid UTF-8.	URL の文
 请选择 .snapling 插件文件。	Choose a .snapling file.	.snapling ファイルを選択してください。	.snapling 파일을 선택하세요.
 插件文件不能超过 32 KiB。	Plugin files can be up to 32 KiB.	プラグインは 32 KiB 以下にしてください。	플러그인 파일은 32 KiB 이하여야 합니다.
 插件 JSON 格式有误，第 {} 行。	Invalid plugin JSON on line {}.	プラグインの JSON の {} 行目に誤りがあります。	플러그인 JSON의 {}번째 줄에 오류가 있습니다.
-插件格式版本暂不支持，当前支持 schema 1。	Unsupported plugin format. Use schema 1.	未対応のプラグイン形式です。schema 1 を使用してください。	지원하지 않는 형식입니다. schema 1을 사용하세요.
+插件格式版本暂不支持，当前支持 schema 1 和 2。	Unsupported format. Use schema 1 or 2.	スキーマ 1 または 2 を使用してください。	스키마 1 또는 2를 사용하세요.
+插件操作无效，请检查类型、标识和参数。	Check the action type, ID and parameters.	操作の種類、ID、引数を確認してください。	작업 유형, ID 및 매개변수를 확인하세요.
+组合操作	Workflow	ワークフロー	워크플로
+组合操作 · 逐项确认权限	Workflow · Review each permission	ワークフロー · 権限ごとに確認	워크플로 · 권한별 확인
+本机文件 · 手动选择和另存	Local files · Choose and save as	ローカルファイル · 選択して別名保存	로컬 파일 · 선택 후 다른 이름으로 저장
+PNG 转灰度	Grayscale PNG	PNG をグレースケールに変換	PNG를 회색조로 변환
+WAV 转单声道	Mono WAV	WAV をモノラルに変換	WAV를 모노로 변환
+PNG 图片信息	PNG image details	PNG 画像情報	PNG 이미지 정보
+WAV 音频信息	WAV audio details	WAV 音声情報	WAV 오디오 정보
+所选表格 · 本机只读	Selected table · Local read only	選択した表を端末内で読み取り	선택한 표 · 로컬 읽기 전용
 请使用独立插件 ID，例如 studio.word-count。	Use a unique plugin ID such as studio.word-count.	studio.word-count のような固有の ID を指定してください。	studio.word-count와 같은 고유한 ID를 사용하세요.
 版本号应为三段数字，例如 1.0.0。	Use three version numbers, e.g. 1.0.0.	バージョンは 1.0.0 のように 3 つの数値で指定します。	버전은 1.0.0처럼 숫자 세 개로 지정하세요.
 aliases 应为不超过 12 项的数组。	Use an array of up to 12 aliases.	aliases は 12 個以内の配列にしてください。	aliases는 최대 12개 항목의 배열이어야 합니다.
@@ -809,6 +818,7 @@ PDF 工具箱	PDF toolkit	PDF ツール	PDF 도구
 语音输入	Dictate	音声入力	받아쓰기
 自动选择工具	Choose a tool automatically	ツールを自動選択	도구 자동 선택
 执行任务	Run task	タスクを実行	작업 실행
+步骤详情	Step details	手順の詳細	단계 세부 정보
 发送详情	Send details	送信の詳細	전송 세부 정보
 返回摘要	Summary	概要に戻る	요약으로
 按 Enter 结束，Esc 取消	Enter to finish · Esc to cancel	Enter で終了、Esc でキャンセル	Enter로 완료 · Esc로 취소

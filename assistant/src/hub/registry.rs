@@ -8,12 +8,14 @@ use super::{
     tr,
 };
 use serde_json::{Value, json};
+use snapling::plugins::actions::{Operation, PluginAction};
 use snapling::plugins::{Catalog, Kind, Plugin, component};
 use snapling_assistant::Result;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub const SHEETS: &str = component::SHEETS;
-const BUNDLED: Option<&str> = option_env!("SNAPLING_SHEETS_SHA256");
+pub(super) const BUNDLED: Option<&str> = option_env!("SNAPLING_SHEETS_SHA256");
 const BUNDLED_MANIFEST: &[u8] = include_bytes!("../../plugin/studio.sheets.snapling");
 pub const ASK: &str = "system.answer";
 pub const TRANSLATE: &str = "system.translate";
@@ -21,6 +23,8 @@ pub const TRANSLATE: &str = "system.translate";
 #[derive(Clone)]
 pub enum Target {
     Local(Plugin),
+    Extension(PluginAction),
+    Inspect(snapling::plugins::actions::Inspection),
     Online(String),
     Window(Plugin),
     Bundled,
@@ -35,12 +39,35 @@ pub struct Tool {
     pub name: String,
     pub description: String,
     pub target: Target,
-    manifest: Option<Vec<u8>>,
+    manifest: Option<Arc<[u8]>>,
 }
 impl Tool {
+    pub fn media(&self) -> Option<snapling::plugins::actions::Media> {
+        if let Target::Extension(a) = &self.target
+            && let Operation::Media(m) = a.body
+        {
+            Some(m)
+        } else {
+            None
+        }
+    }
+    pub fn caption(&self) -> &str {
+        if self.id == ASK || self.id == TRANSLATE {
+            tr(&self.id)
+        } else {
+            &self.name
+        }
+    }
     pub fn mode(&self) -> &'static str {
         match self.target {
             Target::Local(_) => "local",
+            Target::Extension(ref action) => match action.body {
+                Operation::Text(_) => "local",
+                Operation::Workflow { .. } => "workflow",
+                Operation::Media(_) => "media",
+                Operation::Table(_) => "table",
+            },
+            Target::Inspect(_) => "table",
             Target::Online(_) => "online",
             Target::Remote(_) => "mcp",
             Target::Computer(Action::Clean) => "local",
@@ -51,9 +78,10 @@ impl Tool {
     }
     pub fn accepts_empty(&self) -> bool {
         match &self.target {
+            Target::Extension(action) => !action.takes_text(),
             Target::Computer(op) => op.empty(),
             Target::Remote(t) => t.arguments("").is_ok(),
-            Target::Skill(_) => true,
+            Target::Skill(_) | Target::Inspect(_) => true,
             _ => self.mode() == "window",
         }
     }
@@ -79,6 +107,18 @@ impl Tool {
                 .take(256)
                 .collect(),
             Target::Skill(s) => s.description.chars().take(90).collect(),
+            Target::Inspect(op) => inspections_hint(op),
+            Target::Extension(a) => match &a.body {
+                Operation::Text(_) => "text → text".into(),
+                Operation::Workflow { text, .. } => if *text {
+                    "text input; standalone"
+                } else {
+                    "empty input; standalone"
+                }
+                .into(),
+                Operation::Media(m) => m.name().into(),
+                _ => String::new(),
+            },
             _ => String::new(),
         }
     }
@@ -86,7 +126,7 @@ impl Tool {
         let id = p.id.clone();
         let name = p.display_name().to_owned();
         let description = p.summary().to_owned();
-        let manifest = p.manifest().ok();
+        let manifest = p.manifest().ok().map(Arc::from);
         let target = match &p.kind {
             Kind::Local(_) | Kind::Calculator | Kind::Units => Target::Local(p),
             Kind::Model(prompt) => Target::Online(prompt.clone()),
@@ -107,7 +147,19 @@ impl Tool {
     }
 }
 
-fn bundled_path() -> Result<PathBuf> {
+fn inspections_hint(op: &snapling::plugins::actions::Inspection) -> String {
+    let rule = match op.rule {
+        snapling::plugins::actions::Rule::Duplicate => "duplicates",
+        snapling::plugins::actions::Rule::Missing => "missing",
+        snapling::plugins::actions::Rule::Predicate => "local numeric check",
+    };
+    format!("{} ({})", rule, op.columns.join(", "))
+        .chars()
+        .take(192)
+        .collect()
+}
+
+pub(super) fn bundled_path() -> Result<PathBuf> {
     Ok(std::env::current_exe()
         .map_err(|_| "component")?
         .with_file_name(format!("snapling-sheets{}", std::env::consts::EXE_SUFFIX)))
@@ -179,11 +231,27 @@ impl Registry {
         r
     }
     pub fn new(catalog: Catalog, config: Option<PathBuf>) -> Self {
-        let mut tools: Vec<_> = catalog
-            .entries
-            .into_iter()
-            .filter_map(Tool::from_plugin)
-            .collect();
+        let mut tools = vec![];
+        for p in catalog.entries {
+            if let Kind::Actions(ops) = &p.kind {
+                let Ok(manifest) = p.manifest() else { continue };
+                let manifest: Arc<[u8]> = manifest.into();
+                for op in ops {
+                    tools.push(Tool {
+                        id: op.id.clone(),
+                        name: op.title().to_owned(),
+                        description: format!("{} · {}", p.display_name(), op.summary()),
+                        target: op
+                            .table()
+                            .map(Target::Inspect)
+                            .unwrap_or_else(|| Target::Extension(op.clone())),
+                        manifest: Some(manifest.clone()),
+                    });
+                }
+            } else if let Some(tool) = Tool::from_plugin(p) {
+                tools.push(tool)
+            }
+        }
         for (id, prompt) in [
             (
                 TRANSLATE,
@@ -284,8 +352,9 @@ impl Registry {
                 snapshot = Some(Catalog::load(path).map_err(|_| "stale")?);
             }
             let catalog = snapshot.as_ref().ok_or("stale")?;
-            let i = catalog.find(&tool.id).ok_or("stale")?;
-            if catalog.entries[i].manifest().as_ref() != Ok(manifest) {
+            let owner = tool.id.split_once('/').map_or(tool.id.as_str(), |(p, _)| p);
+            let i = catalog.find(owner).ok_or("stale")?;
+            if catalog.entries[i].manifest().as_deref() != Ok(manifest.as_ref()) {
                 return Err("stale");
             }
         }

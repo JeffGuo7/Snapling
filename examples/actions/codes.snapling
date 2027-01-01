@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "example.codes",
+  "version": "1.0.0",
+  "name": "编号整理",
+  "description": "清理货号和本机文本清单",
+  "aliases": [
+    "codetidy"
+  ],
+  "icon": "text",
+  "locales": {
+    "en-US": {
+      "name": "Code cleanup",
+      "description": "Normalize identifiers and local lists"
+    },
+    "ja-JP": {
+      "name": "コード整理",
+      "description": "商品コードとローカルの一覧を整形"
+    },
+    "ko-KR": {
+      "name": "코드 정리",
+      "description": "품목 코드 및 로컬 목록 정리"
+    }
+  },
+  "actions": [
+    {
+      "id": "normalize",
+      "name": "规范货号",
+      "locales": {
+        "en-US": "Normalize SKU",
+        "ja-JP": "商品コード整形",
+        "ko-KR": "상품 코드 정규화"
+      },
+      "steps": [
+        "trim",
+        "upper",
+        {
+          "op": "replace",
+          "from": "-",
+          "to": ""
+        }
+      ]
+    },
+    {
+      "id": "unique",
+      "name": "货号去重",
+      "locales": {
+        "en-US": "Deduplicate SKUs",
+        "ja-JP": "商品コード重複除去",
+        "ko-KR": "상품 코드 중복 제거"
+      },
+      "input": "text",
+      "workflow": [
+        "example.codes/normalize",
+        "system.clean"
+      ]
+    },
+    {
+      "id": "file",
+      "name": "整理货号文件",
+      "locales": {
+        "en-US": "Clean SKU file",
+        "ja-JP": "商品コードファイル整理",
+        "ko-KR": "상품 코드 파일 정리"
+      },
+      "input": "none",
+      "workflow": [
+        "system.read",
+        "example.codes/normalize",
+        "system.clean",
+        "system.save"
+      ]
+    }
+  ]
+}

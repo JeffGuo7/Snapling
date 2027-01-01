@@ -26,22 +26,30 @@ fn review(value: &Value) -> Value {
             lines.push(text.to_owned())
         }
     }
+    let mut details = Vec::new();
     if let Some(steps) = value["steps"].as_array() {
-        lines.push(
-            steps
-                .iter()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join(" → "),
-        );
+        let ids = steps.iter().filter_map(Value::as_str).collect::<Vec<_>>();
+        // A compact preview uses localized names, and keeps every canonical ID
+        // and the full sequence available even when the status strip is clipped.
+        if let Some(progress) = value["progress"].as_str()
+            && kind == "steps"
+        {
+            details.push(progress.to_owned());
+            details.extend(
+                ids.iter()
+                    .enumerate()
+                    .map(|(i, id)| format!("{}. {id}", i + 1)),
+            );
+        } else {
+            lines.push(ids.join(" → "));
+        }
     }
     if kind == "route" {
         lines.push(tr("routeNotice").into())
     }
-    if let Some(text) = value["input"].as_str() {
+    if let Some(text) = value["input"].as_str().filter(|s| !s.is_empty()) {
         lines.push(text.to_owned())
     }
-    let mut details = Vec::new();
     if let Some(prompt) = value["instruction"].as_str() {
         if kind == "route" {
             details.push(prompt.to_owned())
@@ -58,7 +66,7 @@ fn review(value: &Value) -> Value {
     } else {
         tr("confirm")
     };
-    json!({"review":lines.join("\n\n"),"details":details.join("\n"),"label":action,"ticket":value["ticket"],"dialog":kind=="device"})
+    json!({"review":lines.join("\n\n"),"details":details.join("\n"),"label":action,"ticket":value["ticket"],"dialog":kind=="device","progress":value["progress"]})
 }
 
 // Only compact UI events cross the pipe. Keep the strongest peak in each
@@ -210,6 +218,16 @@ mod tests {
                 .next(json!({"type":"heard","text":"x"}), start)
                 .is_none()
         );
+    }
+    #[test]
+    fn short_progress_keeps_ids_in_details() {
+        let v = review(
+            &json!({"review":"steps","progress":"0 / 2 · A → B","steps":["demo.format","system.save"],"input":"sample"}),
+        );
+        assert_eq!(v["progress"], "0 / 2 · A → B");
+        assert!(v["details"].as_str().unwrap().contains("2. system.save"));
+        assert!(!v["review"].as_str().unwrap().contains("demo.format"));
+        assert!(v["review"].as_str().unwrap().contains("sample"));
     }
     #[test]
     fn review_shows_destination_task_and_entire_catalog_without_control_data() {

@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "example.order-check",
+  "version": "1.0.0",
+  "name": "订单检查",
+  "description": "按订单号或商品编码检查表格，仅读取所选文件",
+  "aliases": [
+    "ordercheck",
+    "订单查重工具",
+    "dingdan"
+  ],
+  "icon": "package",
+  "locales": {
+    "zh-CN": {
+      "name": "订单检查",
+      "description": "按订单号或商品编码检查表格，仅读取所选文件"
+    },
+    "en-US": {
+      "name": "Order checks",
+      "description": "Check Chinese order and SKU columns in a local spreadsheet"
+    },
+    "ja-JP": {
+      "name": "注文チェック",
+      "description": "選択した表の注文番号と商品コードを端末内で確認"
+    },
+    "ko-KR": {
+      "name": "주문 검사",
+      "description": "선택한 표의 주문 번호와 상품 코드를 로컬에서 확인"
+    }
+  },
+  "actions": [
+    {
+      "id": "orders",
+      "name": "订单查重",
+      "rule": "duplicates",
+      "columns": [
+        "订单号"
+      ],
+      "locales": {
+        "en-US": "Find duplicate orders",
+        "ja-JP": "注文番号の重複を確認",
+        "ko-KR": "주문 중복 확인"
+      }
+    },
+    {
+      "id": "items",
+      "name": "订单商品查重",
+      "rule": "duplicates",
+      "columns": [
+        "订单号",
+        "商品编码"
+      ],
+      "locales": {
+        "en-US": "Find duplicate order items",
+        "ja-JP": "注文明細の重複を確認",
+        "ko-KR": "주문 상품 중복 확인"
+      }
+    },
+    {
+      "id": "missing",
+      "name": "检查缺失字段",
+      "rule": "missing",
+      "columns": [
+        "订单号",
+        "商品编码"
+      ],
+      "locales": {
+        "en-US": "Find missing order fields",
+        "ja-JP": "注文の空欄を確認",
+        "ko-KR": "주문 누락 확인"
+      }
+    }
+  ]
+}

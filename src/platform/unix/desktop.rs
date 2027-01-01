@@ -59,6 +59,7 @@ fn mode(kind: &Kind) -> &'static str {
         Kind::Extract => "extract",
         Kind::Model(_) => "model",
         Kind::Component => "component",
+        Kind::Actions(_) => "actions",
         Kind::Inventory => "inventory",
         Kind::LanTransfer => "lan",
         Kind::Window(k) => match k {
@@ -116,7 +117,15 @@ impl Host {
             items.push(json!({"id":tool.id,"name":t(tool.name),"summary":t(tool.description),"mode":tool.id,"icon":icon(tool.icon),"system":true}));
         }
         for p in &self.catalog.entries {
-            items.push(json!({"id":p.id,"name":p.display_name(),"summary":p.summary(),"mode":mode(&p.kind),"icon":icon(p.icon),"permission":p.permission(),"version":p.version,"pinned":p.pinned,"system":p.system()}));
+            let mut item = json!({"id":p.id,"name":p.display_name(),"summary":p.summary(),"mode":mode(&p.kind),"icon":icon(p.icon),"permission":p.permission(),"version":p.version,"pinned":p.pinned,"system":p.system()});
+            if let Kind::Actions(ops) = &p.kind {
+                item["actions"] = Value::Array(
+                    ops.iter()
+                        .map(|op| json!({"id":op.id,"title":op.title(),"summary":op.summary(),"text":op.takes_text()}))
+                        .collect(),
+                );
+            }
+            items.push(item);
         }
         let store = self.listings();
         let (list, order) = &self.layout;
@@ -149,8 +158,8 @@ impl Host {
             && !q.trim().is_empty()
             && (ids.is_empty()
                 || crate::assistant::shortcut(q)
-                || (crate::assistant::task(q)
-                    && matches!(search.current(),snapling::tools::Action::Plugin(i) if !self.catalog.entries[i].exact_match(q))));
+                || matches!(search.current(),snapling::tools::Action::Plugin(i) if self.catalog.entries[i].direct_action(q)
+                    || (crate::assistant::task(q) && !self.catalog.entries[i].exact_match(q))));
         json!({"ids":ids,"assistant":show,"manageAssistant":crate::assistant::management(q)})
     }
     fn dispatch(&mut self, v: &Value) -> Result<Value> {

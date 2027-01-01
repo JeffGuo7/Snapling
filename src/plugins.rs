@@ -1,5 +1,6 @@
 //! Static system tools and data-only user plugins share the same launcher.
 //! An installed file is snapshotted after validation, never watched or executed.
+pub mod actions;
 pub mod builtins;
 pub mod component;
 mod manifest;
@@ -147,6 +148,7 @@ pub enum Kind {
     Extract,
     Picker,
     Local(Vec<pipeline::Step>),
+    Actions(Vec<actions::PluginAction>),
     Model(String),
     LanTransfer,
     Inventory,
@@ -199,6 +201,7 @@ impl Plugin {
             Kind::Inventory => "库存核对 · 仅本机",
             Kind::Window(k) => k.title(),
             Kind::Local(_) => "本地文本处理",
+            Kind::Actions(ref ops) => actions::permission(ops),
             _ => "系统插件",
         })
     }
@@ -262,6 +265,12 @@ impl Plugin {
             })
             .min()
     }
+    /// Directly invoke unambiguous file actions from a typed or dictated search.
+    /// Text actions still open the input prompt and plugin aliases show the menu.
+    pub fn direct_action(&self, query: &str) -> bool {
+        matches!(&self.kind, Kind::Actions(actions) if actions.iter().any(|a|
+            !a.takes_text() && a.names().any(|n|n.eq_ignore_ascii_case(query.trim()))))
+    }
     pub fn exact_match(&self, query: &str) -> bool {
         let query = tools::folded(query.trim());
         self.keys.iter().any(|key| key == query.as_ref())
@@ -288,6 +297,7 @@ impl Plugin {
             &raw,
             &[
                 "schema",
+                "actions",
                 "id",
                 "version",
                 "name",
@@ -301,9 +311,11 @@ impl Plugin {
                 "locales",
             ],
         )?;
-        if raw["schema"].as_u64() != Some(1) {
-            return Err("插件格式版本暂不支持，当前支持 schema 1。".into());
-        }
+        let actions = match raw["schema"].as_u64() {
+            Some(1) if raw.get("actions").is_none() => None,
+            Some(2) => Some(actions::PluginAction::parse_all(&raw)?),
+            _ => return Err("插件格式版本暂不支持，当前支持 schema 1 和 2。".into()),
+        };
         let id = string(&raw, "id", 3, 64)?;
         if !valid_id(&id) {
             return Err("请使用独立插件 ID，例如 studio.word-count。".into());
@@ -326,6 +338,9 @@ impl Plugin {
             .position(|k| raw["icon"] == *k)
             .ok_or("请选择轻划内置图标。")?;
         let kind = match (raw.get("steps"), raw.get("prompt"), raw.get("capability")) {
+            (None, None, None) if actions.is_some() => {
+                Kind::Actions(actions.ok_or(actions::INVALID)?)
+            }
             (Some(list), None, None) => {
                 let steps = list
                     .as_array()
@@ -412,6 +427,20 @@ impl Plugin {
                 }
                 entry.detail.push(' ');
                 entry.detail.push_str(&desc.to_lowercase());
+            }
+        }
+        if let Kind::Actions(actions) = &entry.kind {
+            for key in actions
+                .iter()
+                .flat_map(|a| a.names())
+                .map(|s| s.to_lowercase())
+            {
+                if reserved(&key, true) {
+                    return Err(actions::INVALID.into());
+                }
+                if !entry.keys.contains(&key) {
+                    entry.keys.push(key)
+                }
             }
         }
         if let Some(test) = raw.get("example") {
@@ -673,6 +702,11 @@ impl Catalog {
             .filter(|a| a.len() <= MAX_CUSTOM)
             .ok_or("插件列表格式错误。")?;
         for raw in custom {
+            if raw["schema"] == 2
+                && serde_json::to_vec(raw).map_or(true, |b| b.len() > LIMIT as usize)
+            {
+                return Err("插件文件不能超过 32 KiB。".into());
+            }
             let plugin = Plugin::from_value(raw.clone(), false)?;
             if catalog.find(&plugin.id).is_some() {
                 return Err("插件 ID 重复。".into());

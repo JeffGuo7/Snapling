@@ -38,6 +38,10 @@ fn main() {
                     println!("{{\"heard\":\"6*7\"}}")
                 }
             }
+            "\"snapling-action/example.order-check/orders\"" => {
+                std::fs::write(dir.join("inspection-received"), line).unwrap();
+                println!("{{\"output\":\"rows 2, 3, 5\",\"progress\":\"2 / 2  ·  Review → Export\"}}");
+            }
             "\"6*7\"" => println!("{{\"output\":\"42\"}}"),
             "\"(128+32)*0.85\"" => {
                 std::fs::write(dir.join("draft-received"), line).unwrap();

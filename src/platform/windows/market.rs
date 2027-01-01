@@ -486,6 +486,7 @@ impl App {
         b.search.select(Action::Listing(i), b.page);
         let kind = match row.field("mode") {
             "prompt" => t("在线模型 · 每次确认"),
+            "actions" => t("组合操作 · 逐项确认权限"),
             "lan-transfer" => t("局域网传文件 · 手动开启共享"),
             _ => t("本机"),
         };

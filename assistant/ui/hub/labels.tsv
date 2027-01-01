@@ -103,3 +103,24 @@ dictate|语音|Dictate|音声入力|말하기
 voicePick|导入本地听写包 · 选择含 model.int8.onnx 和 tokens.txt 的文件夹|Import dictation · Choose a folder with model.int8.onnx and tokens.txt|音声入力 · model.int8.onnx と tokens.txt を含むフォルダを選択|받아쓰기 · model.int8.onnx 및 tokens.txt가 있는 폴더 선택
 voiceReady|语音包已导入，点「语音」开始听写|Pack imported. Click Dictate to start.|導入完了。音声入力を押してください|가져왔습니다. 말하기를 눌러 시작하세요
 voiceInvalid|校验未通过，请检查语音包版本或目录|Check voice pack version and folder|音声パックのバージョンとフォルダを確認してください|음성 팩 버전 및 폴더를 확인하세요
+tableDuplicate|查找重复|Find duplicates|重複を確認|중복 확인
+tableBlank|检查缺失字段|Check missing fields|空欄を確認|누락 확인
+tableRead|选择一份表格，在本机只读检查。首行为表头，跳过隐藏行和含公式等不确定键的行。|Choose a table for a local read-only check. First row is the header. Hidden rows and uncertain keys such as formulas are skipped.|端末内で読み取り専用の確認を行います。先頭行は見出しです。非表示行や数式など判定できないキーは除きます。|표를 선택해 로컬에서 읽기 전용으로 확인합니다. 첫 행은 머리글입니다. 숨긴 행과 수식 등 불확실한 키는 제외됩니다.
+tableInvalid|请选择可读取的 XLSX、UTF-8 CSV 或 TSV（最大 16 MiB）|Choose a readable XLSX, UTF-8 CSV or TSV up to 16 MiB|16 MiB 以下の XLSX、UTF-8 CSV または TSV を選択してください|16 MiB 이하의 XLSX, UTF-8 CSV 또는 TSV를 선택하세요
+tableColumns|请核对首行列名，不能缺失或重复|Check the first row for missing or duplicate column names|先頭行の列名の不足や重複を確認してください|첫 행에 없거나 중복된 열 이름을 확인하세요
+tableMany|请选择仅含一张非空工作表的文件|Choose a workbook with one non-empty sheet|空でないシートが 1 枚のファイルを選択してください|비어 있지 않은 시트가 하나인 파일을 선택하세요
+tableLimit|命中行超过 2048，请拆分表格后重试|Over 2,048 matches. Split the table and retry.|該当行が 2,048 行を超えました。分割してください|결과가 2,048행을 넘습니다. 표를 나누세요
+tableTimeout|表格检查超时，请缩小范围|Check timed out. Try a smaller table.|時間切れです。表を小さくしてください|시간이 초과되었습니다. 더 작은 표로 시도하세요
+tableScanned|已检查|Checked|確認済み|확인
+tableHits|命中|Matches|該当|일치
+tableSkipped|跳过|Skipped|除外|제외
+tableGroups|重复组数|Duplicate groups|重複グループ数|중복 그룹
+tableRows|行号|Row numbers|行番号|행 번호
+tableWasm|Wasm 沙箱 · 仅向规则传入两列整数|Wasm sandbox · Rule receives two integers per row|Wasm サンドボックス · 行ごとに整数 2 個のみ|Wasm 샌드박스 · 행마다 정수 2개만 전달
+tablePredicate|规则无效或超出计算限制，检查已停止|Rule invalid or over budget. Check stopped.|ルールが無効か計算上限に達したため停止しました|규칙이 잘못되었거나 한도를 초과해 중지했습니다
+incompatible|步骤不兼容，请检查输入类型和执行顺序|Check the input type and step order|入力の種類と手順の順番を確認してください|입력 유형과 단계 순서를 확인하세요
+textAction|文字处理失败，请检查输入和长度|Check text format and length|文字の形式と長さを確認してください|텍스트 형식과 길이를 확인하세요
+mediaPick|选择本机文件，仅在本机处理。保留原件。|Choose a local file. Processing stays on device. The original is preserved.|端末内で処理するファイルを選択します。原本は保持されます。|기기에서 처리할 파일을 선택하세요. 원본은 유지됩니다.
+mediaInvalid|请选择 16 MiB 内的静态 PNG 或 16 位 PCM WAV|Choose a still PNG or 16-bit PCM WAV up to 16 MiB|16 MiB 以下の静止 PNG または 16 ビット PCM WAV を選択してください|16 MiB 이하의 정적 PNG 또는 16비트 PCM WAV를 선택하세요
+mediaExport|另存新文件，不覆盖原件|Save as a new file without overwriting the original|上書きせず新規保存|원본을 덮어쓰지 않고 새로 저장
+mediaInfo|媒体信息|Media details|メディア情報|미디어 정보

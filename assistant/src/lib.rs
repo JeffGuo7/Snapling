@@ -21,6 +21,7 @@ fn visible(s: &str, max: usize) -> bool {
 pub mod book;
 
 pub mod insight;
+pub mod inspect;
 pub mod intent;
 
 pub mod session;

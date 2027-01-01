@@ -67,7 +67,7 @@ impl Listing {
     pub fn visible(&self, tab: u8, catalog: &Catalog, query: &str) -> bool {
         self.matches(query)
             && match tab {
-                1 => !matches!(self.field("mode"), "prompt" | "lan-transfer"),
+                1 => !matches!(self.field("mode"), "prompt" | "lan-transfer" | "actions"),
                 2 => self.field("mode") == "prompt",
                 3 => self.status(catalog) == Status::Update,
                 4 => catalog.find(self.id()).is_some(),
@@ -77,6 +77,7 @@ impl Listing {
     pub fn scope(&self) -> &'static str {
         match self.field("mode") {
             "prompt" => "AI",
+            "actions" => "组合操作",
             "lan-transfer" => "局域网",
             _ => "本机",
         }
@@ -104,8 +105,12 @@ impl Listing {
         let mode = match p.kind {
             Kind::Model(_) => "prompt",
             Kind::Local(_) => "steps",
+            Kind::Actions(_) => "actions",
             _ => raw["capability"].as_str()?,
         };
+        if mode == "actions" && version(self.field("minVersion"))? < version("0.19.0")? {
+            return None;
+        }
         if mode != self.field("mode") {
             return None;
         }
@@ -208,6 +213,36 @@ mod tests {
             row[key] = value.clone();
         }
         (json!({"schema":1,"plugins":[row]}), bytes)
+    }
+    #[test]
+    fn action_listings_bind_mode_and_require_a_compatible_host() {
+        let (mut index, _) = data();
+        let row = &mut index["plugins"][0];
+        let mut manifest = row.clone();
+        for key in [
+            "file",
+            "group",
+            "mode",
+            "author",
+            "license",
+            "minVersion",
+            "bytes",
+            "sha256",
+            "steps",
+        ] {
+            manifest.as_object_mut().unwrap().remove(key);
+        }
+        manifest["schema"] = json!(2);
+        manifest["actions"] = json!([{"id":"format","name":"Trim spaces","steps":["trim"]}]);
+        let bytes = manifest.to_string().into_bytes();
+        row["bytes"] = json!(bytes.len());
+        let verify =
+            |v: &Value| parse(v.to_string().as_bytes()).unwrap()[0].verify(&bytes, [0; 32]);
+        assert!(verify(&index).is_none());
+        index["plugins"][0]["mode"] = json!("actions");
+        assert!(verify(&index).is_none());
+        index["plugins"][0]["minVersion"] = json!("0.19.0");
+        assert!(verify(&index).is_some());
     }
     #[test]
     fn multilingual_search_combines_fields_and_filters() {

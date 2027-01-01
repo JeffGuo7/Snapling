@@ -111,6 +111,12 @@ function cancelTask(restore=true) {
 function showTask(message,label,action){
     main.replaceChildren();
     main.className="";
+    if(turn.progress){
+        const strip=node("div",main,undefined,"dictation");
+        strip.setAttribute("role","status");
+        const summary=node("span",strip,turn.progress,"grow clip");
+        summary.title=turn.progress;
+    }
     const body=node("div",main,message,"result");
     body.setAttribute("role","status");
     body.tabIndex=0;
@@ -186,6 +192,7 @@ async function nextTask(action,data={}) {
     }
     active.voice=false;
     actions.querySelector(".stopVoice")?.remove();
+    active.progress=r.progress||"";
     if(r.review){
         showTask(r.review,r.label,()=>{
             showTask(tr("处理中…"));
@@ -193,7 +200,7 @@ async function nextTask(action,data={}) {
         });
         if(r.details){
             const disclosure=node("details",main);
-            node("summary",disclosure,tr("发送详情"));
+            node("summary",disclosure,tr(r.progress?"步骤详情":"发送详情"));
             node("div",disclosure,r.details,"result");
         }
         return;
@@ -214,7 +221,7 @@ async function nextTask(action,data={}) {
         return;
     }
     if(typeof r.output==="string"){
-        if(r.toolName)notify(r.toolName);
+        if(r.toolName && !active.progress)notify(r.toolName);
         showTask(r.output||tr("结果为空"),"复制结果",async()=>{
             if(await run("copy",{text:r.output}))notify(tr("已复制"));
         });
@@ -243,7 +250,7 @@ function finishVoice(){
         turn.timer=setTimeout(()=>nextTask("taskPoll"),16);
     }
 }
-function startTask(voice=false){
+function startTask(voice=false, command=query.value){
     if(turn||busy||composing||tool||section!=="home"||!state.assistant)return;
     clearTimeout(scheduledSearch);scheduledSearch=0;searchToken++;
     turn={voice,dictation:voice,delay:16,from:query.selectionStart,to:query.selectionEnd};
@@ -254,7 +261,7 @@ function startTask(voice=false){
     notify(tr("轻划助手"));
     if(voice)showDictation(turn);
     else showTask(tr("处理中…"));
-    nextTask("task",{text:voice?"":query.value,voice});
+    nextTask("task",{text:voice?"":command,voice});
 }
 function navigate(where, preserve = false) {
     cancelTask(false);
@@ -445,7 +452,7 @@ function renderRows() {
             if (p.version) node("span",info,"  "+p.version,"muted");
             node("small",info,p.summary);
             if (section==="store") {
-                node("small", info,[p.scope==="AI"?"AI":p.scope==="局域网"?tr("局域网"):tr("本机"),p.author].join(" · "),"scope");
+                node("small", info,[p.scope==="AI"?"AI":tr(p.scope||"本机"),p.author].join(" · "),"scope");
                 btn(row,p.status,()=>activate(p),p.status==="打开"?"":"primary").disabled=p.status==="需升级轻划" || (refreshing && p.status!=="打开");
             } else if ("pinned" in p) {
                 btn(row,p.pinned?"★":"☆",()=>change("pin",p.id),"ghost",p.pinned?"取消固定":"固定到首页");
@@ -490,6 +497,35 @@ function activate(p) {
     layout();notify();
     main.className="";main.replaceChildren();
     if (["capture","picker","extract"].includes(p.mode)) return picture(p.mode);
+    if (p.mode==="actions") {
+        node("div",main,p.permission,"muted");
+        for (const op of p.actions) {
+            const row=node("div",main,undefined,"bar");
+            const button=btn(row,op.title,()=>{
+                if(!state.assistant)return notify(tr("无法验证轻划助手，请检查组件是否完整。"));
+                if(op.text) {
+                    query.value="/ "+op.title+" ";
+                    navigate("home",true);
+                    query.setSelectionRange(query.value.length,query.value.length);
+                    return;
+                }
+                navigate("home",true);
+                startTask(false,"snapling-action/"+op.id);
+            });
+            button.textContent=button.title=op.title;
+            button.setAttribute("aria-label",op.title);
+            node("span",row,op.summary,"muted clip");
+        }
+        const choices=Array.from(main.querySelectorAll("button"));
+        choices.forEach((button,index)=>button.addEventListener("keydown",event=>{
+            const next={ArrowDown:index+1,ArrowUp:index-1,Home:0,End:choices.length-1}[event.key];
+            if(next===undefined)return;
+            event.preventDefault();
+            choices[(next+choices.length)%choices.length].focus();
+        }));
+        choices[0]?.focus();
+        return;
+    }
     if (p.mode==="inventory") return inventory();
     if (p.mode==="lan") return lan();
     if(["find","shots","clips"].includes(p.mode))return shelf(p.mode);

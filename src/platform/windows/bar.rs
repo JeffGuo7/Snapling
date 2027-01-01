@@ -139,8 +139,8 @@ fn search_entries(
     if available
         && command.is_none()
         && (search.results == [Action::TranslateText]
-            || (crate::assistant::task(q)
-                && matches!(search.current(),Action::Plugin(i) if !catalog.entries[i].exact_match(q))))
+            || matches!(search.current(),Action::Plugin(i) if catalog.entries[i].direct_action(q)
+                || (crate::assistant::task(q) && !catalog.entries[i].exact_match(q))))
     {
         search.results.insert(0, Action::Assistant);
     }
@@ -651,7 +651,15 @@ impl Bar {
         let row = z(50);
         let pad = z(18);
         let voice_panel = self.voice_panel();
-        let strip = if voice_panel { z(36) } else { 0 };
+        let has_progress = self
+            .inline
+            .as_ref()
+            .is_some_and(|task| !task.progress.is_empty());
+        let strip = if voice_panel || has_progress {
+            z(36)
+        } else {
+            0
+        };
         let content = if self.translating {
             if self.body.is_empty() {
                 0
@@ -733,6 +741,20 @@ impl Bar {
         }
         if voice_panel {
             self.draw_meter(&s);
+        } else if let Some(task) = &self.inline
+            && has_progress
+        {
+            let progress = task.progress.as_str();
+            let area = rect(pad, header + z(8), w - 2 * pad, z(28));
+            s.rounded(area, z(8), MINT);
+            s.text(
+                progress,
+                rect(pad + z(10), area.top, w - 2 * pad - z(20), z(28)),
+                z(13),
+                true,
+                TEAL,
+                DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS,
+            );
         }
         let controls = &mut self.controls;
         if self.translating {
@@ -1007,6 +1029,8 @@ impl Bar {
                     Action::ReviewDetails,
                     t(if task.expanded {
                         "返回摘要"
+                    } else if !task.progress.is_empty() {
+                        "步骤详情"
                     } else {
                         "发送详情"
                     }),
@@ -1016,7 +1040,10 @@ impl Bar {
             if task.reusable && w >= z(404) {
                 controls.button(&s, btn(z(92), 84), Action::UseResult, t("接着用"), z(13));
             }
-            if self.valid && !task.tool.is_empty() && w >= z(if task.reusable { 478 } else { 410 })
+            if self.valid
+                && task.progress.is_empty()
+                && !task.tool.is_empty()
+                && w >= z(if task.reusable { 478 } else { 410 })
             {
                 s.text(
                     &task.tool,

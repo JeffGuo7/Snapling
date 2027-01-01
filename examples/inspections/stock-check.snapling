@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "id": "example.stock-check",
+  "version": "1.0.0",
+  "name": "库存预警",
+  "description": "仅检查可用库存和补货线两列整数，返回低于补货线的行号",
+  "aliases": ["stockalert", "kucunyujing"],
+  "icon": "package",
+  "locales": {
+    "en-US": {"name": "Stock alert", "description": "Find rows below the reorder point using two integer columns"},
+    "ja-JP": {"name": "在庫アラート", "description": "在庫数が発注点を下回る行を確認"},
+    "ko-KR": {"name": "재고 알림", "description": "재고가 재주문 기준보다 적은 행 확인"}
+  },
+  "actions": [{
+    "id": "low-stock",
+    "name": "查找缺货商品",
+    "locales": {"en-US":"Find low stock", "ja-JP":"要発注品を確認", "ko-KR":"재고 부족 확인"},
+    "rule": "predicate",
+    "columns": ["可用库存", "补货线"],
+    "wasmHex": "0061736d0100000001070160027e7e017e03020100070d010963616c63756c61746500000a0a0108002000200153ad0b"
+  }]
+}

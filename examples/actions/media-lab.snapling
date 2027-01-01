@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "example.media-lab",
+  "version": "1.0.0",
+  "name": "媒体处理",
+  "description": "在本机处理 PNG 和 WAV，保留原件",
+  "aliases": [
+    "medialab"
+  ],
+  "icon": "batch-images",
+  "locales": {
+    "en-US": {
+      "name": "Media utilities",
+      "description": "Local PNG and WAV tools. Keep the originals."
+    },
+    "ja-JP": {
+      "name": "メディア処理",
+      "description": "PNG と WAV を端末内で処理し原本を保持"
+    },
+    "ko-KR": {
+      "name": "미디어 처리",
+      "description": "기기에서 PNG 및 WAV 처리, 원본 유지"
+    }
+  },
+  "actions": [
+    {
+      "id": "gray",
+      "name": "制作灰度图",
+      "locales": {
+        "en-US": "Make grayscale image",
+        "ja-JP": "グレー画像を作成",
+        "ko-KR": "회색조 이미지 만들기"
+      },
+      "media": "png-gray"
+    },
+    {
+      "id": "mono",
+      "name": "导出单声道",
+      "locales": {
+        "en-US": "Export mono audio",
+        "ja-JP": "モノラル音声出力",
+        "ko-KR": "모노 오디오 내보내기"
+      },
+      "media": "wav-mono"
+    },
+    {
+      "id": "image",
+      "name": "查看图片尺寸",
+      "locales": {
+        "en-US": "Inspect PNG size",
+        "ja-JP": "画像サイズ確認",
+        "ko-KR": "이미지 크기 확인"
+      },
+      "media": "png-info"
+    },
+    {
+      "id": "audio",
+      "name": "查看音频时长",
+      "locales": {
+        "en-US": "Inspect WAV length",
+        "ja-JP": "音声の長さ確認",
+        "ko-KR": "오디오 길이 확인"
+      },
+      "media": "wav-info"
+    }
+  ]
+}

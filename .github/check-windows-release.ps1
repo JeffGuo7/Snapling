@@ -78,6 +78,7 @@ function Install-SnaplingRelease([string]$Folder, [string]$Version, [string]$Dig
 }
 
 $digests = @{
+    '0.18.0' = 'e38f2dbc78570cfa4d2032ca9c52640d67b5b195e298e527229c2a3f0c672d9a'
     '0.17.1' = '43a080a571bbaf557c2085c581c9a9bc82abbe7048e64634c094ce359c6a9433'
     '0.17.0' = '806c2173167b6c0c785c01976c37cc7e823104a905ab49beed5f07d82cf1d2e4'
     '0.16.0' = '5cfc042734483f0a15033d9b51c0ab0183df9bd7731899a2d4641e63f6535dba'

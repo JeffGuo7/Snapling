@@ -119,6 +119,7 @@ fn permissions(p: &Plugin) -> &'static str {
         }
         Kind::Window(_) => t("仅处理你提供的本机内容，不上传，不覆盖原件。"),
         Kind::Component => snapling::plugins::component::notice(p),
+        Kind::Actions(_) => p.permission(),
         Kind::Inventory => t("仅读取你选择或粘贴的表格，在本机核对。不会上传或修改原表。"),
         Kind::LanTransfer => {
             t("手动开始共享后，同网段持有链接者可收发文件。使用明文 HTTP，仅限可信网络。")
@@ -517,6 +518,59 @@ impl App {
         };
         let mut initial = String::new();
         match p.kind {
+            Kind::Actions(ref ops) => {
+                if !self.bar.task_available() {
+                    notice(t("无法验证轻划助手，请检查组件是否完整。"));
+                    return;
+                }
+                let menu = CreatePopupMenu();
+                if menu.is_null() {
+                    return;
+                }
+                for (i, op) in ops.iter().enumerate() {
+                    let label = format!(
+                        "{}  ·  {}",
+                        op.title(),
+                        op.summary().chars().take(48).collect::<String>()
+                    )
+                    .replace('&', "&&");
+                    AppendMenuW(menu, MF_STRING, i + 1, wide(&label).as_ptr());
+                }
+                let mut pt = POINT {
+                    x: self.bar.width / 2,
+                    y: ((66 * self.bar.dpi) + 48) / 96,
+                };
+                ClientToScreen(self.bar.hwnd, &mut pt);
+                let choice = TrackPopupMenu(
+                    menu,
+                    TPM_RETURNCMD | TPM_NONOTIFY | TPM_CENTERALIGN | TPM_RIGHTBUTTON,
+                    pt.x,
+                    pt.y,
+                    0,
+                    self.bar.hwnd,
+                    null(),
+                );
+                DestroyMenu(menu);
+                if let Some(op) = ops.get((choice as usize).wrapping_sub(1)) {
+                    if op.takes_text() {
+                        let value = wide(&format!("/ {} ", op.title()));
+                        let b = &mut self.bar;
+                        b.managing = false;
+                        SetFocus(b.edit);
+                        SendMessageW(b.edit, EM_SETSEL, 0, -1);
+                        SendMessageW(b.edit, EM_REPLACESEL, 1, value.as_ptr() as _);
+                        b.update_query(b.read());
+                        b.paint();
+                    } else {
+                        let request = format!("snapling-action/{}", op.id);
+                        self.bar.managing = false;
+                        self.start_request(&request, false);
+                    }
+                } else {
+                    SetFocus(self.bar.edit);
+                }
+                return;
+            }
             Kind::Component => {
                 let plugin = p.clone();
                 self.hide();

@@ -98,6 +98,10 @@ process.stdin.on('data', chunk => {
         plugins = [dict(next(p for p in plugins if p['id']=='example.json'),version='1.0.0')]
     else:
         publish('1.0.0')
+    if PROBE:
+        plugins.append(json.loads((ROOT/'examples/inspections/order-check.snapling').read_text('utf8')))
+        code_plugin = json.loads((ROOT/'examples/actions/codes.snapling').read_text('utf8'))
+        plugins.append(code_plugin)
     (settings_dir / 'plugins.json').write_text(json.dumps({'schema': 1, 'home': [], 'plugins': plugins}))
     u = ct.windll.user32
     u.CreateDesktopW.restype = wt.HANDLE
@@ -215,7 +219,9 @@ process.stdin.on('data', chunk => {
                 post(dialog, 0x10)
             wait(lambda: not g.IsWindow(dialog))
 
-        home()
+        # The app opens its own first panel. A second queued OPEN could
+        # clear the first query after WM_SETTEXT while the app starts up.
+        wait(lambda: g.IsWindowVisible(bar))
         if CYCLES:
             import psutil
             instance = psutil.Process(pid)
@@ -260,6 +266,32 @@ process.stdin.on('data', chunk => {
             return
         if PROBE:
             aliases = dict(zip(LOCALES, ['助手', 'assistant', 'アシスタント', '도우미']))
+            # Enter can arrive before the queued EN_CHANGE on the first query.
+            assert u.SendMessageW(edit, 12, 0, 'codetidy')
+            g.PostMessage(edit, 0x100, 13, 0)
+            popup = wait(lambda: locate('#32768'))
+            post(popup, 0x100, 0x28)
+            post(popup, 0x100, 13)
+            title = code_plugin['actions'][0]
+            def prefix():
+                buf = ct.create_unicode_buffer(128)
+                u.SendMessageW(edit, 13, len(buf), buf)
+                return buf.value
+            wait(lambda: prefix() == '/ ' + title['locales'].get(language, title['name']) + ' ')
+            enter('ordercheck')
+            popup = wait(lambda: locate('#32768'))
+            hmenu = u.SendMessageW(popup, 0x01e1, 0, 0)  # MN_GETHMENU
+            assert u.GetMenuItemCount(hmenu) == 3
+            post(popup, 0x100, 0x28)  # Down
+            post(popup, 0x100, 13)
+            wait(lambda: (folder/'inspection-received').is_file())
+            wait(lambda: not g.IsWindow(popup))
+            shot(bar, 'workflow-result')
+            time.sleep(.15)
+            post(edit, 0x100, 27)
+            time.sleep(.15)
+            if not g.IsWindowVisible(bar):
+                home()
             shot(bar, 'assistant')
             enter(aliases[language])
             marker = folder / 'assistant-started'

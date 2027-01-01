@@ -11,6 +11,11 @@ on:
       - 'src/assistant.rs'
       - 'src/assistant/**'
       - 'src/inventory/**'
+      - 'src/inventory.rs'
+      - 'src/plugins.rs'
+      - 'src/plugins/**'
+      - 'examples/inspections/**'
+      - 'examples/actions/**'
       - '.github/workflows/assistant-check.yml'
 
 permissions:

@@ -340,3 +340,100 @@ fn legacy_catalog_survives_translated_builtin_names_and_aliases() {
     raw["locales"] = json!({"ja-JP":{"name":"旧プラグイン","description":"テスト"}});
     assert!(Plugin::from_value(raw, true).is_err());
 }
+
+#[test]
+fn one_manifest_registers_multiple_table_checks_without_shadowing_existing_tools() {
+    let bytes = include_bytes!("../../examples/inspections/order-check.snapling");
+    let p = Plugin::parse(bytes).unwrap();
+    let Kind::Actions(ops) = &p.kind else {
+        panic!()
+    };
+    assert_eq!(ops.len(), 3);
+    assert!(p.direct_action("订单商品查重"));
+    assert!(p.direct_action("FIND DUPLICATE ORDERS"));
+    assert!(!p.direct_action("ordercheck"));
+    let cat = Catalog::default()
+        .prepare_import(vec![p.clone(), Plugin::parse(SLUG).unwrap()])
+        .unwrap();
+    let index = cat.find(&p.id).unwrap();
+    for op in ops {
+        for title in op.names() {
+            let mut search = Search::default();
+            cat.search(&mut search, title, false);
+            assert_eq!(search.current(), Action::Plugin(index));
+        }
+    }
+    let mut other: Value = serde_json::from_slice(bytes).unwrap();
+    for (key, v) in [
+        ("schema", json!(1)),
+        ("actions", json!([])),
+        ("id", json!("skill.foo")),
+        ("steps", json!(["trim"])),
+        ("capability", json!("voiceover")),
+        ("prompt", json!("unexpected")),
+        ("path", json!("x")),
+    ] {
+        let mut raw = other.clone();
+        raw[key] = v;
+        assert!(
+            Plugin::parse(&serde_json::to_vec(&raw).unwrap()).is_err(),
+            "{key}"
+        );
+    }
+    for (key, v) in [
+        ("id", json!("orders")),
+        ("name", json!("订单查重")),
+        ("rule", json!("script")),
+        ("id", json!("a/b")),
+        ("columns", json!([])),
+        ("columns", json!(["x", "x"])),
+        ("wasmHex", json!("0061736d01000000")),
+        ("exec", json!("bad")),
+    ] {
+        let mut raw = other.clone();
+        raw["actions"][1][key] = v;
+        assert!(
+            Plugin::parse(&serde_json::to_vec(&raw).unwrap()).is_err(),
+            "{key}"
+        );
+    }
+    other["actions"][0]["name"] = json!("slug");
+    assert!(
+        Catalog::default()
+            .prepare_import(vec![
+                Plugin::parse(SLUG).unwrap(),
+                Plugin::parse(&serde_json::to_vec(&other).unwrap()).unwrap()
+            ])
+            .is_err()
+    );
+}
+
+#[test]
+fn mixed_actions_require_one_handler_and_no_external_launch_fields() {
+    let mut raw: Value =
+        serde_json::from_str(include_str!("../../examples/actions/codes.snapling")).unwrap();
+    let mut sample: Value =
+        serde_json::from_str(include_str!("../../examples/actions/media-lab.snapling")).unwrap();
+    let valid = |v: &Value| Plugin::parse(&serde_json::to_vec(v).unwrap()).is_ok();
+    raw["actions"]
+        .as_array_mut()
+        .unwrap()
+        .push(sample["actions"][0].take());
+    assert!(valid(&raw));
+    for (i, name, value) in [
+        (0, "steps", json!([])),
+        (0, "media", json!("wav-info")),
+        (0, "exec", json!("program")),
+        (1, "input", json!("path")),
+        (1, "workflow", json!(["mcp.server"])),
+        (1, "workflow", json!(["a/b/c"])),
+        (2, "workflow", json!(["skill.user"])),
+        (3, "media", json!("external")),
+        (3, "path", json!("input.png")),
+        (3, "steps", json!(["trim"])),
+    ] {
+        let mut bad = raw.clone();
+        bad["actions"][i][name] = value;
+        assert!(!valid(&bad), "{i} {name}");
+    }
+}

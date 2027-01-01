@@ -917,6 +917,9 @@ impl Panel {
         if let Some(s) = v["provider"].as_str() {
             parts.push(format!("{} {s}", tr("notice")))
         }
+        if let Some(s) = v["progress"].as_str() {
+            parts.push(s.to_owned())
+        }
         if let Some(s) = v["detail"].as_str() {
             parts.push(s.into())
         }

@@ -3,7 +3,9 @@ mod agent;
 mod computer;
 mod import_voice;
 mod inline;
+mod inspections;
 mod mcp;
+mod media;
 #[cfg(windows)]
 mod native;
 mod skills;

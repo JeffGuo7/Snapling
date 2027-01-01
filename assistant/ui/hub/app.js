@@ -37,6 +37,9 @@ const paths = {
   capture: 'M8 4H4v4M16 4h4v4M4 16v4h4M16 20h4v-4M8 9h8v6H8z',
   voiceover: 'M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4',
   window: 'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',
+  workflow: 'M5 4h5v5H5zM14 15h5v5h-5zM10 6h6v5m-3-3 3 3 3-3M5 13v6h5',
+  media: 'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5M15 9h1',
+  table: 'M11 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M3 9h18M9 9v11M3 14h8m3 3 2.5 2.5L22 14',
   local: 'M4 6h16M4 12h10M4 18h7M15 17l2 2 5-6',
 };
 function icon(key) {
@@ -186,6 +189,7 @@ function show(v) {
   $('panel').hidden = false;
   $('caption').textContent = t(v.review || 'result');
   $('detail').textContent = [
+    v.progress,
     v.detail,
     v.provider ? t('notice') + ' ' + v.provider : '',
     v.review === 'route'

@@ -39,15 +39,15 @@ pub(super) struct Task {
     pub(super) details: String,
     pub(super) expanded: bool,
     pub(super) tool: String,
+    pub(super) progress: String,
     pub(super) reusable: bool,
 }
 impl Bar {
+    pub(super) fn task_available(&self) -> bool {
+        assistant::enabled() && !store::packaged() && !self.translating
+    }
     pub(super) fn voice_available(&self) -> bool {
-        assistant::enabled()
-            && !store::packaged()
-            && !self.managing
-            && !self.shopping()
-            && !self.translating
+        self.task_available() && !self.managing && !self.shopping()
     }
     pub(in crate::platform) fn task_dialog(&self) -> bool {
         self.inline
@@ -188,7 +188,10 @@ impl App {
             }
             return;
         }
-        let session = match Session::start(if voice { "" } else { &q }, voice, wake) {
+        self.start_request(if voice { "" } else { &q }, voice);
+    }
+    pub(super) unsafe fn start_request(&mut self, q: &str, voice: bool) {
+        let session = match Session::start(q, voice, wake) {
             Ok(s) => s,
             Err(e) => return notice(e),
         };
@@ -346,6 +349,7 @@ impl App {
         };
         b.busy = false;
         task.dialog = v["dialog"] == true;
+        task.progress = v["progress"].as_str().unwrap_or_default().to_owned();
         if let Some(review) = v["review"].as_str() {
             task.details = v["details"].as_str().unwrap_or_default().to_owned();
             task.label = v["label"].as_str().unwrap_or_default().to_owned();
