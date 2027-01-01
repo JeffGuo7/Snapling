@@ -55,7 +55,7 @@
   "network": "LAN",
   "start": "Get started",
   "release": "What’s new in {version}?",
-  "releaseDetail": "Press Ctrl / ⌘ + J to bring a short, single-line result back into the launcher. Press Ctrl / ⌘ + M to dictate in Mandarin with a live preview. Press Enter to finish dictating, review the text, then press Enter again to submit.",
+  "releaseDetail": "Install Code cleanup from the plugin store. Middle-click and type “Normalize SKU then Clean text: ab-01”. Review both steps and confirm to get AB01. Press Ctrl / ⌘ + J to edit the result.",
   "notes": "Release notes",
   "legacy": "Plugins for 0.8",
   "signature": "This installer is unsigned. Compare the SHA-256 of your download with the value below.",

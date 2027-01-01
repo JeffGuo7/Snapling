@@ -1,4 +1,16 @@
 # 轻划更新记录 · Snapling changelog
+## [0.19.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.19.0) · 在中键面板组合插件操作
+
+- 在插件商店安装「编号整理」，中键输入「规范货号然后整理文本：ab-01」。核对步骤后确认，得到 AB01。按 Ctrl / ⌘ + J 可接着编辑。
+- [插件库](https://plugins.snapling.net/?lang=zh-CN#mode=actions)新增五款可选插件。编号整理用于规范货号，媒体处理提供图片和 WAV 操作，订单检查与库存预警可只读检查表格。本机报告可配合对应插件将结果另存为 TXT。
+- 可以用普通话听写输入任务，核对后再执行。原有划词翻译、截图和旧版插件仍可使用。[四语命令与示例文件](examples/actions/README.md)
+
+**English** · Install Code cleanup from the plugin store. Middle-click and type “Normalize SKU then Clean text: ab-01”. Review both steps and confirm to get AB01. Press Ctrl / ⌘ + J to edit the result.
+
+**日本語** · ストアで「コード整理」をインストールし、中クリックで「商品コード整形、次にテキスト整理：ab-01」と入力します。手順を確認して実行すると AB01 が返ります。Ctrl / ⌘ + J で結果を編集できます。
+
+**한국어** · 스토어에서 코드 정리를 설치하고 마우스 가운데 버튼을 누른 뒤 “상품 코드 정규화 다음 텍스트 정리: ab-01”을 입력하세요. 단계를 확인하고 실행하면 AB01이 표시됩니다. Ctrl / ⌘ + J로 결과를 편집할 수 있습니다.
+
 ## [0.18.0](https://github.com/JeffGuo7/Snapling/releases/tag/v0.18.0) · 中键面板复用结果与普通话听写预览
 
 - 在中键面板输入「帮我算一下 128 × 0.85」，得到 108.8 后按 Ctrl / ⌘ + J，补上「 × 3」即可继续计算。回填不会自动执行，也不会改写剪贴板。
